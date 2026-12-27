@@ -33,10 +33,12 @@ const BETA_BUNDLE_ID = "com.sideline360.app.beta";
 
 /** Removes the entitlements a free personal team can't sign (expo-notifications adds aps-environment; time-sensitive notifications). */
 const withoutPaidEntitlements =
-  (opts: { keepAssociatedDomains: boolean }): ConfigPlugin =>
+  (opts: { keepAssociatedDomains: boolean; keepAppleSignIn: boolean }): ConfigPlugin =>
   (c) =>
     withEntitlementsPlist(c, (mod) => {
       delete mod.modResults["aps-environment"];
+      // 059: prebuild applies expo-apple-authentication's plugin by itself; `beta` is a paid team and keeps it.
+      if (!opts.keepAppleSignIn) delete mod.modResults["com.apple.developer.applesignin"];
       if (!opts.keepAssociatedDomains)
         delete mod.modResults["com.apple.developer.associated-domains"];
       delete mod.modResults["com.apple.developer.usernotifications.time-sensitive"];
@@ -71,6 +73,8 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: appId,
     supportsTablet: true,
+    // 059: Sign in with Apple. A free personal team cannot sign it.
+    ...(personal ? {} : { usesAppleSignIn: true }),
     // TestFlight asks about export compliance for every build unless this is declared; the app only uses the system's HTTPS.
     ...(beta
       ? {
@@ -157,6 +161,7 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     "expo-web-browser",
+    // 059: Google sign-in is not built yet (no library, no client IDs), so no plugin here and no `extra.google`.
   ],
   experiments: { typedRoutes: true },
   extra: {
@@ -170,8 +175,12 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
 export default (ctx: ConfigContext): ExpoConfig =>
   withStripeFromCocoaPods(
     personal
-      ? withoutPaidEntitlements({ keepAssociatedDomains: false })(build(ctx))
+      ? withoutPaidEntitlements({ keepAssociatedDomains: false, keepAppleSignIn: false })(
+          build(ctx),
+        )
       : beta
-        ? withoutPaidEntitlements({ keepAssociatedDomains: true })(build(ctx))
+        ? withoutPaidEntitlements({ keepAssociatedDomains: true, keepAppleSignIn: true })(
+            build(ctx),
+          )
         : build(ctx),
   );

@@ -375,9 +375,10 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
+      // Off locally: 059's provider trial runs its own throwaway service and does not go through this file.
       "apple": {
         "enabled": false,
-        "client_id": "",
+        "client_id": "com.example.sportsmgmt,com.example.sportsmgmt.dev,com.example.sportsmgmt.e2e,com.sideline360.app.beta",
         // DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
         "secret": "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)",
         // Overrides the default auth callback URL derived from auth.external_url.
@@ -388,6 +389,14 @@
         // If enabled, the nonce check will be skipped. Required for local sign in with Google auth.
         "skip_nonce_check": false,
         // If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
+        "email_optional": false
+      },
+      // 059 enables this when the owner supplies the Google client IDs.
+      "google": {
+        "enabled": false,
+        "client_id": "",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        "skip_nonce_check": false,
         "email_optional": false
       }
     },

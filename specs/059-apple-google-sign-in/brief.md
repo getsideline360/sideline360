@@ -2,10 +2,11 @@
 
 **Lane:** full — sign-in, two new outside services, new dependencies (rules I, IX; ADR 0004)
 
-**Status: brief only. Nothing is built.** Written unattended on 2026-12-25 at the owner's request
-(onboarding hook-ups, item 8). Each open point carries Claude's recommendation; the owner decides.
-The build cannot start until the owner has done the checklist below. Stacked on
-`058-terms-acceptance`.
+**Status: plan ready for the owner (2026-12-25). Nothing is built.** The owner answered the nine
+open points "as recommended" and has turned on Sign in with Apple for the app identifier. The trial
+is done (results below). Two things are open before the build: the Google library choice (point 8,
+the trial changed the recommendation) and the three Google client IDs, which did not arrive in the
+message (they showed as `<...>`). Main is merged in.
 
 ## What and why
 
@@ -108,16 +109,84 @@ Plain words; none of this can be done by Claude or the co-developer's agents.
 - **Local stack:** `supabase/config.jsonc` `auth.external.apple` / `google` for tests only.
 - **Docs:** new ADR (draft below); ADR 0004 amended to point at it; release-blockers rows.
 
-## Plan (outline; to be completed after the owner's answers and the spike)
+## Trial results (2026-12-25, local stack)
 
-- Spike first (points 1 and 8), on the local stack and a development build. Nothing hosted.
-- Tests first: one account for the same verified address; a relay address makes a new account; an
-  invite for address A is refused to a provider sign-in with address B; cancel is not an error;
-  buttons hidden by variant and platform; sign-out and the session check unchanged.
-- Rules: I (no change to who can read what; the email-match rule is re-proven for provider
-  sign-ins); II (no new fields of ours; the name is not stored before profile save); IX (the ADR
-  below lists exactly what Apple and Google receive: nothing about children); secrets (only public
-  client IDs in the app; the Google secret lives in Supabase).
+How: a throwaway copy of the local sign-in service (gotrue v2.199.0, our settings and database, Apple
+and Google switched on) with stand-in Apple and Google issuers, so Supabase's real Apple and Google
+code ran. No real Apple or Google account, nothing hosted. Test users removed afterwards.
+
+- **Same verified address joins the existing account: yes.** Email code first, then Google, then
+  Apple: one user, same id, in every order tried. Capital letters in the address make no difference.
+- **Address not verified by the provider: refused** (`provider_email_needs_verification`), never
+  joined. Side effects seen: Supabase leaves an empty user row with no address each time, and may
+  send a confirmation email to that address. If the provider later verifies, that person lands in
+  the empty row, not in their email account. So the app must refuse such a token itself, first.
+- **Apple hidden address:** a new, confirmed account, as planned.
+- **Provider users have a confirmed address**, so the invite rule (`app.invite_address_state`) reads
+  them like anyone else. The session is an ordinary one; the API reads nothing about the method.
+- **Nonce:** Supabase wants the SHA-256 of our nonce inside the token and the plain nonce beside it;
+  wrong, missing on one side, or unhashed are all refused. Wrong audience and altered tokens refused.
+- **Google library, free version (17.0.0, package read): no nonce support.** Its docs say the nonce
+  is licensed-only, and that the free version sits on Google's deprecated Android sign-in SDK. With
+  Supabase's "skip nonce check" on for Google, tokens with or without a nonce are accepted and the
+  audience check still holds (measured).
+- **Unmeasured:** anything on a real phone (the sheets; whether the free library's iPhone tokens
+  carry a nonce we cannot know, as reports say); hosted Supabase's settings.
+
+**Point 8, new recommendation (owner decides):** buy the licensed version, "Universal Sign In"
+($249 a year for a team of up to 15, $79 for one developer; its site says Expo EAS customers may get
+it free). It keeps the nonce check on and uses Google's current Android sign-in. The alternative is
+the free version with the nonce check switched off for Google only: no cost, weaker protection
+against a stolen token being replayed, and an Android SDK Google may remove. The plan below fits
+either; only `google.ts` and one Supabase setting differ.
+
+## Plan
+
+**Approach.** Each button gets an identity token from the phone's own sheet and trades it with
+Supabase for an ordinary session; everything after that is today's code. Not built: account linking
+screens, our own account merging, Apple on Android, the create-account screen, any API or database
+change.
+
+**Interfaces (mobile only).**
+
+- `apps/mobile/src/auth/providers.ts`
+  - `type Provider = "apple" | "google"`
+  - `type ProviderResult = { ok: true; name?: { first?: string; last?: string } } | { ok: false; reason: "cancelled" | "unverified_email" | AuthFailure }`
+  - `providersAvailable(): Provider[]` — Apple: iPhone, not the `personal` variant, and
+    `isAvailableAsync()`; Google: a client ID is configured for this build. Empty list, no buttons.
+  - `signInWithProvider(p: Provider): Promise<ProviderResult>` — makes a 32-byte nonce, gives the
+    sheet its SHA-256, reads the returned token's `email_verified` and stops with
+    `unverified_email` if it is not true, then `signInWithIdToken({ provider, token, nonce })`.
+- `apps/mobile/src/auth/apple.ts`, `google.ts` — the only files that import the native libraries:
+  `getToken(hashedNonce): Promise<{ token: string; name? } | "cancelled">`.
+- `classifyAuthError` gains `provider_email_needs_verification` → `unverified_email`.
+- `apps/mobile/src/onboarding/prefill.ts` (in memory, as 055): Apple's name for profile setup; and
+  `isRelayAddress(email)` for the one-line notice on profile setup.
+- `app.config.ts`: `usesAppleSignIn` except on `personal`; the Google plugin and `extra.google =
+  { webClientId, iosClientId }` (public IDs, by variant; absent on `e2e` and `personal`).
+- `supabase/config.jsonc`: `auth.external.google` and `apple` enabled for local use, client IDs
+  only, secret from the environment.
+- `e2e/provider-trial/`: the trial kept as a script run on demand (and whenever the Supabase version
+  changes), not part of `scripts/verify`.
+
+**Rules.** I: no policy or function changes; pgTAP proves `invite_address_state` for a
+provider-made user (match, mismatch, relay address). II: no new stored fields; the name is held in
+memory until the person saves. IX: ADR 0034 lists what Apple and Google receive (nothing about
+children); the licensed library, if chosen, is a build-time dependency and receives no user data.
+Secrets: only public client IDs in the repo.
+
+**Tests first** (a separate agent): unverified token never reaches Supabase; nonce is hashed for
+the sheet and plain for Supabase; cancel returns to sign-in with no message (A6); buttons by variant
+and platform (A8); new person → profile setup, returning → `/` (A1, A2); relay notice (A4); the
+pgTAP invite cases (A5). A3 and A7 rest on the trial script and the manual phone pass.
+
+**Credentials only the owner has:** the three Google client IDs; the Web client secret in local
+settings (only for the manual phone pass); the library licence key if chosen; a real iPhone and
+Android phone for the manual pass.
+
+**Release blockers to add:** hosted Supabase provider settings (and the nonce setting); manual phone
+pass before each sign-in release; Apple revocation on account deletion (blocker 4); relay-mail
+domain with Apple.
 
 ## Draft ADR (would be `docs/adr/0034-sign-in-with-apple-and-google.md`)
 
@@ -187,10 +256,25 @@ Plain words; none of this can be done by Claude or the co-developer's agents.
 ## Work log
 
 - [x] Brief written (2026-12-25). No build, no pull request, by the owner's instruction.
-- [ ] Owner: checklist and decisions
-- [ ] Spike (points 1 and 8)
-- [ ] Plan completed, then the full lane as usual
+- [x] Owner: decisions 1–9 "as recommended"; Apple capability on (2026-12-25)
+- [x] Main merged in; trial run on the local stack (points 1 and 8); plan written
+- [x] Owner approved the plan (2026-12-25). Still open: Google library (point 8), the three client IDs
+- [x] Tests first (separate agent): four app test files, pgTAP 136
+- [x] Build of the Apple half and shared logic; Google off (`GOOGLE_BUILT = false`, button hidden)
+- [x] Code review (10 findings, 9 fixed, 1 to blocker 61) and security review (no hole; name on
+      sign-out fixed; ADR and hosted check outstanding). Provider tests: 8 files, 60 tests pass.
+- [ ] Quick check green: **never passed**, machine under load (blocker 66). Rerun when quiet.
+- [ ] Google half (blocker 65)
+- [ ] Full check once; manual phone pass; ADR 0034 into `docs/adr/`; wrap-up
 
 ### Changed after approval
+
+- `providersAvailable()` is synchronous: platform, variant and whether the Apple native module is in
+  the build; no `isAvailableAsync()` call.
+- `supabase/config.jsonc` keeps Apple and Google **off**: no test goes through it and the enabled
+  form needed a secret no machine sets. The trial script runs its own throwaway service.
+- `e2e/provider-trial/` is not added yet; the trial scripts exist only in a session scratch folder.
+- New on-screen wording, not yet approved by the owner: two failure notices and the "Sign in with
+  your email" button beside the hidden-address notice.
 
 ### Deferred
