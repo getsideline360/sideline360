@@ -21,6 +21,8 @@ interface Result {
 }
 interface Mod {
   readRepoSettings(root: string): {
+    appleClientIds: string[];
+    googleClientIds: string[];
     confirmEmail: boolean;
     otpLength: number;
     otpExpiry: number;
@@ -142,7 +144,9 @@ describe("check-auth-email comparison [US2, FR-006]", () => {
     expect(r.missing).toEqual(["mailer_templates_confirmation_content"]);
     const empty = mod.compareAuthEmail(repo, {});
     expect(empty.status).toBe("unreadable");
-    expect(empty.missing).toHaveLength(12);
+    expect(empty.missing).toEqual(
+      expect.arrayContaining(["mailer_autoconfirm", "saml_enabled", "external_apple_enabled"]),
+    );
   });
 
   it("025: only email sign-in on is a match, and the check lists each setting", () => {
@@ -159,6 +163,66 @@ describe("check-auth-email comparison [US2, FR-006]", () => {
     expect(line(r, "external_github_enabled")?.ok).toBe(false);
     expect(line(r, "external_github_enabled")?.expected).toMatch(/github/);
     expect(r.lines.filter((l) => !l.ok)).toHaveLength(1);
+  });
+
+  /** 059: Apple and Google on, set the way ADR 0034 asks. */
+  const hostedWithProviders = (): Record<string, unknown> => ({
+    ...hostedOk(),
+    external_apple_enabled: true,
+    external_apple_client_id: repo.appleClientIds.join(","),
+    external_apple_additional_client_ids: null,
+    external_apple_email_optional: false,
+    external_google_enabled: true,
+    external_google_client_id: repo.googleClientIds.join(","),
+    external_google_additional_client_ids: "",
+    external_google_email_optional: false,
+    external_google_skip_nonce_check: false,
+  });
+
+  it("059: the repo names an Apple identifier and Google client IDs", () => {
+    expect(repo.appleClientIds.length).toBeGreaterThan(0);
+    expect(repo.googleClientIds.length).toBeGreaterThan(0);
+  });
+
+  it("059: Apple and Google on for this repo's identifiers only is a match", () => {
+    expect(mod.compareAuthEmail(repo, hostedWithProviders()).status).toBe("match");
+  });
+
+  it("059: a foreign, extra or missing client ID is different", () => {
+    for (const [name, value] of [
+      ["external_apple_client_id", "com.someone.else"],
+      ["external_apple_additional_client_ids", "com.someone.else"],
+      ["external_apple_client_id", ""],
+      ["external_google_client_id", `${repo.googleClientIds[0]},other.apps.googleusercontent.com`],
+      ["external_google_client_id", null],
+    ] as const) {
+      const r = mod.compareAuthEmail(repo, { ...hostedWithProviders(), [name]: value });
+      expect(r.status, `${name}=${value}`).toBe("different");
+      const provider = name.split("_")[1];
+      expect(line(r, `external_${provider}_client_ids`)?.ok, name).toBe(false);
+    }
+  });
+
+  it("059: the nonce check skipped, or an account without an email allowed, is different", () => {
+    for (const name of [
+      "external_google_skip_nonce_check",
+      "external_google_email_optional",
+      "external_apple_email_optional",
+    ]) {
+      const r = mod.compareAuthEmail(repo, { ...hostedWithProviders(), [name]: true });
+      expect(r.status, name).toBe("different");
+      expect(line(r, name)?.ok, name).toBe(false);
+    }
+  });
+
+  it("059: a provider that is on with a setting the answer lacks is unreadable, never a match", () => {
+    for (const name of ["external_google_skip_nonce_check", "external_apple_client_id"]) {
+      const hosted = hostedWithProviders();
+      delete hosted[name];
+      const r = mod.compareAuthEmail(repo, hosted);
+      expect(r.status, name).toBe("unreadable");
+      expect(r.missing).toEqual([name]);
+    }
   });
 
   it("025: phone, anonymous, SAML, manual linking or email turned the wrong way is different", () => {

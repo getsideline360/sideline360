@@ -212,7 +212,8 @@ domain with Apple.
 - [x] Google on the iPhone simulator (2026-12-27, iPhone 17 Pro, owner's Google account, dev build,
       local sign-in service with the nonce check on): accepted, reached profile setup
 - [x] ADR 0034 written; client IDs in `apps/mobile/eas.json` (beta build)
-- [ ] Full check once; manual pass on a real iPhone (Apple) and Android phone; wrap-up
+- [x] Full check once: passed 2026-12-28 on `d09f860` (`scripts/verify`, database reset, integration tests, cold build, every phone test on iPhone 15; the phone step took 2 h 28 min). No provider sign-in runs in it: the phone tests use builds with Apple and Google off.
+- [ ] Manual pass on a real iPhone (Apple) and Android phone; wrap-up
 
 ### Changed after approval
 
