@@ -3,6 +3,7 @@
 - Status: Accepted (2026-11-29)
 - Date: 2026-11-28
 - Feature: specs/001-family-profiles
+- Amended by: [0034](0034-sign-in-with-apple-and-google.md) (Apple and Google sign-in beside the email code)
 
 ## Context
 

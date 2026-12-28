@@ -188,66 +188,9 @@ Android phone for the manual pass.
 pass before each sign-in release; Apple revocation on account deletion (blocker 4); relay-mail
 domain with Apple.
 
-## Draft ADR (would be `docs/adr/0034-sign-in-with-apple-and-google.md`)
+## ADR
 
-> # 0034. Sign in with Apple and Google
->
-> - Status: Proposed (drafted 2026-12-25 in specs/059-apple-google-sign-in; not accepted)
-> - Feature: specs/059-apple-google-sign-in
->
-> ## Context
->
-> - Sign-in is by email code or link only (ADR 0004). The restyled sign-in screen shows Apple and
->   Google buttons that do nothing.
-> - Every invite is bound to a sign-in email (ADR 0025). The second sign-in step for admins was
->   removed (ADR 0026).
-> - Principle IX: each outside service that receives personal data is listed in an ADR with exactly
->   what it receives and why.
->
-> ## Decision
->
-> - **Native sheets, Supabase session.** The app asks Apple (`expo-apple-authentication`, iPhone
->   only) or Google (`react-native-nitro-google-signin`, iPhone and Android) for an
->   identity token with a one-time nonce, and exchanges it with Supabase `signInWithIdToken`. No
->   browser redirect, no provider token stored by us. The session that results is an ordinary
->   Supabase session: storage, the per-statement session check, sign-out, the 30-day limit and Face
->   ID unlock are those of ADR 0004.
-> - **Email code stays** and remains the only way on builds that cannot offer a provider.
-> - **One person, one account, by verified email.** A provider sign-in whose verified email equals
->   an existing user's email is that user (Supabase's identity linking). We never merge accounts in
->   our own code and never match on name or phone.
-> - **Apple's hidden address is a separate account.** It matches no existing account and no invite.
->   The person is told once, and can sign in with their email instead.
-> - **Invites are unchanged.** `app.invite_address_state` compares the caller's confirmed email,
->   whatever the sign-in method.
-> - **What each provider receives.** Apple and Google learn that this person uses the app and when
->   they sign in. We send them nothing about children, organizations or teams. We receive: a stable
->   subject id, the email (or Apple's relay address) and whether it is verified, and from Apple, on
->   first authorisation only, the name, which is used to prefill profile setup and stored only when
->   the person saves their profile.
-> - **Secrets.** The app holds only public client IDs. The Google client secret lives in Supabase's
->   settings.
-> - **Apple first-class.** Google is never offered on iPhone without Apple beside it (App Review
->   4.8).
->
-> ## Alternatives considered
->
-> - **Browser-based OAuth through Supabase:** a redirect hop and tokens in URLs, which ADR 0004
->   already rejected for links; a worse experience than the native sheets.
-> - **Our own account merging for relay addresses:** guessing identity from name or phone would let
->   one person into another's family data.
-> - **Apple on Android:** needs the web flow; deferred.
->
-> ## Consequences
->
-> - Two native dependencies and an entitlement: every release needs builds that include them.
-> - The provider sheets cannot be automated: a manual check on real phones before each release that
->   touches sign-in.
-> - Account deletion (release blocker 4) must also revoke the Apple sign-in.
-> - Email to relay addresses needs our sending domain registered with Apple.
-> - Unverified at drafting: Supabase's linking behaviour for id-token sign-ins and the Google
->   library's nonce support on this SDK; both are the spike's job, and this ADR is not accepted
->   until they are measured.
+`docs/adr/0034-sign-in-with-apple-and-google.md` (accepted; written 2026-12-27).
 
 ---
 
@@ -263,10 +206,13 @@ domain with Apple.
 - [x] Build of the Apple half and shared logic; Google off (`GOOGLE_BUILT = false`, button hidden)
 - [x] Code review (10 findings, 9 fixed, 1 to blocker 61) and security review (no hole; name on
       sign-out fixed; ADR and hosted check outstanding). Provider tests: 8 files, 60 tests pass.
-- [ ] Quick check green: **never passed**, machine under load (blocker 66). Rerun when quiet.
 - [x] Google half built with the Nitro library, off until client IDs are set; second security
       review: no hole (ADR and Android record outstanding). Never run on a phone.
-- [ ] Full check once; manual phone pass; ADR 0034 into `docs/adr/`; wrap-up
+- [x] Quick check green (2026-12-27, pgTAP skipped: local database not clean)
+- [x] Google on the iPhone simulator (2026-12-27, iPhone 17 Pro, owner's Google account, dev build,
+      local sign-in service with the nonce check on): accepted, reached profile setup
+- [x] ADR 0034 written; client IDs in `apps/mobile/eas.json` (beta build)
+- [ ] Full check once; manual pass on a real iPhone (Apple) and Android phone; wrap-up
 
 ### Changed after approval
 
