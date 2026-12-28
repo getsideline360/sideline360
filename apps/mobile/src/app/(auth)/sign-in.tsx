@@ -1,10 +1,13 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
-import { requestCode } from "@/auth/sign-in";
+import { type Provider, providersAvailable, signInWithProvider } from "@/auth/providers";
+import { requestCode, routeAfterSignIn } from "@/auth/sign-in";
 import { clearAccountDraft } from "@/onboarding/accountDraft";
 import { clearAlertsChoice } from "@/onboarding/alertsChoice";
+import { clearProviderName } from "@/onboarding/prefill";
 import { clearTermsAccepted } from "@/onboarding/termsAccepted";
 import { Banner, Button, Heading, OnboardingThemeProvider, Screen, Text, TextField } from "@/ui";
 import {
@@ -17,22 +20,62 @@ import {
 } from "@/ui/Onboarding";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RATE_LIMITED = "Too many codes requested. Wait a few minutes, then try again.";
 
 /** Sign in (email): a 6-digit code or a magic link, no password (FR-001). Focus: the email field. */
 export default function SignIn() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const providers = providersAvailable();
+  /** 059: the provider whose sheet is open; a second tap does nothing. */
+  const signingIn = useRef(false);
+  const [provider, setProvider] = useState<Provider | null>(null);
   const emailRef = useRef(null);
   useInitialFocus(emailRef, { keyboard: true });
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [offline, setOffline] = useState(false);
+  /** What found no connection, so Retry does that again. */
+  const [offline, setOffline] = useState<Provider | "email" | null>(null);
   const [busy, setBusy] = useState(false);
   const [legal, setLegal] = useState<"terms" | "privacy" | null>(null);
 
+  // 055: signing in from here is not create account: anything typed there earlier is dropped.
+  const dropCreateAccountDrafts = () => {
+    clearAccountDraft();
+    clearAlertsChoice();
+    clearTermsAccepted();
+  };
+
+  const signInWith = async (chosen: Provider) => {
+    if (signingIn.current || busy) return;
+    signingIn.current = true;
+    setOffline(null);
+    setError(null);
+    setNotice(null);
+    setProvider(chosen);
+    const result = await signInWithProvider(chosen);
+    if (result.ok) {
+      // Only now: a cancelled or failed sheet leaves create account as it was. Apple's name, just kept, stays.
+      dropCreateAccountDrafts();
+      router.replace(await routeAfterSignIn(queryClient));
+    } else if (result.reason === "network") {
+      setOffline(chosen);
+    } else if (result.reason === "rate_limited") {
+      setError(RATE_LIMITED);
+    } else if (result.reason === "unverified_email") {
+      setNotice("That account's email isn't verified. Sign in with your email instead.");
+    } else if (result.reason !== "cancelled") {
+      setNotice("That didn't work. Try again, or sign in with your email.");
+    }
+    signingIn.current = false;
+    setProvider(null);
+  };
+
   const submit = async () => {
+    if (signingIn.current) return;
     const address = email.trim();
-    setOffline(false);
+    setOffline(null);
     setNotice(null);
     if (!EMAIL.test(address)) {
       setError("Enter your email address, like name@example.com.");
@@ -40,18 +83,16 @@ export default function SignIn() {
     }
     setError(null);
     setBusy(true);
-    // 055: signing in from here is not create account: anything typed there earlier is dropped.
-    clearAccountDraft();
-    clearAlertsChoice();
-    clearTermsAccepted();
+    dropCreateAccountDrafts();
+    clearProviderName();
     const failure = await requestCode(address);
     setBusy(false);
     if (failure === null) {
       router.push({ pathname: "/(auth)/code", params: { email: address } });
     } else if (failure === "network") {
-      setOffline(true);
+      setOffline("email");
     } else if (failure === "rate_limited") {
-      setError("Too many codes requested. Wait a few minutes, then try again.");
+      setError(RATE_LIMITED);
     } else {
       setError("We couldn't send a code. Check the address and try again.");
     }
@@ -98,7 +139,13 @@ export default function SignIn() {
             </Text>
           ) : null}
           {notice ? (
-            <Text testID="sign-in-notice" variant="caption" tone="muted">
+            <Text
+              testID="sign-in-notice"
+              variant="caption"
+              tone="muted"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
               {notice}
             </Text>
           ) : null}
@@ -106,32 +153,43 @@ export default function SignIn() {
             <Banner
               kind="offline"
               message="You're offline. Check your connection."
-              onRetry={() => void submit()}
+              onRetry={() => void (offline === "email" ? submit() : signInWith(offline))}
             />
           ) : null}
           <Button
             label="Sign In"
             onPress={() => void submit()}
             loading={busy}
+            disabled={provider !== null}
             testID="sign-in-submit"
           />
-          <Text variant="caption" tone="muted" align="center">
-            or
-          </Text>
-          <Button
-            label="Continue with Apple"
-            variant="apple"
-            leading={<AppleMark />}
-            testID="sign-in-apple"
-            onPress={() => setNotice("Coming soon. Sign in with your email for now.")}
-          />
-          <Button
-            label="Sign in with Google"
-            variant="google"
-            leading={<GoogleMark />}
-            testID="sign-in-google"
-            onPress={() => setNotice("Coming soon. Sign in with your email for now.")}
-          />
+          {providers.length > 0 ? (
+            <Text variant="caption" tone="muted" align="center">
+              or
+            </Text>
+          ) : null}
+          {providers.includes("apple") ? (
+            <Button
+              label="Continue with Apple"
+              variant="apple"
+              leading={<AppleMark />}
+              loading={provider === "apple"}
+              disabled={busy || (provider !== null && provider !== "apple")}
+              testID="sign-in-apple"
+              onPress={() => void signInWith("apple")}
+            />
+          ) : null}
+          {providers.includes("google") ? (
+            <Button
+              label="Sign in with Google"
+              variant="google"
+              leading={<GoogleMark />}
+              loading={provider === "google"}
+              disabled={busy || (provider !== null && provider !== "google")}
+              testID="sign-in-google"
+              onPress={() => void signInWith("google")}
+            />
+          ) : null}
           <Button
             label="New here? Create Family Account"
             variant="secondary"

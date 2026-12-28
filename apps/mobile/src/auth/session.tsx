@@ -12,6 +12,7 @@ import { clearEmergency } from "@/emergency/store";
 import { clearDrafts } from "@/features/chat/drafts";
 import { clearAccountDraft } from "@/onboarding/accountDraft";
 import { clearAlertsChoice } from "@/onboarding/alertsChoice";
+import { clearProviderName } from "@/onboarding/prefill";
 import { clearTermsAccepted } from "@/onboarding/termsAccepted";
 import { AUTH_STORAGE_KEY, authStorage, getSecure, SECURE_KEYS, setSecure } from "./secure-storage";
 import { getAuth } from "./supabase";
@@ -67,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearAccountDraft();
       clearAlertsChoice();
       clearTermsAccepted();
+      clearProviderName();
     };
     const offline = (adultId: string) => {
       if (!alive) return;
@@ -175,6 +177,7 @@ export async function signOut(scope: SignOutScope, before?: () => Promise<void>)
   clearAccountDraft();
   clearAlertsChoice();
   clearTermsAccepted();
+  clearProviderName();
 }
 
 /** Called by the API client after a 401 that a refresh did not fix: local sign-out, back to sign-in. */

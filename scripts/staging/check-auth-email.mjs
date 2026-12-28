@@ -5,8 +5,9 @@
 // It reads the project's auth settings once and compares them with supabase/config.jsonc and the email template:
 // "Confirm email" on, both email subjects and bodies (a never-seen address gets the Confirm signup email, everyone
 // else the Magic Link one), the code length and the code life, and (025) that no other way to sign in is on: no
-// external provider but email, no phone, anonymous, SAML or manual linking. It changes nothing on the project and prints neither
-// the token nor the answer. Exit 0: all read and equal. Exit 1: something differs. Exit 2: it could not check.
+// external provider but email, no phone, anonymous, SAML or manual linking. Apple and Google (059, ADR 0034) may be on,
+// but only for this repo's own app identifiers and Google client IDs, with the nonce check on and an email required.
+// It changes nothing on the project and prints neither the token nor the answer. Exit 0: all read and equal. Exit 1: something differs. Exit 2: it could not check.
 import { readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -47,7 +48,21 @@ export function readRepoSettings(rootDir) {
     }
     return { subject: t.subject, body: readFileSync(resolve(rootDir, t.content_path), "utf8") };
   };
+  // 059: the only identifiers Apple and Google may be switched on for. Apple: the TestFlight app's identifier.
+  // Google: every client ID a build profile is given.
+  const appConfig = readFileSync(join(rootDir, "apps/mobile/app.config.ts"), "utf8");
+  const betaBundleId = /\bBETA_BUNDLE_ID\s*=\s*"([^"]+)"/.exec(appConfig)?.[1];
+  if (!betaBundleId) throw new Error("apps/mobile/app.config.ts has no BETA_BUNDLE_ID");
+  const eas = JSON.parse(readFileSync(join(rootDir, "apps/mobile/eas.json"), "utf8"));
+  const googleClientIds = new Set();
+  for (const profile of Object.values(eas?.build ?? {})) {
+    for (const [name, value] of Object.entries(profile?.env ?? {})) {
+      if (/^GOOGLE_(WEB|IOS)_CLIENT_ID$/.test(name) && value) googleClientIds.add(value);
+    }
+  }
   return {
+    appleClientIds: [betaBundleId],
+    googleClientIds: [...googleClientIds].sort(),
     confirmEmail: email.enable_confirmations === true,
     otpLength: email.otp_length,
     otpExpiry: email.otp_expiry,
@@ -138,6 +153,45 @@ export function compareAuthEmail(repo, hosted) {
     add(name, v, v === want, text);
   }
   const fixedNames = new Set(fixed.map(([name]) => name));
+  // 059 (ADR 0034): Apple and Google may be on or off. When one is on, its tokens are accepted only for this
+  // repo's identifiers, an account always has an email (invites are tied to one), and Google's nonce check stays on.
+  for (const [provider, allowed] of [
+    ["apple", repo.appleClientIds ?? []],
+    ["google", repo.googleClientIds ?? []],
+  ]) {
+    const enabledName = `external_${provider}_enabled`;
+    fixedNames.add(enabledName);
+    const enabled = field(enabledName, "boolean");
+    add(enabledName, enabled, true);
+    if (enabled !== true) continue;
+    const first = field(`external_${provider}_client_id`, "string", true);
+    const more = field(`external_${provider}_additional_client_ids`, "string", true);
+    if (first !== undefined && more !== undefined) {
+      const ids = `${first ?? ""},${more ?? ""}`
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean);
+      add(
+        `external_${provider}_client_ids`,
+        ids,
+        ids.length > 0 && ids.every((id) => allowed.includes(id)),
+        allowed.length > 0
+          ? `only this repo's identifiers (${allowed.join(", ")})`
+          : `the ${provider} sign-in provider off (this repo names no identifier for it)`,
+      );
+    }
+    const optional = field(`external_${provider}_email_optional`, "boolean");
+    add(
+      `external_${provider}_email_optional`,
+      optional,
+      optional === false,
+      '"Allow users without an email" off',
+    );
+    if (provider === "google") {
+      const skip = field("external_google_skip_nonce_check", "boolean");
+      add("external_google_skip_nonce_check", skip, skip === false, '"Skip nonce check" off');
+    }
+  }
   for (const name of Object.keys(hosted ?? {}).sort()) {
     if (!/^external_.+_enabled$/.test(name) || fixedNames.has(name)) continue;
     const v = field(name, "boolean");

@@ -3,6 +3,7 @@ import { normalizePhone } from "@sm/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { api, isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
@@ -10,6 +11,7 @@ import { loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { signOut, useSession } from "@/auth/session";
 import { accountDraftFor, clearAccountDraft } from "@/onboarding/accountDraft";
 import { anchored, nextOnboardingRoute } from "@/onboarding/next";
+import { clearProviderName, isRelayAddress, providerNameFor } from "@/onboarding/prefill";
 import { endStartIntent, setStartIntent, startIntent } from "@/onboarding/startIntent";
 import { clearTermsAccepted, termsAcceptedFor } from "@/onboarding/termsAccepted";
 import { useNoBack } from "@/onboarding/useNoBack";
@@ -17,6 +19,14 @@ import { Banner, Button, Heading, RadioGroup, RadioOption, Screen, Text, TextFie
 
 type Age = "adult" | "minor" | null;
 type Errors = Partial<Record<"firstName" | "lastName" | "phone" | "age", string>>;
+
+/** What was typed on create account (055), else the name Apple gave (059). Only for the signed-in address. */
+function prefillFor(email: string | null) {
+  const typed = accountDraftFor(email);
+  if (typed) return typed;
+  const given = providerNameFor(email);
+  return given ? { ...given, phone: "" } : null;
+}
 
 /**
  * Profile setup (FR-006, US1-1, US1-7): name, phone and the 18+ confirmation. No Back: finish or sign out.
@@ -34,7 +44,7 @@ export default function Profile() {
   // in someone else). Still editable; saved only by this screen.
   const session = useSession();
   const email = session.status === "signedIn" ? (session.session.user.email ?? null) : null;
-  const [draft] = useState(() => accountDraftFor(email));
+  const [draft] = useState(() => prefillFor(email));
   const [firstName, setFirstName] = useState(draft?.firstName ?? "");
   const [lastName, setLastName] = useState(draft?.lastName ?? "");
   const [phone, setPhone] = useState(draft?.phone ?? "");
@@ -43,7 +53,7 @@ export default function Profile() {
   useEffect(() => {
     if (filled.current || !email) return;
     filled.current = true;
-    const late = accountDraftFor(email);
+    const late = prefillFor(email);
     if (!late) return;
     setFirstName((now) => now || late.firstName);
     setLastName((now) => now || late.lastName);
@@ -73,6 +83,7 @@ export default function Profile() {
       handleFailure(error);
       return;
     }
+    clearProviderName();
     await signOut("local");
     queryClient.clear();
     allowLeaving();
@@ -132,6 +143,7 @@ export default function Profile() {
     }
     clearTermsAccepted();
     clearAccountDraft();
+    clearProviderName();
     void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     const next2 = await nextOnboardingRoute();
     allowLeaving();
@@ -161,6 +173,22 @@ export default function Profile() {
         Your name is shown to the other guardians of your children. Your phone number stays private
         for now.
       </Text>
+      {isRelayAddress(email) ? (
+        <View testID="profile-relay-notice">
+          <Text variant="body">
+            You hid your email address, so this is a new account. Already have an account?
+          </Text>
+          <Button
+            label="Sign in with your email"
+            variant="secondary"
+            onPress={() => {
+              clearProviderName();
+              void signOut("local");
+            }}
+            testID="profile-relay-sign-in"
+          />
+        </View>
+      ) : null}
       <TextField
         ref={firstRef}
         testID="profile-first-name"

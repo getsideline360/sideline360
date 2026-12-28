@@ -10,7 +10,9 @@
       "environment": "preview",
       "node": "22.23.5",
       "env": {
-        "APP_VARIANT": "beta"
+        "APP_VARIANT": "beta",
+        "GOOGLE_WEB_CLIENT_ID": "262281529304-m3uhi78h690u9p25ggrlaimlfk5975l5.apps.googleusercontent.com",
+        "GOOGLE_IOS_CLIENT_ID": "262281529304-ovs0bqr0cf535m2k2nphcskb5cmajrpf.apps.googleusercontent.com"
       },
       "ios": {
         "image": "latest"

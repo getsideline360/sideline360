@@ -6,7 +6,7 @@ import { queryKeys } from "@/api/keys";
 import { getAuth } from "./supabase";
 
 /** What went wrong with a Supabase Auth call, in the terms the screens care about. */
-export type AuthFailure = "network" | "rate_limited" | "bad_code" | "other";
+export type AuthFailure = "network" | "rate_limited" | "bad_code" | "unverified_email" | "other";
 
 type AuthErrorLike = { status?: number; code?: string; message?: string };
 
@@ -19,6 +19,8 @@ export function classifyAuthError(error: unknown): AuthFailure {
     e.code === "over_email_send_rate_limit"
   )
     return "rate_limited";
+  // 059: a provider sign-in whose address the provider has not verified.
+  if (e.code === "provider_email_needs_verification") return "unverified_email";
   // Supabase answers a wrong and an expired code the same way (plan "Sign-in"): one message for both.
   if (e.code === "otp_expired" || e.code === "otp_invalid" || e.status === 403 || e.status === 400)
     return "bad_code";
