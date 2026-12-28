@@ -1,6 +1,6 @@
 # sports-mgmt
 
-Youth sports management platform: leagues, organizations, teams, players, registration, multi-guardian access, communications, sideline tracking, coach compliance, scheduling and payments. **Mobile-first:** the phone app is the product, admin work included. Rough notes: `docs/beginnings.md`, `docs/Sports_App_Business_Plan.docx` (read before a brief for a new area).
+Youth sports management platform: leagues, organizations, teams, players, registration, multi-guardian access, communications, sideline tracking, coach compliance, scheduling and payments. **Mobile-first:** the phone app is the product, admin work included. Private notes (git-ignored): `docs/beginnings.md`, `docs/research/` (read before briefs; never quote).
 
 ## Stack
 
