@@ -1,4 +1,4 @@
-/** 059: what a build really offers (the real `apple.ts` and `google.ts`), and reading the token with a strict decoder. */
+/** 059: what a build really offers (the real `apple.ts` and `google.ts`, the latter with no native module), and reading the token with a strict decoder. */
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { Platform } from "react-native";
 import { providersAvailable, signInWithProvider } from "@/auth/providers";
@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe("[059] what this build offers", () => {
-  it("offers Apple only when the native module is there, and never the Google stub", () => {
+  it("offers Apple only when the native module is there, and not Google without its module", () => {
     expect(providersAvailable()).toEqual(["apple"]);
     mockNative = null;
     expect(providersAvailable()).toEqual([]);

@@ -8,6 +8,9 @@ const APP_SCHEME = "sportsmgmt";
 const APPLE_MERCHANT_ID = process.env.APPLE_MERCHANT_ID || undefined;
 // The beta (TestFlight) build's team: the Apple Developer team that signs it. Build-time only, never committed.
 const APPLE_TEAM_ID = process.env.APPLE_TEAM_ID || undefined;
+// 059: public client IDs from Google Cloud Console, build-time. Unset means no Google sign-in in the build.
+const GOOGLE_WEB_CLIENT_ID = process.env.GOOGLE_WEB_CLIENT_ID || undefined;
+const GOOGLE_IOS_CLIENT_ID = process.env.GOOGLE_IOS_CLIENT_ID || undefined;
 const LINKS_HOST = process.env.EXPO_PUBLIC_LINKS_HOST ?? "links.example.invalid";
 
 /**
@@ -29,6 +32,13 @@ const variant: Variant = ((v) =>
 );
 const personal = variant === "personal";
 const beta = variant === "beta";
+const google =
+  GOOGLE_WEB_CLIENT_ID && variant !== "e2e" && !personal
+    ? {
+        webClientId: GOOGLE_WEB_CLIENT_ID,
+        ...(GOOGLE_IOS_CLIENT_ID ? { iosClientId: GOOGLE_IOS_CLIENT_ID } : {}),
+      }
+    : undefined;
 const BETA_BUNDLE_ID = "com.sideline360.app.beta";
 
 /** Removes the entitlements a free personal team can't sign (expo-notifications adds aps-environment; time-sensitive notifications). */
@@ -54,6 +64,32 @@ const withStripeFromCocoaPods: ConfigPlugin = (c) =>
     const flag = "$StripeDisableSPM = true";
     if (!mod.modResults.contents.includes(flag))
       mod.modResults.contents = `${flag}\n${mod.modResults.contents}`;
+    return mod;
+  });
+/**
+ * 059: the Google sign-in pod is linked into every iPhone build, with or without client IDs, and its Swift
+ * dependencies need module maps or `pod install` stops (measured 2026-12-27). The library's own plugin adds
+ * these lines only when it is configured, so they are added here always, under the library's tag so the two
+ * never double up.
+ */
+const GOOGLE_PODS_TAG = "react-native-nitro-google-signin-google-pods";
+const withGoogleSignInPods: ConfigPlugin = (c) =>
+  withPodfile(c, (mod) => {
+    const src = mod.modResults.contents;
+    if (src.includes(`@generated begin ${GOOGLE_PODS_TAG}`)) return mod;
+    const lines = src.split("\n");
+    const at = lines.findIndex((l) => /use_native_modules/.test(l));
+    if (at < 0) throw new Error("059: ios/Podfile has no use_native_modules line to anchor on");
+    lines.splice(
+      at,
+      0,
+      `# @generated begin ${GOOGLE_PODS_TAG} - expo prebuild (DO NOT MODIFY) sync-059`,
+      "  pod 'AppCheckCore', :modular_headers => true",
+      "  pod 'GoogleUtilities', :modular_headers => true",
+      "  pod 'RecaptchaInterop', :modular_headers => true",
+      `# @generated end ${GOOGLE_PODS_TAG}`,
+    );
+    mod.modResults.contents = lines.join("\n");
     return mod;
   });
 const suffix = variant === "prod" ? "" : `.${variant}`;
@@ -161,19 +197,30 @@ const build = ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     "expo-web-browser",
-    // 059: Google sign-in is not built yet (no library, no client IDs), so no plugin here and no `extra.google`.
+    // 059: iPhone needs the reversed iOS client ID as a URL scheme.
+    ...(google?.iosClientId
+      ? [
+          [
+            "react-native-nitro-google-signin",
+            { iosUrlScheme: google.iosClientId.split(".").reverse().join(".") },
+          ] as [string, { iosUrlScheme: string }],
+        ]
+      : []),
   ],
   experiments: { typedRoutes: true },
   extra: {
     appVariant: variant,
+    ...(google ? { google } : {}),
     appleMerchantId: APPLE_MERCHANT_ID,
     appleTeamId: APPLE_TEAM_ID,
     ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
   },
 });
 
+const withPodfileFixes: ConfigPlugin = (c) => withGoogleSignInPods(withStripeFromCocoaPods(c));
+
 export default (ctx: ConfigContext): ExpoConfig =>
-  withStripeFromCocoaPods(
+  withPodfileFixes(
     personal
       ? withoutPaidEntitlements({ keepAssociatedDomains: false, keepAppleSignIn: false })(
           build(ctx),

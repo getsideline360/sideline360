@@ -36,3 +36,37 @@ describe("[059 A8] Google client IDs", () => {
     expect(configFor(variant).extra?.google).toBeUndefined();
   });
 });
+
+describe("[059] Google sign-in by client IDs in the environment", () => {
+  const PLUGIN = "react-native-nitro-google-signin";
+  const withIds = (variant: string, ids: { web?: string; ios?: string }) => {
+    const before = { ...process.env };
+    delete process.env.GOOGLE_WEB_CLIENT_ID;
+    delete process.env.GOOGLE_IOS_CLIENT_ID;
+    if (ids.web) process.env.GOOGLE_WEB_CLIENT_ID = ids.web;
+    if (ids.ios) process.env.GOOGLE_IOS_CLIENT_ID = ids.ios;
+    try {
+      const config = configFor(variant);
+      const plugin = config.plugins?.find((p) => Array.isArray(p) && p[0] === PLUGIN);
+      return { google: config.extra?.google, plugin };
+    } finally {
+      process.env = before;
+    }
+  };
+  const IDS = { web: "1-web.apps.googleusercontent.com", ios: "1-ios.apps.googleusercontent.com" };
+
+  it("adds nothing when they are unset", () => {
+    expect(withIds("beta", {})).toEqual({ google: undefined, plugin: undefined });
+  });
+
+  it("adds the IDs and the plugin with the reversed iOS client ID", () => {
+    expect(withIds("beta", IDS)).toEqual({
+      google: { webClientId: IDS.web, iosClientId: IDS.ios },
+      plugin: [PLUGIN, { iosUrlScheme: "com.googleusercontent.apps.1-ios" }],
+    });
+  });
+
+  it.each(["e2e", "personal"])("adds nothing to the %s variant", (variant) => {
+    expect(withIds(variant, IDS)).toEqual({ google: undefined, plugin: undefined });
+  });
+});

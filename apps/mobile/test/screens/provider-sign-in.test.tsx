@@ -14,8 +14,12 @@ import { renderApp } from "../render";
 jest.mock("@/auth/apple", () => ({ getToken: jest.fn(), appleModulePresent: () => true }), {
   virtual: true,
 });
-// As in a build that has Google's library (the stub has `GOOGLE_BUILT` false).
-jest.mock("@/auth/google", () => ({ getToken: jest.fn(), GOOGLE_BUILT: true }), { virtual: true });
+// As in a build that has Google's library.
+jest.mock(
+  "@/auth/google",
+  () => ({ getToken: jest.fn(), GOOGLE_BUILT: true, googleModulePresent: () => true }),
+  { virtual: true },
+);
 jest.mock("expo-crypto", () => require("../provider-support").cryptoWithDigest());
 
 const IDS = { webClientId: "web.test", iosClientId: "ios.test" };

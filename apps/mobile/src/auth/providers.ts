@@ -6,7 +6,7 @@ import Constants from "expo-constants";
 import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytesAsync } from "expo-crypto";
 import { Platform } from "react-native";
 import { appleModulePresent, getToken as appleToken, type ProviderName } from "@/auth/apple";
-import { GOOGLE_BUILT, getToken as googleToken } from "@/auth/google";
+import { GOOGLE_BUILT, googleModulePresent, getToken as googleToken } from "@/auth/google";
 import { setProviderName } from "@/onboarding/prefill";
 import { type AuthFailure, classifyAuthError } from "./sign-in";
 import { getAuth } from "./supabase";
@@ -26,7 +26,10 @@ export function providersAvailable(): Provider[] {
   if (Platform.OS === "ios" && extra?.appVariant !== "personal" && appleModulePresent())
     providers.push("apple");
   const google = extra?.google;
-  if (GOOGLE_BUILT && google?.webClientId && (Platform.OS !== "ios" || google.iosClientId))
+  // On iPhone never Google without Apple beside it (App Review 4.8).
+  const besideApple =
+    Platform.OS !== "ios" || (providers.includes("apple") && !!google?.iosClientId);
+  if (GOOGLE_BUILT && google?.webClientId && besideApple && googleModulePresent())
     providers.push("google");
   return providers;
 }

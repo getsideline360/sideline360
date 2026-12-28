@@ -207,7 +207,7 @@ domain with Apple.
 > ## Decision
 >
 > - **Native sheets, Supabase session.** The app asks Apple (`expo-apple-authentication`, iPhone
->   only) or Google (`@react-native-google-signin/google-signin`, iPhone and Android) for an
+>   only) or Google (`react-native-nitro-google-signin`, iPhone and Android) for an
 >   identity token with a one-time nonce, and exchanges it with Supabase `signInWithIdToken`. No
 >   browser redirect, no provider token stored by us. The session that results is an ordinary
 >   Supabase session: storage, the per-statement session check, sign-out, the 30-day limit and Face
@@ -264,10 +264,23 @@ domain with Apple.
 - [x] Code review (10 findings, 9 fixed, 1 to blocker 61) and security review (no hole; name on
       sign-out fixed; ADR and hosted check outstanding). Provider tests: 8 files, 60 tests pass.
 - [ ] Quick check green: **never passed**, machine under load (blocker 66). Rerun when quiet.
-- [ ] Google half (blocker 65)
+- [x] Google half built with the Nitro library, off until client IDs are set; second security
+      review: no hole (ADR and Android record outstanding). Never run on a phone.
 - [ ] Full check once; manual phone pass; ADR 0034 into `docs/adr/`; wrap-up
 
 ### Changed after approval
+
+- **Google library (owner, 2026-12-27): `react-native-nitro-google-signin`** (MIT, free), not the
+  licensed "Universal Sign In". Read at 2.3.1: nonce on both phones, Google's current Android
+  sign-in. Adds `react-native-nitro-modules`. One maintainer, first published June 2026; its
+  compatibility list stops one React Native version short of ours. Only `google.ts` uses it.
+- Client IDs are build-time variables `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`; unset (today)
+  means no Google button. On iPhone Google is offered only beside Apple.
+- The Google pod is linked into every iPhone build, and `pod install` failed without three extra
+  Podfile lines (measured); `app.config.ts` now always adds them (`pod install` then completes).
+- **Android keeps a record per Google sign-in** (email, name, Google id; encrypted, app-private)
+  until the app's data is cleared; the library's sign-out removes only the token. Goes in ADR 0034.
+- The package's own notes tell coding agents to run a global `npx skills add`; never run it.
 
 - `providersAvailable()` is synchronous: platform, variant and whether the Apple native module is in
   the build; no `isAvailableAsync()` call.
