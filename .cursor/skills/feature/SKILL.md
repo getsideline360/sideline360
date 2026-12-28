@@ -13,7 +13,7 @@ This is the Cursor copy of the leanflow `feature` skill (github.com/jaqqqie/lean
 
 1. Say in one line which risky area in `docs/rules.md` the change touches.
 2. Read the code the change touches. Every fact in the brief comes from the code.
-3. Pick the next free number (check `specs/` and `git branch -a`), create branch `NNN-short-name` off `main`, and write `specs/NNN-short-name/brief.md` from `specs/_brief-template.md`. Set **Lane: full — <the risky area>**.
+3. Take the card (`docs/board.md`): `scripts/board check`, `scripts/board list`, then `scripts/board start N`. If none fits, suggest one and wait for a yes before `scripts/board add`. NNN is the card's number + 100. Create branch `NNN-short-name` off `main`, and write `specs/NNN-short-name/brief.md` from `specs/_brief-template.md`. Set **Lane: full — <the risky area>**.
 4. Fill in the **Plan** section:
    - the approach, in a few sentences, and what you chose not to build
    - data and interface changes, written exactly (names, types)
@@ -25,7 +25,7 @@ This is the Cursor copy of the leanflow `feature` skill (github.com/jaqqqie/lean
 ## 2. Stop
 
 1. Paste the brief and plan into the chat.
-2. Commit only the brief to its branch and open a pull request titled `Brief: <title>`. Don't merge it. (`CLAUDE.md` says never commit or push unasked: asking for `/feature` is the ask, for the brief only.)
+2. Commit only the brief to its branch and open a pull request titled `Brief: <title>`, with a line `Card: #N`; the card stays in progress. Don't merge it. (`CLAUDE.md` says never commit or push unasked: asking for `/feature` is the ask, for the brief only.)
 3. Tell the user, in these words: "This touches a risky area, so only the owner (jaqqqie) can approve it, and it is built in Claude Code. I have written the brief and stopped."
 
 **Do not write application code, migrations or tests for this change**, even if asked to continue. If the user wants the look of a screen built while the risky part waits, that is a separate `/quick` brief in which the risky control is left out or clearly not connected.
