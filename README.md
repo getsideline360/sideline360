@@ -116,7 +116,5 @@ How tests are chosen from a change is in `docs/adr/0012-tiered-verification.md`.
 
 ## More reading
 
-- `docs/beginnings.md`: the original product notes.
-- `docs/research/2026-11/`: competitors, domain rules, compliance and architecture research.
 - `docs/staging.md`: the hosted staging stack and the TestFlight beta.
 - `docs/release-blockers.md`: what must be done before real users.

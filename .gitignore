@@ -46,3 +46,15 @@ supabase/.branches/
 
 # e2e runner cache, results and logs
 .e2e/
+
+# Business and planning documents: kept privately, never in this repo
+docs/beginnings.md
+docs/research/
+docs/business/
+docs/private/
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
