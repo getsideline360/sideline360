@@ -58,6 +58,20 @@ jobs:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: scripts/checks/pr-brief-required.sh "origin/$GITHUB_BASE_REF"
 
+  card:
+    name: Card named
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env: # the text goes in as a variable, never into the command line: anyone can write it
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: scripts/checks/pr-card-named.sh "origin/$GITHUB_BASE_REF"
+
   blocks:
     name: New building blocks named
     runs-on: ubuntu-latest

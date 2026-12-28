@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# The task board, from the command line. People drag cards; agents use this, so both do it the same way.
+# How the board works: docs/board.md. Needs gh and jq, and once per computer:
+#   gh auth refresh -h github.com -s project
+#
+#   scripts/board list [status]        what is where, and who has it
+#   scripts/board show N               one card
+#   scripts/board start N              take card N: assigns you, moves it to In progress
+#   scripts/board move N "Status"      move card N
+#   scripts/board add "Title" --area A --platform P --what "…" --why "…" --how "…"
+#                     [--builder "…"] [--parent N] [--status "Up next"]
+#   scripts/board check                move cards whose pull request merged; list what looks wrong
+#   scripts/board built                a TestFlight build is out: In next build -> Ready to try
+#
+# Private cards (drafts on the board) are only counted, never printed: this repo is public.
+set -euo pipefail
+OWNER=${BOARD_OWNER:-getsideline360} REPO=${BOARD_REPO:-getsideline360/sideline360} NUMBER=${BOARD_NUMBER:-1}
+die() { echo "board: $*" >&2; exit 1; }
+usage() { sed -n '/^#   scripts/,/^#$/p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+command -v gh >/dev/null || die "the GitHub command line tool (gh) is not installed"
+command -v jq >/dev/null || die "jq is not installed"
+
+gql() {   # gql <query> [gh args]; explains the two failures people meet
+  local q=$1 out; shift
+  if ! out=$(gh api graphql -f query="$q" "$@" 2>&1); then
+    case "$out" in
+      *"required scopes"*|*INSUFFICIENT_SCOPES*) die "your GitHub login can't use boards yet. Run: gh auth refresh -h github.com -s project" ;;
+      *"Could not resolve to a ProjectV2"*) die "you can't see the board. Ask the owner to invite you to it." ;;
+      *) die "GitHub said: $(head -c 300 <<<"$out")" ;;
+    esac
+  fi
+  printf '%s' "$out"
+}
+
+# One JSON object: {id, fields:{name:{id,options:{name:id}}}, private, cards:[{item,number,title,state,url,who,status,since,area,platform,big}]}
+load() {
+  # shellcheck disable=SC2016 # the $ names are GraphQL's
+  local pages; pages=$(gql 'query($o:String!,$n:Int!,$endCursor:String){organization(login:$o){projectV2(number:$n){id
+    fields(first:50){nodes{... on ProjectV2SingleSelectField{id name options{id name}}}}
+    items(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{id type
+      content{... on Issue{number title state url assignees(first:5){nodes{login}} labels(first:20){nodes{name}}}}
+      s:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name updatedAt}}
+      a:fieldValueByName(name:"Area"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+      p:fieldValueByName(name:"Platform"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}}}}' \
+    -f o="$OWNER" -F n="$NUMBER" --paginate)
+  BOARD=$(jq -s '
+    map(.data.organization.projectV2) | {id:.[0].id,
+      fields:([.[0].fields.nodes[]|select(.name)|{key:.name,value:{id,options:(.options|map({key:.name,value:.id})|from_entries)}}]|from_entries),
+      private:([.[].items.nodes[]|select(.type=="DRAFT_ISSUE")]|length),
+      cards:[.[].items.nodes[]|select(.type=="ISSUE")|{item:.id,number:.content.number,title:.content.title,state:.content.state,url:.content.url,
+        who:[.content.assignees.nodes[].login],status:(.s.name//""),since:(.s.updatedAt//""),area:(.a.name//""),platform:(.p.name//""),
+        big:([.content.labels.nodes[].name]|index("big goal")!=null)}]}' <<<"$pages")
+}
+card() {   # card N -> its JSON
+  [[ "$1" =~ ^#?[0-9]+$ ]] || die "'$1' is not a card number"
+  local c; c=$(jq -c --argjson n "${1#\#}" '.cards[]|select(.number==$n)' <<<"$BOARD")
+  [[ -n "$c" ]] || die "card #${1#\#} is not on the board"
+  printf '%s' "$c"
+}
+load_for() {   # load, and look again twice if card N isn't there: GitHub shows a new card a few seconds late
+  local try
+  for try in 1 2 3; do
+    load; ! jq -e --arg n "${1#\#}" 'any(.cards[];(.number|tostring)==$n)' <<<"$BOARD" >/dev/null || return 0
+    [[ "$1" =~ ^#?[0-9]+$ && $try -lt 3 ]] || return 0
+    sleep "${BOARD_WAIT:-3}"
+  done
+}
+option() {   # option <field> <value> -> option id, or a message with the choices
+  local id; id=$(jq -r --arg f "$1" --arg v "$2" '.fields[$f].options[$v]//""' <<<"$BOARD")
+  [[ -n "$id" ]] || die "$1 has no '$2'. Choose one of: $(jq -r --arg f "$1" '.fields[$f].options|keys|join(", ")' <<<"$BOARD")"
+  printf '%s' "$id"
+}
+set_field() {   # set_field <item> <field> <value>
+  local o; o=$(option "$2" "$3")
+  # shellcheck disable=SC2016
+  gql 'mutation($p:ID!,$i:ID!,$f:ID!,$o:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$o}}){projectV2Item{id}}}' \
+    -f p="$(jq -r .id <<<"$BOARD")" -f i="$1" -f f="$(jq -r --arg f "$2" '.fields[$f].id' <<<"$BOARD")" -f o="$o" >/dev/null
+}
+LINE='"#\(.number) \(.title)  [\(.platform), \(.area)]\(if (.who|length)>0 then "  \(.who|join(", "))" else "" end)"'
+
+cmd=${1:-}; [[ $# -gt 0 ]] && shift
+case "$cmd" in
+  list)
+    load; [[ -z "${1:-}" ]] || option Status "$1" >/dev/null
+    for s in "In progress" "Ready to try" "In next build" "Up next" "Ideas"; do
+      [[ -z "${1:-}" || "$1" == "$s" ]] || continue
+      echo "$s"; jq -r --arg s "$s" ".cards[]|select(.status==\$s and (.big|not))|\"  \"+$LINE" <<<"$BOARD"
+    done
+    [[ "${1:-}" != Done ]] || jq -r ".cards[]|select(.status==\"Done\")|$LINE" <<<"$BOARD"
+    p=$(jq .private <<<"$BOARD"); [[ $p -eq 0 ]] || echo "($p private, only on the board itself)" ;;
+
+  show)
+    [[ $# -eq 1 ]] || usage
+    load_for "$1"; c=$(card "$1"); jq -r "$LINE, .status, .url, \"\"" <<<"$c"
+    gh issue view "${1#\#}" -R "$REPO" --json body --jq .body ;;
+
+  start)
+    [[ $# -eq 1 ]] || usage
+    load_for "$1"; c=$(card "$1"); n=${1#\#}; me=$(gh api user --jq .login)
+    [[ $(jq -r .big <<<"$c") == false ]] || die "#$n is a big goal. Start one of the cards inside it."
+    others=$(jq -r --arg me "$me" '[.who[]|select(.!=$me)]|join(", ")' <<<"$c")
+    [[ -z "$others" ]] || die "$others already has #$n. Agree with them first, or pick another card."
+    s=$(jq -r .status <<<"$c")
+    case "$s" in ""|Ideas|"Up next"|"In progress") ;; *) die "#$n is in '$s'. If it needs more work, move it back first: scripts/board move $n \"Up next\"" ;; esac
+    gh issue edit "$n" -R "$REPO" --add-assignee "$me" >/dev/null
+    [[ "$s" == "In progress" ]] || set_field "$(jq -r .item <<<"$c")" Status "In progress"
+    echo "#$n is yours and in progress: $(jq -r .title <<<"$c")"
+    echo "Brief and branch: $(printf '%03d' $((n + 100)))-short-name. In the pull request: Card: #$n" ;;
+
+  move)
+    [[ $# -eq 2 ]] || usage
+    load_for "$1"; c=$(card "$1"); set_field "$(jq -r .item <<<"$c")" Status "$2"
+    echo "#${1#\#} moved: $(jq -r '.status' <<<"$c") -> $2" ;;
+
+  add)
+    [[ $# -ge 1 && "$1" != --* ]] || usage
+    title=$1; shift; area="" platform="" what="" why="" how="" builder="" parent="" status="Up next"
+    while [[ $# -gt 0 ]]; do
+      [[ $# -ge 2 ]] || die "$1 needs a value"
+      case "$1" in
+        --area) area=$2 ;; --platform) platform=$2 ;; --what) what=$2 ;; --why) why=$2 ;; --how) how=$2 ;;
+        --builder) builder=$2 ;; --parent) parent=${2#\#} ;; --status) status=$2 ;; *) die "unknown option $1" ;;
+      esac; shift 2
+    done
+    for v in area platform what why how; do [[ -n "${!v}" ]] || die "a card needs --$v"; done
+    load; option Area "$area" >/dev/null; option Platform "$platform" >/dev/null; option Status "$status" >/dev/null
+    [[ -z "$parent" ]] || card "$parent" >/dev/null
+    same=$(jq -r --arg t "$title" '.cards[]|select((.title|ascii_downcase)==($t|ascii_downcase))|.number' <<<"$BOARD" | head -1)
+    [[ -z "$same" ]] || die "#$same already has that title"
+    body=$(printf '**What changes**\n%s\n\n**Why it matters**\n%s\n\n**How to try it**\n%s\n' "$what" "$why" "$how")
+    [[ -z "$builder" ]] || body+=$(printf '\n\n---\n*For the builder: %s*' "$builder")
+    i=$(jq -n --arg title "$title" --arg body "$body" '{$title,$body}' | gh api "repos/$REPO/issues" --input -)
+    n=$(jq -r .number <<<"$i")
+    # shellcheck disable=SC2016
+    item=$(gql 'mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}' \
+      -f p="$(jq -r .id <<<"$BOARD")" -f c="$(jq -r .node_id <<<"$i")" | jq -r .data.addProjectV2ItemById.item.id)
+    set_field "$item" Status "$status"; set_field "$item" Area "$area"; set_field "$item" Platform "$platform"
+    [[ -z "$parent" ]] || gh api -X POST "repos/$REPO/issues/$parent/sub_issues" -F sub_issue_id="$(jq -r .id <<<"$i")" >/dev/null
+    echo "Added #$n to $status: $title" ;;
+
+  check)
+    load
+    prs=$(gh pr list -R "$REPO" --state all --limit 100 --json number,state,mergedAt,body | jq '
+      [.[]|select(.state!="CLOSED")|. as $p|((.body//"")|gsub("<!--.*?-->";"";"s")|split("\n")[]|select(test("^\\W*card:";"i"))|[scan("#([0-9]+)")[0]|tonumber][])
+        |{card:.,pr:$p.number,state:$p.state,at:($p.mergedAt//"")}]')
+    # Merged after the card last moved, and nothing else open for it: the work is in, so it waits for a build.
+    moved=$(jq -c --argjson prs "$prs" '.cards[]|. as $c|select(.status=="In progress" or .status=="Up next" or .status=="Ideas")
+      |([$prs[]|select(.card==$c.number)]) as $m|select(any($m[];.state=="OPEN")|not)|select(any($m[];.state=="MERGED" and .at>$c.since))' <<<"$BOARD")
+    while IFS= read -r c; do
+      [[ -n "$c" ]] || continue
+      set_field "$(jq -r .item <<<"$c")" Status "In next build"
+      echo "Moved to In next build (its pull request is merged): $(jq -r '"#\(.number) \(.title)"' <<<"$c")"
+    done <<<"$moved"
+    done_now=$(jq -s 'map(.number)' <<<"$moved")
+    odd=$(jq -r --argjson prs "$prs" --argjson skip "$done_now" '.cards[]|. as $c|select((.big|not) and ($skip|index($c.number)|not))
+      |(if .status=="In progress" and (.who|length)==0 then "nobody is assigned" else empty end),
+       (if (.status=="Up next" or .status=="Ideas" or .status=="") and any($prs[];.card==$c.number and .state=="OPEN") then "has an open pull request but isn'"'"'t In progress" else empty end),
+       (if .state=="CLOSED" and .status!="Done" then "is closed but not in Done" else empty end),
+       (if .state=="OPEN" and .status=="Done" then "is in Done but still open" else empty end),
+       (if .status=="" or .area=="" or .platform=="" then "is missing a status, area or platform" else empty end)
+      |"  #\($c.number) \($c.title): \(.)"' <<<"$BOARD")
+    if [[ -n "$odd" ]]; then echo "Worth a look:"; echo "$odd"; elif [[ -z "$moved" ]]; then echo "The board matches the work."; fi ;;
+
+  built)
+    load; option Status "Ready to try" >/dev/null
+    cards=$(jq -c '.cards[]|select(.status=="In next build")' <<<"$BOARD")
+    [[ -n "$cards" ]] || { echo "Nothing was waiting for a build."; exit 0; }
+    while IFS= read -r c; do set_field "$(jq -r .item <<<"$c")" Status "Ready to try"; echo "Ready to try: $(jq -r '"#\(.number) \(.title)"' <<<"$c")"; done <<<"$cards" ;;
+
+  *) usage ;;
+esac

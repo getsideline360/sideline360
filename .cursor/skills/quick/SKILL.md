@@ -20,7 +20,7 @@ This is the Cursor copy of the leanflow `quick` skill (github.com/jaqqqie/leanfl
 
 1. Read the code the change touches before writing a word. Every fact in the brief comes from the code, not from memory or a mockup.
 2. Look for what already exists: components in `apps/mobile/src/ui`, tokens in `packages/theme`, helpers next to the code you are changing. List what you will reuse.
-3. Pick the next free number (check `specs/` and `git branch -a`), create branch `NNN-short-name` off `main`, and write `specs/NNN-short-name/brief.md` from `specs/_brief-template.md`. Set **Lane: quick**.
+3. Take the card (`docs/board.md`): `scripts/board check`, `scripts/board list`, then `scripts/board start N`. If none fits, suggest one and wait for a yes before `scripts/board add`. NNN is the card's number + 100. Create branch `NNN-short-name` off `main`, and write `specs/NNN-short-name/brief.md` from `specs/_brief-template.md`. Set **Lane: quick**.
 4. Keep everything above the work log to one page (about 400 words). If it doesn't fit, split the change.
 5. Under "What changes", name every **new** component, token, colour, font, image and dependency, and every control that will not be connected yet. If there are none, say so.
 6. If the change alters how something looks, show the mockup or a screenshot and let the user pick before writing the brief.
@@ -51,4 +51,4 @@ Report in ten lines or fewer:
 - anything that differs from the approved brief (also recorded under "Changed after approval" in the brief)
 - anything left out
 
-Then commit to the brief's branch and open a pull request to `main` that includes the brief. (`CLAUDE.md` says never commit or push unasked: asking for `/quick` is the ask, for this branch only.) **Don't merge it**: the owner reviews and merges. If something went wrong along the way, add one line to `docs/lessons.md`.
+Then commit to the brief's branch and open a pull request to `main` that includes the brief and a line `Card: #N`. (`CLAUDE.md` says never commit or push unasked: asking for `/quick` is the ask, for this branch only.) **Don't merge it**: the owner reviews and merges. If something went wrong along the way, add one line to `docs/lessons.md`.

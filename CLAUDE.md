@@ -22,17 +22,18 @@ Commands, from the repo root:
 
 ## How work flows here
 
-**Every change goes through the leanflow plugin** (`github.com/jaqqqie/leanflow`, enabled in `.claude/settings.json`), whoever asks. Cursor: use `/quick` and `/feature` (`docs/cursor.md`). Otherwise, if `/leanflow:quick` is missing, stop, ask. Pick the lane first:
+**Every change goes through the leanflow plugin** (`github.com/jaqqqie/leanflow`, enabled in `.claude/settings.json`), whoever asks. Cursor: use `/quick` and `/feature` (`docs/cursor.md`). If `/leanflow:quick` is missing, stop, ask. Pick the lane first:
 
 - **Trivial** (a typo, a doc line): done directly.
 - **Most changes:** `/leanflow:quick <description>`: a one-page brief (`specs/NNN-name/brief.md`) approved before building; one agent builds it with tests, the quick check, one review.
 - **Risky changes** (the areas in `docs/rules.md`): `/leanflow:feature <description>`: adds a plan, tests written first by a separate agent, a security review and the full check. **Only the owner (jaqqqie) approves these briefs**; for anyone else, write the brief and stop.
 - Not everyone here is a developer: plain words, one recommendation, small changes; ask, don't guess.
 - Owner only: merging, changes to staging or any hosted service (database pushes, deploys, dashboards), secrets, and edits to `docs/rules.md`, ADRs or this file.
-- Never break `docs/rules.md`. Lasting decisions: `docs/adr/`. Must-dos before real users: `docs/release-blockers.md`. What's next: `docs/roadmap.md`.
+- Never break `docs/rules.md`. Lasting decisions: `docs/adr/`. Must-dos before real users: `docs/release-blockers.md`. Background: `docs/roadmap.md`.
 - Things that went wrong: one line in `docs/lessons.md`. `/leanflow:retro` turns repeats into checks or rules (`.leanflow/budgets`).
+- **Start from a board card** (sets the number): `docs/board.md`.
 - One brief per session. `specs/` folders without a `brief.md` are history; leave them.
-- No other plan/execute skills here (Spec Kit, claude-mem's `make-plan`/`do`/`build`).
+- No other plan/execute skills.
 
 ## Tests
 
@@ -58,6 +59,6 @@ The leanflow guard hook blocks reading secret files (`.env*` except `.env.exampl
 
 ## Git
 
-- One branch per brief, named like its folder (`NNN-short-name`), off `main`.
+- One branch per brief, named like its folder, off `main`.
 - Commits: imperative subject ≤ 72 chars, body explains why; reference the brief's folder.
 - Never commit or push unasked.

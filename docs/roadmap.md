@@ -1,6 +1,6 @@
 # Roadmap
 
-What is next, in order, and what is waiting. Updated when an item starts, finishes or changes; finished items are removed (git has the history). Last updated 2026-12-23.
+The board says what is next and who has it (`docs/board.md`). This file keeps the decisions and background. Last updated 2026-12-23.
 
 ## Standing decisions
 
