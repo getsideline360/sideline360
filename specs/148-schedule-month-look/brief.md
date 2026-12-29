@@ -49,27 +49,45 @@ data the screen already receives.
 
 ## Work log
 
-- [ ] `month.ts` `dayContents`: today it always shows two marks, then "+N" (three children give "+1"). Change to:
+- [x] `month.ts` `dayContents`: today it always shows two marks, then "+N" (three children give "+1"). Change to:
       up to two children, all marks; three or more, one mark and the rest in `more`. Children without a colour slot
       yet still count in `more`. Drop `game` if unused; keep the game words in `spoken`
-- [ ] Tokens in `packages/theme/src/home.ts` + `HOME_PAIRS`: day 46 high (64 when marks wrap), radius 10, mark 16,
+- [x] Tokens in `packages/theme/src/home.ts` + `HOME_PAIRS`: day 46 high (64 when marks wrap), radius 10, mark 16,
       dot 7; past day `#64748B` and cancelled number `#475569` on white, white on `#0069FD`
-- [ ] `MonthView`, `MonthBar`: Home theme (drop the `ThemeProvider` wrap in `ScheduleScreen`), one card. Marks
+- [x] `MonthView`, `MonthBar`: Home theme (drop the `ThemeProvider` wrap in `ScheduleScreen`), one card. Marks
       `shaped`, `grows`, with a white ring on the chosen day. Cancelled icon red, white on the chosen day. Weekdays
       "Mon", "Tue"; one letter when narrow or at large text. The page's side padding (16) leaves days under 44 wide
       at 320: narrow it there, as the picture does, without moving the title or key between views
-- [ ] `MonthDay`: `ScheduleRow` and the list's `DayHeading` (share it), Home theme; keep the ids
+- [x] `MonthDay`: `ScheduleRow` and the list's `DayHeading` (share it), Home theme; keep the ids
       `schedule-month-row-<id>` and `schedule-month-day-heading`. Then remove `WeekRow` and wording only it used
-- [ ] One child (`chips` false): the dot, and no marks on rows
-- [ ] Tests: `dayContents` with 1, 2, 3 and 4 children, filtered, and unslotted; the screen with three children on a
+- [x] One child (`chips` false): the dot, and no marks on rows
+- [x] Tests: `dayContents` with 1, 2, 3 and 4 children, filtered, and unslotted; the screen with three children on a
       day ("+2"); one child's dot; the choice kept List → Month → List; largest text. Loosen the tests that pin the
       game icon (`schedule-month-game-*`) and the cancelled day's fill
-- [ ] `e2e/flows/TESTIDS.md`; `scripts/verify --quick`; `--e2e-plan`, and at least the flows that use Schedule
+- [x] `e2e/flows/TESTIDS.md`; `scripts/verify --quick`; `--e2e-plan`, and at least the flows that use Schedule
       (`home-017-01-month-day-event`, `home-015-02-full-schedule`)
-- [ ] Look at it on a simulator against the picture: normal text, and 2× on a 320-wide phone
-- [ ] Review
+- [x] Look at it on a simulator against the picture: normal text, and 2× on a 320-wide phone
+- [x] Review
+
+**Checked, 2026-12-29:**
+
+- Simulator, against the picture: iPhone 15 at normal text (three children, one child, a cancelled day chosen and
+  not, past days); and iPhone SE at the largest text, with the page held to a 320-wide column by a temporary patch.
+  The seed, flows and patch for this were not committed.
+- That look found two faults, both fixed: two-digit days broke onto two lines, and bold ones ran together. Where the
+  text is large and the day narrow, numbers are now in the regular weight. The cancelled icon grows with the text.
+- Screen reader: component tests check each day's spoken date, "today", who has a game or practice, "all cancelled",
+  and that marks are hidden. A VoiceOver pass by hand is still to do.
+- Flows (iPhone 15): `home-015-02`, `home-017-01`, `sched-011-us4` and `sched-011-us5` passed on `978dcb5`; the first
+  two ran again on the final code. `--e2e-plan` names every flow (the branch base includes shared code); the others
+  were not run.
+- Tests loosened: the game icon ones are gone, the cancelled day's fill is now "icon, and no fill", and the day
+  heading and weekday letters no longer pin exact words.
 
 ### Changed after approval
+
+- If the list of children can't be read, a day shows "+N" and not the one-child dot (found by the review).
+- `ChildMarks` lost its old overlapping circles: `WeekRow` was the last to use them.
 
 ### Deferred
 

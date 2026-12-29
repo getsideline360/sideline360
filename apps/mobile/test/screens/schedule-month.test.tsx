@@ -163,6 +163,7 @@ describe("[US1 AS-3] [FR-003] the month of today", () => {
     const face = (iso: string) => styleOf(r.byTestId(day(iso)).children[0] as never);
     const today = face("2027-09-11");
     expect(Number(today.borderWidth ?? 0)).toBeGreaterThan(0);
+    expect(today.borderColor).not.toBe(face("2027-09-13").borderColor);
     const chosen = face("2027-09-16");
     expect(chosen.backgroundColor).toBeDefined();
     expect(chosen.backgroundColor).not.toBe(today.backgroundColor);

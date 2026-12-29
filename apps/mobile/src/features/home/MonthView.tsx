@@ -26,6 +26,8 @@ const useStyles = makeStyles((t) => ({
   wraps: { minHeight: home.size.dayWrapped },
   today: { borderColor: t.color.accent },
   chosen: { backgroundColor: t.color.accent, borderColor: t.color.accent },
+  // The number may use the outline's room too: at 2x "20" needs nearly all of a 44-wide day to stay on one line.
+  number: { marginHorizontal: -home.size.dayOutline },
   // Marks wrap onto a second line rather than grow wider than the cell (2x text, a narrow phone).
   marks: {
     flexDirection: "row" as const,
@@ -121,6 +123,7 @@ export function MonthView({
                 contents={contents.get(iso) ?? null}
                 dots={dots}
                 wraps={fit.wraps && !dots}
+                tight={fit.letters}
                 onPress={() => onDay(iso)}
               />
             ),
@@ -138,6 +141,7 @@ function DayCell({
   contents,
   dots,
   wraps,
+  tight,
   onPress,
 }: {
   iso: string;
@@ -146,9 +150,11 @@ function DayCell({
   contents: DayContents | null;
   dots: boolean;
   wraps: boolean;
+  tight: boolean;
   onPress: () => void;
 }) {
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
   const past = iso < today;
   const cancelled = contents?.allCancelled === true;
   const label = dayCellLabel(iso, today, contents);
@@ -165,16 +171,19 @@ function DayCell({
         chosen && styles.chosen,
       ]}
     >
-      <Text
-        variant="body"
-        strong={!past}
-        struck={cancelled}
-        // `border` is the Home look's grey for a past day (HOME_PAIRS checks it as text).
-        color={chosen ? "onAccent" : past ? "border" : cancelled ? "textMuted" : "text"}
-        {...textProps}
-      >
-        {Number(iso.slice(8, 10))}
-      </Text>
+      <View style={styles.number}>
+        <Text
+          variant="body"
+          // Bold numbers run into each other where the text is large and the day narrow.
+          strong={!past && !tight}
+          struck={cancelled}
+          // `border` is the Home look's grey for a past day (HOME_PAIRS checks it as text).
+          color={chosen ? "onAccent" : past ? "border" : cancelled ? "textMuted" : "text"}
+          {...textProps}
+        >
+          {Number(iso.slice(8, 10))}
+        </Text>
+      </View>
       {contents ? (
         <View
           testID={`schedule-month-marks-${iso}`}
@@ -186,7 +195,7 @@ function DayCell({
             <Icon
               name="cancelled"
               color={chosen ? "onAccent" : "onStatusDanger"}
-              size={home.size.dayMark}
+              size={grownMark(home.size.dayMark, fontScale)}
               testID={`schedule-month-cancelled-${iso}`}
             />
           ) : dots ? (
