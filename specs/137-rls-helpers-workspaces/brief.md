@@ -4,7 +4,7 @@
 
 **Approval:** brief only. The owner approves this before any code, migration or test.
 
-**Depends on:** spec **136** (`slug`, branding tables, `platform_staff`, `team_manager`). Readable on its own.
+**Depends on:** spec **136** (`slug`, branding tables, `team_manager`). Readable on its own.
 
 ## What and why
 
@@ -19,19 +19,20 @@ A signed-in person can belong to more than one club and hold more than one role.
 - A5. Workspaces lists Org Admin, Coach, Team Mom (`team_manager`) and parent family access. Registrar and Treasurer do not appear and grant no access.
 - A6. Unauthenticated callers get 401. No profile gets 409 `profile_required`. Org A cannot read org B (404). An ended assignment grants nothing.
 - A7. League invite lookup, accept and decline refuse. Starting a league, adding a league club, inviting a club admin from a league, and changing a league listing refuse. A League Admin may still read their own `league_membership` row.
-- A8. `isPlatformOwner` is true only for an active `platform_staff` owner row. Until derived branding exists, `branding.derived` is null. If the club has no branding row, `branding` is null.
+- A8. `isPlatformOwner` is always `false`. Until derived branding exists, `branding.derived` is null. If the club has no branding row, `branding` is null.
 
 ## Out of scope
 
 - Building the role-switcher screens. League screens change only as needed so a League Admin cannot open league-admin work.
 - Public branding and branding edits (later ticket). Derived themes stay null until that ticket.
 - Deep-link resolve. Family Profile routes. Entitlement tables. Sideline-assistant tables.
+- Platform-owner access. That waits for a later ticket after the pilot.
 - CORS, unless the owner later confirms Next.js for the web app.
 - Applying migrations to a hosted database.
 
 ## What changes
 
-- **Data:** one migration, next free number at implementation time, renumbered on rebase. Empty the league permission helpers. Retire Registrar and Treasurer and remove their permissions. Close league start and league-admin commands. Add `app.my_workspaces()`. Add `authz.is_platform_owner()` only because workspaces reads it. RLS stays on and not forced.
+- **Data:** one migration, next free number at implementation time, renumbered on rebase. Empty the league permission helpers. Retire Registrar and Treasurer and remove their permissions. Close league start and league-admin commands. Add `app.my_workspaces()`. RLS stays on and not forced. No new `authz` helper.
 - **API:** `GET /v1/me/workspaces`. Spec 137 adds `forbidden` (403) to `packages/contracts`. Specs 138 and 139 reuse that code. League-area routes return 403 `forbidden` when the caller holds a league membership in that league, and 404 `not_found` otherwise.
 - **Screens:** existing league pages, start-league, add-club, league listing, and the Admin league section must not offer league-admin work. Phone flow `admin-008b-us1-league-admin` and the demo league-admin persona are updated to expect denial. Standalone club start stays.
 
@@ -61,13 +62,13 @@ API: `POST /v1/admin/leagues`, `POST /v1/admin/leagues/:leagueId/clubs`, league 
 
 **Registrar and Treasurer off.** Both roles hold only `season_setup.read`. The migration calls `ops.retire_role` for `registrar` and `treasurer`, which blocks new invites and assignments, and removes their `role_permission` rows so a current holder has no permission. Membership rows stay. Permission helpers stay permission-based. Tests cover a current holder, a new invite, and workspaces omitting those roles.
 
-**Helpers added.** Only `authz.is_platform_owner()`: true when `app.platform_staff` has an active owner row for the caller. `STABLE SECURITY DEFINER`, `search_path = ''`. Not added: `has_team_role`, `is_league_admin_for_org`, `is_game_sideline_assistant`.
+**Helpers added.** None. Nothing in the pilot calls a new helper. Not added: `has_team_role`, `is_league_admin_for_org`, `is_game_sideline_assistant`.
 
 **Workspaces read.** `app.my_workspaces()` is `SECURITY DEFINER`, `search_path = ''`, granted to `authenticated`. It returns only the caller's organizations. `slug` is the club slug or null. If `app.org_branding` has no row, `branding` is null. If a row exists, return its stored fields and set `derived` to null until derived branding is built. Branding field names stay snake_case, as already specified for that object. Other workspaces keys stay camelCase.
 
 **Workspaces keys.**
 
-- Top: `isPlatformOwner`, `leagues` (`[]`), `sidelineAssistantAssignments` (`[]`), `organizations`.
+- Top: `isPlatformOwner` (always `false`), `leagues` (`[]`), `sidelineAssistantAssignments` (`[]`), `organizations`.
 - Organization: `organizationId`, `slug` (string or null), `name`, `branding` (object or null), `roles`, `badgeCount`, `roleContexts`, `teamAssignments`, `entitlements` (`[]`).
 - `branding` when present: `brand_primary_hex`, `brand_secondary_hex`, `logo_url`, `logo_dark_url`, `mark_url`, `mark_dark_url`, `theme_mode_default`, `version`, `updated_at`, `derived` (null for now).
 - `roleContexts[]`: `role`, `contextLabel`, `badgeCount`.
@@ -80,7 +81,7 @@ API: `POST /v1/admin/leagues`, `POST /v1/admin/leagues/:leagueId/clubs`, league 
 
 **Rules kept.** I: permission helpers and RLS; two orgs. II: no child medical or document fields. IV: no audit row edited or deleted; role retire writes the existing operator audit. XII: no background-check report stored or opened.
 
-**Tests first** (separate agent). Two organizations. Rewrite tests that expect a League Admin to open a league so they expect denial. Cover: helpers empty; own membership row readable; start league refused; registrar and treasurer with no `season_setup.read`; workspaces keys, null slug, null branding, `derived` null; 401; 409; multi-org; 403 vs 404 as above; `forbidden` in contracts.
+**Tests first** (separate agent). Two organizations. Rewrite tests that expect a League Admin to open a league so they expect denial. Cover: league helpers empty; own membership row readable; start league refused; registrar and treasurer with no `season_setup.read`; workspaces keys, `isPlatformOwner` false, null slug, null branding, `derived` null; 401; 409; multi-org; 403 vs 404 as above; `forbidden` in contracts. No new `authz` helper is created.
 
 **Verify.** This brief: `scripts/verify --quick`. After approval: tests first, then build, security review, one full `scripts/verify`.
 
@@ -92,9 +93,11 @@ API: `POST /v1/admin/leagues`, `POST /v1/admin/leagues/:leagueId/clubs`, league 
 
 - [x] Brief written and revised for card #37 / spec 137
 - [x] Review on PR #41 addressed (Dec 29, 2026)
+- [x] `isPlatformOwner` is always false in this spec
 
 ### Deferred
 
 - Deep-link resolve.
 - League Admin after the pilot.
+- A true `isPlatformOwner`, after the pilot.
 - CORS, only if the owner confirms Next.js.
