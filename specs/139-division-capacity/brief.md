@@ -99,7 +99,7 @@ On the day the below-usage check ships, a child who is already registered and un
 Checkout holds wait for the BE-18 brief that creates the checkout tables. This brief does not guess that table's columns. When that slice is written:
 
 - Per-child checkout intent, if that checkout brief keeps it: each item is `register` or `waitlist`. Only `register` items take a hold or a charge. Each child gets its own result. A failed waitlist join does not undo a sibling's completed payment.
-- Contact shown with "contact the club" comes from club settings. If the settings email is empty, use the club creator if still an active Org Admin, else the longest-standing active Org Admin. That lookup belongs to the settings work, not to this first slice.
+- Contact comes from club settings; the fallback belongs to the settings work.
 - Decline of a later offer is a separate waitlist change, not this brief.
 
 ### Expiry job (later slice only)
