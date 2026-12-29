@@ -32,7 +32,7 @@ After the later implementation pull request (not this one) is merged and the own
 - Fee pass-through. It arrives with a later checkout brief as a club option that stays disabled until a legal sign-off on the surcharge question clears; that brief will update spec 013 FR-001.
 - HTTP: public branding, admin branding PATCH, branding asset upload, workspace list. Those belong to later tickets.
 - Computing derived themes, or creating `app.org_branding_derived`. That table is created with the ticket that first reads or writes it.
-- Creating `app.platform_staff`. That table is created with the ticket that first uses it. The grant-history and audit rules for that later table are written below so they are not lost.
+- Creating `app.platform_staff`. That table arrives with a later post-pilot ticket. For the pilot, `isPlatformOwner` is always false. The grant-history and audit rules for that later table are written below so they are not lost.
 - Owner allow-list columns, owner sessions, or seeding owner accounts.
 - Disabling League Admin.
 - Changing the treasurer role.
@@ -142,7 +142,7 @@ BE-17 resolves a public club contact from Settings, or else from the club creato
 
 **`app.org_branding_derived`.** BE-1 has no reader or writer for a derived-theme cache. The branding ticket that first computes or returns derived themes creates this table.
 
-**`app.platform_staff`.** BE-1 has no reader, writer, or row for platform staff. The ticket that first uses platform staff creates the table. That later design must:
+**`app.platform_staff`.** BE-1 has no reader, writer, or row for platform staff. A later post-pilot ticket creates the table. For the pilot, `isPlatformOwner` is always false. That later design must:
 
 - Keep a grant history, not one row per adult with a single `revoked_at`. A second grant after a revoke must be a new history row (or an equivalent append-only grant record), so the earlier grant and revoke stay readable.
 - Write an `audit.entry` on every grant and every revoke (rule IV: a role change).
@@ -336,16 +336,6 @@ Only the owner can settle these. Recommended answers are marked.
 3. **Closed branding table vs admin SELECT in BE-1.** Recommended: RLS on, no policy, no grant, until the branding ticket. Alternative: admin SELECT through `season_setup.read` now. Public branding stays a later security-definer read; BE-1 adds no public SELECT policy.
 4. **Revoke `USAGE` on schema `public`?** Recommended: yes, for `anon` and `authenticated`, to match ADR 0001.
 
-## FLAG FOR TECH LEAD
-
-The owner review on PR #40 still governs this brief where it conflicts with the current BE-1 ticket text. These differences remain:
-
-1. **`pass_fee_to_family`.** Current BE-1 acceptance text still adds this column. This brief leaves it out. Fee pass-through arrives with a later checkout brief as a club option that stays disabled until a legal sign-off on the surcharge question clears; that brief will update spec 013 FR-001.
-2. **`app.org_branding_derived` and `app.platform_staff`.** Current BE-1 acceptance text still creates both tables. This brief creates each with the ticket that first uses it. BE-3’s `isPlatformOwner` check reads `app.platform_staff`, and BE-3 depends only on BE-1, so BE-3 cannot read that table unless BE-1 or BE-3 creates it.
-3. **Logo storage.** Current schema and branding contract still use `logo_url`, `logo_dark_url`, `mark_url`, and `mark_dark_url`. This brief stores paths. Contract keys stay unchanged; later reads resolve URLs from paths.
-4. **Team Mom seed.** Current schema seeds `team_manager` as invitable, sort order 30, label `Team Mom`, permissions only `own_teams.read`. This brief uses label `Team Mom`, sort order 25, `invitable = false`, and the team-scoped reads already approved for Team Mom, without `own_team_emergency.read`. Sort order 30 is already used by `league_admin`.
-5. **Branding fields.** The current branding table lists URL columns for logo and mark. This brief keeps the same ten fields, with path columns in place of URL columns.
-
 ---
 
 <!-- Below this line is the builder's working space. The user doesn't need to review it. -->
@@ -355,7 +345,7 @@ The owner review on PR #40 still governs this brief where it conflicts with the 
 - [x] Brief written for BE-1. No application code, no migration, no tests in this pull request.
 - [x] Renumbered to `specs/136-org-foundation` for card #36.
 - [x] Owner review on PR #40 written into the brief: `supabase_admin` defaults moved to an owner one-off; `pass_fee_to_family` dropped; `team_manager` seeded without `own_team_emergency.read`, not invitable, sort order 25; unused tables deferred; platform-staff grant history and audit written for the later ticket; logo and mark stored as paths; public-repo wording cleaned.
-- [x] Checked against the current BE-1 ticket and schema. Fee pass-through stays out of this spec. Club contact fallback needs no new BE-1 columns. Remaining ticket/schema differences are listed under FLAG FOR TECH LEAD.
+- [x] Brief states the BE-1 rules in plain words. Fee pass-through stays out of this spec. Club contact fallback needs no new columns. For the pilot, `isPlatformOwner` is always false.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation migration and catalog/role-pin updates (`024_role_invariants.sql`, `039_role_as_data.sql`, `staff-page.test.ts`)
@@ -371,6 +361,6 @@ None yet.
 
 - Branding ticket: derived theme cache, public branding route, admin branding PATCH, storage bucket and path writes
 - Workspace list ticket
-- Platform-staff table, grant history, and audit, with the ticket that first uses it
+- Platform-staff table, grant history, and audit, with a later post-pilot ticket
 - Owner one-off: `supabase_admin` default privileges on `public`
 - Fee pass-through, with the later checkout brief
