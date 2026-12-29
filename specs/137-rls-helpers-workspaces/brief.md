@@ -4,7 +4,7 @@
 
 **Approval:** brief only. The owner approves this before any code, migration or test.
 
-**Depends on:** spec **136** (`slug`, branding tables, `team_manager`). Readable on its own.
+**Depends on:** spec **136** (`slug`, `app.org_branding`, `team_manager`). Readable on its own.
 
 ## What and why
 
@@ -18,7 +18,7 @@ A signed-in person can belong to more than one club and hold more than one role.
 - A4. A League Admin, including one who also holds a club role, gets no league-area rows or writes. League-area API calls by that person return 403 `forbidden`. Another league or an unknown id returns 404 `not_found`. Club roles the same person holds still work. `GET /v1/me` returns `admin.leagueCount: 0`. Workspaces `leagues` is `[]`.
 - A5. Workspaces lists Org Admin, Coach, Team Mom (`team_manager`) and parent family access. Registrar and Treasurer do not appear and grant no access.
 - A6. Unauthenticated callers get 401. No profile gets 409 `profile_required`. Org A cannot read org B (404). An ended assignment grants nothing.
-- A7. League invite lookup, accept and decline refuse. Starting a league, adding a league club, inviting a club admin from a league, and changing a league listing refuse. A League Admin may still read their own `league_membership` row.
+- A7. League invite lookup, accept and decline refuse for every caller. Starting a league, adding a league club, inviting a club admin from a league, changing a league listing, and league `approval_of` refuse for every caller. A League Admin may still read their own `league_membership` row.
 - A8. `isPlatformOwner` is always `false`. Until derived branding exists, `branding.derived` is null. If the club has no branding row, `branding` is null.
 
 ## Out of scope
@@ -46,19 +46,19 @@ A signed-in person can belong to more than one club and hold more than one role.
 
 **League Admin off.** Replace these with empty or false bodies, same signatures: `authz.my_league_ids_with`, `my_league_ids_holding`, `has_league_permission`, `holds_league_permission`, `my_league_area_ids`. `authz.my_admin_area_league_ids` returns only leagues of orgs in `authz.my_admin_area_org_ids()`. `league_membership_select` still lets a person read their own row.
 
-**ADR 0033 functions while League Admin is off.**
+**ADR 0033 functions while League Admin is off.** These refusals apply to every caller, not only League Admins.
 
 | Function | Pilot behaviour |
 | :--- | :--- |
-| `app.start_league` | Refuse. Do not create a league the starter cannot open. |
-| `app.add_league_club` | Refuse. It already requires `league_clubs.manage`. |
-| `app.invite_club_admin` | Refuse. Same permission. |
-| `app.set_league_listing` | Refuse. Requires `league_listing.manage`. |
-| `app.approval_of` for a league | Return no row. Club approval for a club admin stays. |
+| `app.start_league` | Refuse for every caller. Do not create a league the starter cannot open. |
+| `app.add_league_club` | Refuse for every caller. It already requires `league_clubs.manage`. |
+| `app.invite_club_admin` | Refuse for every caller. Same permission. |
+| `app.set_league_listing` | Refuse for every caller. Requires `league_listing.manage`. |
+| `app.approval_of` for a league | Return no row for every caller. Club approval for a club admin stays. |
 | `app.start_club` | Unchanged. Standalone club start does not use league helpers. |
 | League invite lookup, accept, decline | Refuse. Existing membership rows stay. |
 
-API: `POST /v1/admin/leagues`, `POST /v1/admin/leagues/:leagueId/clubs`, league listing writes, and league invite accept return 403 `forbidden` for the pilot.
+API: `POST /v1/admin/leagues`, `POST /v1/admin/leagues/:leagueId/clubs`, league listing writes, and league invite accept return 403 `forbidden` for every caller during the pilot.
 
 **Registrar and Treasurer off.** Both roles hold only `season_setup.read`. The migration calls `ops.retire_role` for `registrar` and `treasurer`, which blocks new invites and assignments, and removes their `role_permission` rows so a current holder has no permission. Membership rows stay. Permission helpers stay permission-based. Tests cover a current holder, a new invite, and workspaces omitting those roles.
 
