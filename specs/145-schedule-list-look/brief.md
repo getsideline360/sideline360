@@ -66,9 +66,9 @@ It uses data the screen already receives.
       rows; largest text. Update `schedule-list`, `schedule-month`, `schedule-calendar` and `schedule-weeks`
       tests that use `schedule-week-*` or `schedule-chip-all`; keep the ids `schedule-row-<id>` and
       `schedule-chip-<childId>` (flows use the first)
-- [ ] `e2e/flows/TESTIDS.md` ids; `scripts/verify --quick`; `scripts/verify --e2e-plan` and the flows it names
-- [ ] Look at it on a simulator against the picture, at normal and 2× text
-- [ ] Review
+- [x] `e2e/flows/TESTIDS.md` ids; `scripts/verify --quick`; `scripts/verify --e2e-plan` and the flows it names
+- [x] Look at it on a simulator against the picture, at normal and 2× text
+- [x] Review
 
 ### Changed after approval
 
@@ -78,9 +78,18 @@ It uses data the screen already receives.
 - The key folds when picking any child would need a third line (the tick takes room), so it never folds
   under a tap.
 - Two theme roles were added (`chosen`, `onChosen`) so shared text and icons can use the new blue.
+- Marks grow to 1.5 times at large text on Schedule only (`grows`): a wide letter spilled out of the diamond.
+  Home's marks still have this.
 - Removed: week headings, `HomeFilter`, and the unused `ChildChips` row (`chipNames` has its own file).
 
 ### Deferred
+
+- For the owner: the picture's CSS (`#475569`, used here) and its table (`#334155`) disagree on the cancelled
+  tile's text. Both pass contrast.
+- `--e2e-plan` names every phone flow (the theme is shared code). Only the four that use Schedule ran.
+- Seen on simulators: iPhone 15 at normal text, and iPhone SE at the largest text in a 320-wide column, with two
+  extra children added for the picture. Spoken names and the selected state are checked by component tests; a
+  VoiceOver pass by hand is still to do.
 
 ### Approved by autopilot
 

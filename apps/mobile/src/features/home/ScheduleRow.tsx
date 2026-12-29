@@ -102,7 +102,7 @@ export function ScheduleRow({
     </View>
   );
   const childMarks = marks ? (
-    <ChildMarks event={event} slots={slots} size={home.size.mark} shaped />
+    <ChildMarks event={event} slots={slots} size={home.size.mark} shaped grows />
   ) : null;
   const words = (
     <View style={stacked ? styles.textStacked : styles.text}>

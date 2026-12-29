@@ -1,14 +1,26 @@
 import type { ChildSummary } from "@sm/contracts";
 import { home } from "@sm/theme";
 import { type ComponentRef, type Ref, useRef, useState } from "react";
-import { type LayoutChangeEvent, View } from "react-native";
+import { type LayoutChangeEvent, useWindowDimensions, View } from "react-native";
 import { focusNode, useInitialFocus } from "@/a11y/focus";
-import { ChildMark, Heading, Icon, makeStyles, Sheet, Tappable, Text, useTheme } from "@/ui";
+import {
+  ChildMark,
+  grownMark,
+  Heading,
+  Icon,
+  makeStyles,
+  Sheet,
+  Tappable,
+  Text,
+  useTheme,
+} from "@/ui";
 import { chipNames } from "./chipNames";
 import { useHomeCardStyles } from "./HomeSection";
 import { keyFolds } from "./keyLines";
 import { SCHEDULE_VIEW } from "./wording";
 
+/** The key and its sheet stop growing here, as the rows do. */
+const KEY_MAX_FONT_SCALE = 2;
 /** Wide enough that a name in the measuring row never wraps. */
 const MEASURE_WIDTH = 4000;
 
@@ -67,9 +79,20 @@ function KeyButton({ kid, chosen, onPress }: { kid: Kid; chosen: boolean; onPres
       testID={`schedule-chip-${kid.id}`}
     >
       <View style={[styles.button, chosen && styles.chosen]}>
-        <ChildMark name={kid.name} colorSlot={kid.colorSlot} size={home.size.keyMark} shaped />
+        <ChildMark
+          name={kid.name}
+          colorSlot={kid.colorSlot}
+          size={home.size.keyMark}
+          shaped
+          grows
+        />
         <View style={styles.shrink}>
-          <Text variant="label" color={chosen ? "onChosen" : "text"} importantForAccessibility="no">
+          <Text
+            variant="label"
+            maxFontSizeMultiplier={KEY_MAX_FONT_SCALE}
+            color={chosen ? "onChosen" : "text"}
+            importantForAccessibility="no"
+          >
             {kid.name}
           </Text>
         </View>
@@ -97,7 +120,13 @@ function NamesSheet({
   useInitialFocus(titleRef);
   return (
     <Sheet testID="schedule-names-sheet" tone="page" onClose={onClose}>
-      <Heading ref={titleRef} level="title" caps testID="schedule-names-title">
+      <Heading
+        ref={titleRef}
+        level="title"
+        caps
+        maxFontSizeMultiplier={KEY_MAX_FONT_SCALE}
+        testID="schedule-names-title"
+      >
         {SCHEDULE_VIEW.names}
       </Heading>
       <View style={card.card}>
@@ -110,9 +139,13 @@ function NamesSheet({
             testID={`schedule-names-${k.id}`}
           >
             <View style={[styles.option, i > 0 && card.divider]}>
-              <ChildMark name={k.name} colorSlot={k.colorSlot} size={home.size.mark} shaped />
+              <ChildMark name={k.name} colorSlot={k.colorSlot} size={home.size.mark} shaped grows />
               <View style={styles.optionName}>
-                <Text variant="label" importantForAccessibility="no">
+                <Text
+                  variant="label"
+                  maxFontSizeMultiplier={KEY_MAX_FONT_SCALE}
+                  importantForAccessibility="no"
+                >
                   {k.name}
                 </Text>
               </View>
@@ -141,6 +174,7 @@ export function ChildKey({
 }) {
   const styles = useStyles();
   const t = useTheme();
+  const { fontScale } = useWindowDimensions();
   const names = chipNames(list);
   const kids: Kid[] = list.map((k) => ({
     id: k.id,
@@ -152,7 +186,10 @@ export function ChildKey({
   const [open, setOpen] = useState(false);
   const namesRef: Ref<ComponentRef<typeof Tappable>> = useRef(null);
 
-  const chrome = home.size.keyMark + t.space.sm + 2 * (home.size.keyPadding + home.size.keyBorder);
+  const chrome =
+    grownMark(home.size.keyMark, fontScale) +
+    t.space.sm +
+    2 * (home.size.keyPadding + home.size.keyBorder);
   const widths = kids.map((k) => nameWidths[k.id]);
   // Until every name is measured the key stays open.
   const known = widths.filter((w): w is number => w !== undefined);
@@ -188,6 +225,7 @@ export function ChildKey({
             <Text
               key={k.id}
               variant="label"
+              maxFontSizeMultiplier={KEY_MAX_FONT_SCALE}
               testID={`schedule-key-measure-${k.id}`}
               onLayout={(e: LayoutChangeEvent) => {
                 const { width } = e.nativeEvent.layout;
@@ -228,10 +266,15 @@ export function ChildKey({
                     colorSlot={k.colorSlot}
                     size={home.size.keyMark}
                     shaped
+                    grows
                   />
                 ))}
               </View>
-              <Text variant="label" importantForAccessibility="no">
+              <Text
+                variant="label"
+                maxFontSizeMultiplier={KEY_MAX_FONT_SCALE}
+                importantForAccessibility="no"
+              >
                 {SCHEDULE_VIEW.names}
               </Text>
               <Icon name="chevron" small />
