@@ -8,6 +8,10 @@
 input=$(cat)
 root="${CURSOR_PROJECT_DIR:-$(pwd)}"
 cd "$root" || exit 0
+if [[ -z "${HOME:-}" ]]; then
+  HOME=$(getent passwd "$(id -u)" | cut -d: -f6)
+  export HOME
+fi
 
 [[ -x scripts/verify ]] || exit 0
 [[ "$(jq -r '.status // "completed"' <<<"$input")" == "completed" ]] || exit 0
@@ -44,12 +48,15 @@ fingerprint=$(
 )
 [[ "$fingerprint" == "$(cat "$state/last-quick-cursor" 2>/dev/null)" ]] && exit 0
 
-# The hook PATH can put the image Node ahead of nvm; match .nvmrc before the quick check.
-if [[ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]]; then
-  # shellcheck disable=SC1091
-  . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
-  nvm use --silent >/dev/null 2>&1 || true
-fi
+# The hook PATH can put the image Node ahead of nvm, and HOME may be unset.
+want=$(tr -d '[:space:]v' < .nvmrc)
+for nvm_dir in "${NVM_DIR:-}" "${HOME:+${HOME}/.nvm}" "/home/ubuntu/.nvm"; do
+  if [[ -n "$nvm_dir" && -x "$nvm_dir/versions/node/v${want}/bin/node" ]]; then
+    PATH="$nvm_dir/versions/node/v${want}/bin:$PATH"
+    export PATH
+    break
+  fi
+done
 
 if out=$(NO_COLOR=1 FORCE_COLOR=0 scripts/verify --quick 2>&1); then
   echo "$fingerprint" >"$state/last-quick-cursor"
