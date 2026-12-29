@@ -45,14 +45,22 @@ simulator in 145.
 
 ## Work log
 
-- [ ] `scripts/verify --flows home-015-02,home-017-01,sched-011-us4,sched-011-us5` (needs Docker, Xcode,
-      Maestro; resets the local database; no retry). Results: `.e2e/results/summary.md`, logs in `.e2e/logs/`
-- [ ] For a failure: read its log and screenshot, and rerun that flow alone once to tell a slow machine from a
-      real fault. Don't loosen an assertion just to get a pass
-- [ ] If a fix touches the app: a component test when it is logic, `scripts/verify --quick`, then all four again
-- [ ] `home-015-02`'s "Covers" comment still says "week blocks"; 145 made them day headings. Correct the comment
-- [ ] Record commit, time and results here
-- [ ] Review (only if app or flow code changed beyond that comment)
+- [x] `scripts/verify --flows home-015-02,home-017-01,sched-011-us4,sched-011-us5`: all four passed (below)
+- [x] Failures to explain: none, so no reruns
+- [x] App fixes: none needed
+- [x] `home-015-02`'s "Covers" comment now says "under day headings" (comment only, edited after the run)
+- [x] Record commit, time and results here
+- [x] Review: `/code-review low` on the branch diff, as the autopilot run asks
+
+**Run:** 2026-12-29, 14:25 to 14:33 CST, on commit `f4ab061`. Outside `specs/`, that commit is identical to
+`320d523` (`git diff --stat`). One run, iPhone 15 simulator, light mode, no retry.
+
+| Flow | Result | Attempts | Seconds |
+|---|---|---|---|
+| `home-015-02-full-schedule` | pass | 1 | 31 |
+| `home-017-01-month-day-event` | pass | 1 | 43 |
+| `sched-011-us4-head-coach` | pass | 1 | 109 |
+| `sched-011-us5-guardian` | pass | 1 | 50 |
 
 ### Changed after approval
 
