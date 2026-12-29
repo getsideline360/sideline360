@@ -3,7 +3,7 @@ import { home } from "@sm/theme";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
@@ -22,11 +22,13 @@ import {
   Heading,
   HomeThemeProvider,
   Icon,
+  MAX_FONT_SCALE,
   makeStyles,
   Placeholder,
   RouteSheet,
   Row,
   Text,
+  useTheme,
 } from "@/ui";
 import { EventChatSection } from "./EventChatSection";
 import {
@@ -62,6 +64,9 @@ const useStyles = makeStyles((t) => ({
   // Anton's line box is tall (so nothing clips); the lines round it close up.
   big: { marginVertical: -t.space.md },
   line: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm },
+  /** An icon beside words that can wrap: it stays on their first line. */
+  wrapping: { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: t.space.sm },
+  firstLine: { justifyContent: "center" as const },
   grow: { flex: 1 },
   children: {
     flexDirection: "row" as const,
@@ -78,6 +83,25 @@ const useStyles = makeStyles((t) => ({
   shrink: { flexShrink: 1 },
 }));
 
+/** An icon that grows with the text beside it, centred on the first line of that text. */
+function LineIcon({
+  name,
+  color,
+}: {
+  name: "move" | "pin";
+  color: "onStatusWarning" | "textMuted";
+}) {
+  const styles = useStyles();
+  const t = useTheme();
+  const scale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE);
+  const size = Math.round(t.space.lg * Math.min(Math.max(scale, 1), BIG_MAX_FONT_SCALE));
+  return (
+    <View style={[styles.firstLine, { height: t.type.body.lineHeight * scale, minHeight: size }]}>
+      <Icon name={name} color={color} size={size} />
+    </View>
+  );
+}
+
 /** "New place · was Field 1" in amber with its icon; heard in one piece, "New place, was Field 1". */
 function ChangeLine({ change, testID }: { change: SheetChange | null; testID: string }) {
   const styles = useStyles();
@@ -87,10 +111,10 @@ function ChangeLine({ change, testID }: { change: SheetChange | null; testID: st
     <View
       accessible
       accessibilityLabel={was === null ? headline : `${headline}, was ${was}`}
-      style={styles.line}
+      style={styles.wrapping}
       testID={testID}
     >
-      <Icon name="move" color="onStatusWarning" small />
+      <LineIcon name="move" color="onStatusWarning" />
       <View style={styles.grow}>
         <Text variant="label" color="onStatusWarning">
           {headline}
@@ -295,8 +319,8 @@ function EventSheetContent({ scope, eventId }: { scope: GuardianScope; eventId: 
             ) : null}
             {e.cancelled ? null : (
               <View style={styles.fact}>
-                <View style={styles.line}>
-                  <Icon name="pin" tone="muted" />
+                <View style={styles.wrapping}>
+                  <LineIcon name="pin" color="textMuted" />
                   <View style={styles.grow}>
                     <Text strong testID="event-location">
                       {e.location}

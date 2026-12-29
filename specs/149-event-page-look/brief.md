@@ -49,31 +49,52 @@ It uses data the sheet already receives.
 
 ## Work log
 
-- [ ] `EventSheet.tsx`: wrap in `HomeThemeProvider` (outside `RouteSheet`, so the frame and `EventChatSection` read it
+- [x] `EventSheet.tsx`: wrap in `HomeThemeProvider` (outside `RouteSheet`, so the frame and `EventChatSection` read it
       too). Check the frame, `Row`, `Button`, `Card` and `LoadError` in that theme. `EventPage.tsx` stays as it is
-- [ ] Time block, patterned on `NextUpCard`: `time` / `title` / `display` variants, one line, shrink to fit, 2× cap;
+- [x] Time block, patterned on `NextUpCard`: `time` / `title` / `display` variants, one line, shrink to fit, 2× cap;
       default text colour, never `emphasisTime` (that blue is for navy only). Icons `move` and `cancelled`; inks
       `onStatusWarning`, `onStatusDanger` (both already in `HOME_PAIRS` on white; add any new pair)
-- [ ] Per-field change notices as a pure function with unit tests. `changeNotice` names only the leading change, so
+- [x] Per-field change notices as a pure function with unit tests. `changeNotice` names only the leading change, so
       it is not enough here; reuse its `HOME.new*` words. Start and end both moved: one line, "New time · was
       5:30–7:00 PM". `was.arriveTime` null (none before): no "was". Arrive time removed: there is no arrive line, so
       say "No arrive time now · was 8:15 AM"
-- [ ] Children: `ChildMark` with `shaped` and `grows`; drop `EVENT_SHEET.childTeam` if unused. No mark until the Kids
+- [x] Children: `ChildMark` with `shaped` and `grows`; drop `EVENT_SHEET.childTeam` if unused. No mark until the Kids
       list is read, as now
-- [ ] Keep the ids `event-title`, `event-team-line`, `event-when`, `event-arrive`, `event-homeaway`,
+- [x] Keep the ids `event-title`, `event-team-line`, `event-when`, `event-arrive`, `event-homeaway`,
       `event-location`, `event-notes`, `event-changed`, `event-cancelled`. `event-cancelled` is one spoken piece,
       "Cancelled · Lightning" (`home-015-04` matches it); `event-changed` holds "was 10:00 AM" (`sched-011-us5`)
-- [ ] Tests, `event-sheet.test.tsx`: normal; new time; new day; place only; cancelled (and cancelled after a change:
+- [x] Tests, `event-sheet.test.tsx`: normal; new time; new day; place only; cancelled (and cancelled after a change:
       no amber); largest text. Loosen the child chip test that expects the team name; check `schedule-stack.test.tsx`
-- [ ] `e2e/flows/TESTIDS.md` (Event sheet); `scripts/verify --quick`; `--e2e-plan`, and at least `home-015-01`,
+- [x] `e2e/flows/TESTIDS.md` (Event sheet); `scripts/verify --quick`; `--e2e-plan`, and at least `home-015-01`,
       `home-015-02`, `home-015-04`, `home-017-01`, `sched-011-us5`
-- [ ] Look at a normal, a rescheduled and a cancelled event opened from Schedule on a simulator: normal text, and 2×
+- [x] Look at a normal, a rescheduled and a cancelled event opened from Schedule on a simulator: normal text, and 2×
       on a 320-wide phone
-- [ ] Review
+- [x] Review
+
+**Checked, 2026-12-29:**
+
+- Simulator look, on screenshots from a temporary flow, opened from Schedule: a normal, a changed (time, arrive time,
+  place) and a cancelled event. iPhone 15 at normal text; iPhone SE at the largest text setting with the sheet held to
+  320 wide by a temporary patch (A7). Nothing was cut off and the sheet scrolled. The flow, seed and patch are removed.
+- That look found one fault, fixed: the small icons stayed tiny and sat mid-paragraph at large text. They now grow and
+  stay on the first line.
+- Screen reader (A6): component tests check that focus starts on the title and what the time, change and cancelled
+  lines say. **A VoiceOver pass by hand is still to do.**
+- Flows (iPhone 15), on the final code: `home-015-01`, `home-015-02`, `home-015-04`, `home-017-01` and `sched-011-us5`
+  passed. `--e2e-plan` names every flow (the branch base includes shared code); the others were not run.
+- Tests loosened: the child test no longer expects the team name (`event-sheet.test.tsx`), and the guardian's case in
+  `event-page.test.tsx` reads the start time and "was 10:00 AM", not the old day-and-time and "Changed: was" lines.
+- Review: `/code-review low` found nothing. The icon fix came after it.
 
 ### Changed after approval
 
+- A cancelled event keeps its Home or Away line: A4 lists neither keeping nor dropping it.
+- The chat posts' heading is in capitals on this sheet, like the look's other headings. Its words are the same.
+
 ### Deferred
+
+- The sheet's round Close button keeps its warm grey, as on Schedule's Names sheet; it belongs with the shared
+  controls (card #14).
 
 ### Approved by autopilot
 
