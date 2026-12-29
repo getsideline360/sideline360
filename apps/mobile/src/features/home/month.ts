@@ -62,17 +62,17 @@ export function monthCells(month: string): (string | null)[] {
 /** A child's mark on a day: their id, name and colour slot. */
 export type DayChild = { id: string; name: string; slot: number };
 
-/** What is on one day, for its cell: the marks (at most `MAX_MARKS`, then `more`), a game mark, and the spoken contents. */
+/** What is on one day, for its cell: the marks (`MAX_MARKS` children, or one and `more`) and the spoken contents. */
 export type DayContents = {
   marks: DayChild[];
   /** Children with something on that day beyond the marks shown ("+N"). */
   more: number;
-  game: boolean;
   allCancelled: boolean;
   /** "game for Leo, practice for Leo and Sofia" / "all cancelled". */
   spoken: string;
 };
 
+/** Up to this many children all show their mark; with more, only the first does (148 A2). */
 export const MAX_MARKS = 2;
 
 type DayEvent = Pick<FamilyEvent, "kind" | "cancelled" | "children">;
@@ -89,8 +89,7 @@ export function dayContents(
 ): DayContents | null {
   if (events.length === 0) return null;
   const live = events.filter((e) => e.cancelled === null);
-  if (live.length === 0)
-    return { marks: [], more: 0, game: false, allCancelled: true, spoken: "all cancelled" };
+  if (live.length === 0) return { marks: [], more: 0, allCancelled: true, spoken: "all cancelled" };
   const order = (a: { id: string; name: string }, b: { id: string; name: string }) =>
     (slots.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (slots.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
     a.name.localeCompare(b.name);
@@ -102,12 +101,11 @@ export function dayContents(
   };
   const all = kids(live);
   const known = all.filter((c) => slots.has(c.id));
-  const marks = known.slice(0, MAX_MARKS).map((c) => ({
+  const marks = known.slice(0, all.length > MAX_MARKS ? 1 : MAX_MARKS).map((c) => ({
     id: c.id,
     name: c.name,
     slot: slots.get(c.id) ?? 0,
   }));
-  const game = live.some((e) => e.kind === "game");
   const spoken = (["game", "practice"] as const)
     .map((kind) => {
       const of = live.filter((e) => (e.kind === "game") === (kind === "game"));
@@ -120,7 +118,6 @@ export function dayContents(
     marks,
     // Every child beyond the marks shown, unslotted ones included (the Kids list loading or failed), so a day with events never looks empty.
     more: all.length - marks.length,
-    game,
     allCancelled: false,
     spoken,
   };

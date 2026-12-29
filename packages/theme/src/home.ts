@@ -58,12 +58,22 @@ export const home = {
     switchHalf: 86,
     switchInset: 3,
     mark: 26,
+    /** Schedule's month (148): a day, taller when its marks take two lines; its outline, marks and one-child dot. */
+    day: 46,
+    dayWrapped: 64,
+    dayOutline: 2,
+    dayMark: 16,
+    dayMarkGap: 3,
+    dayDot: 7,
+    /** The room "Wed" needs; the card's side padding where the phone is wide enough. */
+    weekdayName: 32,
+    monthInset: 6,
     edge: 1.5,
     cancelIcon: 33,
     /** A row's text keeps at least this width; the date and mark move to another line first (large text). */
     rowText: 160,
   },
-  radius: { card: 15, hero: 16, tile: 9, switch: 13, switchHalf: 10 },
+  radius: { card: 15, hero: 16, tile: 9, switch: 13, switchHalf: 10, day: 10 },
   shadow: { opacity: 0.07, radius: 3, offsetY: 1, elevation: 1 },
   /** Under the Next up card. */
   heroShadow: { opacity: 0.24, radius: 7, offsetY: 5, elevation: 4 },
@@ -106,6 +116,11 @@ export const HOME_PAIRS: ReadonlyArray<{
   { fg: onboarding.color.text, bg: c.changedTile, use: "text" },
   { fg: onboarding.color.muted, bg: c.cancelledTile, use: "text" },
   { fg: onboarding.color.muted, bg: c.switchTrack, use: "text" },
+  // Schedule's month (148): a past day, the chosen day's number and icon, its outline, the one-child dot.
+  { fg: c.control, bg: onboarding.color.surface, use: "text" },
+  { fg: onboarding.color.onPrimary, bg: onboarding.color.primary, use: "text" },
+  { fg: onboarding.color.primary, bg: onboarding.color.surface, use: "ui" },
+  { fg: c.link, bg: onboarding.color.surface, use: "ui" },
 ];
 
 for (const { fg, bg, use } of HOME_PAIRS) {
