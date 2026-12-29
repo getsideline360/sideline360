@@ -44,6 +44,13 @@ fingerprint=$(
 )
 [[ "$fingerprint" == "$(cat "$state/last-quick-cursor" 2>/dev/null)" ]] && exit 0
 
+# The hook PATH can put the image Node ahead of nvm; match .nvmrc before the quick check.
+if [[ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]]; then
+  # shellcheck disable=SC1091
+  . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+  nvm use --silent >/dev/null 2>&1 || true
+fi
+
 if out=$(NO_COLOR=1 FORCE_COLOR=0 scripts/verify --quick 2>&1); then
   echo "$fingerprint" >"$state/last-quick-cursor"
   exit 0

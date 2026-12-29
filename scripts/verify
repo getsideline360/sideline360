@@ -38,6 +38,13 @@ have_deps() {
 node_matches() {
   local want have
   want=$(tr -d '[:space:]v' < .nvmrc); have=$(node --version 2>/dev/null | tr -d v)
+  # Cursor hooks often start with the image Node (/exec-daemon/node), not the repo's .nvmrc.
+  if [[ "$have" != "$want" && -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]]; then
+    # shellcheck disable=SC1091
+    . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+    nvm use --silent >/dev/null 2>&1 || true
+    have=$(node --version 2>/dev/null | tr -d v)
+  fi
   [[ "$have" == "$want" ]] || die "Node $have is running but .nvmrc wants $want: run 'nvm use' (or restart Claude Code from a shell that has), then retry"
 }
 docker_up() { docker info >/dev/null 2>&1; }
