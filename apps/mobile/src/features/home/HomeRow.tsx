@@ -44,14 +44,14 @@ const useStyles = makeStyles((t) => ({
   grow: { flex: 1 },
 }));
 
-/** What a screen reader hears for a row: the day, children, state, event, time and place. */
-export function rowLabel(e: FamilyEvent): string {
+/** What a screen reader hears for a row: the day, children, state, event (`name`, as the row shows it), time and place. */
+export function rowLabel(e: FamilyEvent, name = eventName(e)): string {
   const block = dateBlock(e.date);
   return [
     `${block.weekday} ${block.day}`,
     childNames(e),
     e.cancelled ? cancelledLine(e.cancelled) : spokenChange(e),
-    eventName(e),
+    name,
     timeLabel(e.startTime),
     !e.cancelled && e.arriveTime ? arriveLine(e.arriveTime) : null,
     e.location,

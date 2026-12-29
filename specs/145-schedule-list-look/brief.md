@@ -50,19 +50,19 @@ It uses data the screen already receives.
 
 ## Work log
 
-- [ ] Tokens in `packages/theme/src/home.ts` + `HOME_PAIRS`: chosen key `#DCEBFF` / `#0047B3`, changed tile
+- [x] Tokens in `packages/theme/src/home.ts` + `HOME_PAIRS`: chosen key `#DCEBFF` / `#0047B3`, changed tile
       `#FFF0D2` / `#7A4B00`, cancelled tile `#EDF1F6` / `#475569` (the picture's CSS; its table says `#334155`);
       time tile 52 wide
-- [ ] Day grouping in `scheduleWeeks.ts`: keep `listEnd`, `handOverMonth` and the date sort; remove week
+- [x] Day grouping in `scheduleWeeks.ts`: keep `listEnd`, `handOverMonth` and the date sort; remove week
       headings if unused. An event dated before today (another zone's evening) keeps its own date heading
-- [ ] New list row. Reuse `cardName`, `changeNotice`, `spokenChange`, `arriveLine`, `unbroken`, and
+- [x] New list row. Reuse `cardName`, `changeNotice`, `spokenChange`, `arriveLine`, `unbroken`, and
       `ChildMarks` with `shaped`. `WeekRow` stays for Month's day rows until 117c
-- [ ] `ChildKey` replaces `HomeFilter` (only Schedule uses it); names from `chipNames` (preferred name, or first
+- [x] `ChildKey` replaces `HomeFilter` (only Schedule uses it); names from `chipNames` (preferred name, or first
       and last when two match; `ChildSwitcher` uses it too). "Names" opens `ui/Sheet`; fold by measured
       lines, not by child count
-- [ ] `ScheduleScreen`: `HomeThemeProvider` for the shared top part and the list; Month's grid and rows keep
+- [x] `ScheduleScreen`: `HomeThemeProvider` for the shared top part and the list; Month's grid and rows keep
       today's theme
-- [ ] Tests: day grouping; filter on, off and switch child; fold and unfold; one child; changed and cancelled
+- [x] Tests: day grouping; filter on, off and switch child; fold and unfold; one child; changed and cancelled
       rows; largest text. Update `schedule-list`, `schedule-month`, `schedule-calendar` and `schedule-weeks`
       tests that use `schedule-week-*` or `schedule-chip-all`; keep the ids `schedule-row-<id>` and
       `schedule-chip-<childId>` (flows use the first)
@@ -71,6 +71,14 @@ It uses data the screen already receives.
 - [ ] Review
 
 ### Changed after approval
+
+- The title is now "Schedule" in Month too, so the switch stays put. The month's name and its arrows moved
+  down to just above the grid, in today's look.
+- Folded key: the chosen child's button stands beside "Names", so it is plain who is shown.
+- The key folds when picking any child would need a third line (the tick takes room), so it never folds
+  under a tap.
+- Two theme roles were added (`chosen`, `onChosen`) so shared text and icons can use the new blue.
+- Removed: week headings, `HomeFilter`, and the unused `ChildChips` row (`chipNames` has its own file).
 
 ### Deferred
 
