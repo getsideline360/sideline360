@@ -75,3 +75,15 @@ data the screen already receives.
 
 - For the owner: Sunday or Monday as the first day of the week. Monday was chosen in brief 033 to match the list's
   week headings, which 145 removed.
+
+### Approved by autopilot
+
+2026-12-29: The brief is a screen-only restyle of Schedule's month view that follows the agreed picture, touches no risky area, has checkable "Done when" items and leaves the week-start question to the owner. Build: opus.
+
+Notes for the build:
+
+- Keep to `apps/mobile/src/features/home`, `packages/theme` and the tests and flows named in the work log; no data or API changes.
+- Leave the first day of the week on Monday and keep the word "Month"; the Sunday/Monday question stays under Deferred for the owner.
+- When removing the game icon, keep the game words in each day's spoken label (A8) and say in the wrap-up which tests were loosened.
+- Record the simulator look (normal text, and 2× on a 320-wide phone) and the screen-reader check in the brief's work log.
+- Commit on the task branch, referencing `specs/148-schedule-month-look`.
