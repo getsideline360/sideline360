@@ -64,7 +64,13 @@ export function EventChatSection({
     <View testID="event-chat">
       {data.items.length > 0 ? (
         <Card>
-          <Heading level="heading" testID="event-chat-heading">
+          <Heading
+            level="heading"
+            // The parent's sheet is in the new look (149), whose headings are capitals; the coach's page isn't yet.
+            caps={scope.kind === "guardian"}
+            accessibilityLabel={EVENT_CHAT.heading(teamName)}
+            testID="event-chat-heading"
+          >
             {EVENT_CHAT.heading(teamName)}
           </Heading>
           {data.items.map((p) => (

@@ -8,9 +8,17 @@ import { Text } from "react-native";
 import HomeEvent from "@/app/(tabs)/home/kids/[childId]/teams/[teamId]/events/[eventId]";
 import { consumeOrigin, markOpenedFromActivity } from "@/features/notices/origin";
 import { useRouteSheetOpen } from "@/ui/routeSheetOpen";
-import { newApi, textOf } from "../_support";
+import { itIsAccessibleLargest, newApi, textOf } from "../_support";
 import { chatOn, roomRow } from "../fake-api/chat";
-import { EV, ID, schedulesOn } from "../fake-api/schedules";
+import {
+  EV,
+  ev,
+  game,
+  ID,
+  navy as navyTeam,
+  type SchEvent,
+  schedulesOn,
+} from "../fake-api/schedules";
 import { aliceMe, c1AsAlice, ID as FID } from "../fixtures";
 import { renderApp, setScreenFocused } from "../render";
 import { famEvent } from "../schedules-support";
@@ -25,7 +33,12 @@ const navyEvent = (n: number, over = {}) => ({
 
 async function open(
   eventId: string,
-  { room = true, family = [] as ReturnType<typeof navyEvent>[] } = {},
+  {
+    room = true,
+    family = [] as ReturnType<typeof navyEvent>[],
+    event = undefined as SchEvent | undefined,
+    view = {} as Parameters<Parameters<typeof itIsAccessibleLargest>[2]>[0] | object,
+  } = {},
 ) {
   const world = newApi({
     me: aliceMe,
@@ -34,6 +47,7 @@ async function open(
   });
   const api = chatOn(
     schedulesOn(world, {
+      ...(event ? { teams: [navyTeam({ upcoming: [event] })] } : null),
       guardian: {
         childId: ID.child,
         firstName: "Leo",
@@ -47,7 +61,7 @@ async function open(
       <HomeEvent />
       <BarProbe />
     </>,
-    { api, params: { childId: ID.child, teamId: ID.navy, eventId } },
+    { ...view, api, params: { childId: ID.child, teamId: ID.navy, eventId } },
   );
 }
 
@@ -57,19 +71,93 @@ function BarProbe() {
 }
 
 describe("[030 A3] what the sheet shows", () => {
-  it("keeps the event's lines and shows the adult's child with the team", async () => {
+  it("keeps the event's lines and shows the adult's child, without repeating the team", async () => {
     const r = await open(EV(1), { family: [navyEvent(1)] });
     expect(r.byTestId("event-sheet")).toBeTruthy();
     expect(r.focus.testID()).toBe("event-title");
     expect(textOf(r.byTestId("event-title"))).toBe("Practice");
     expect(textOf(r.byTestId("event-location"))).toBeTruthy();
-    expect(textOf(r.byTestId(`event-child-${FID.c1}`))).toContain("3rd–4th Navy");
+    expect(textOf(r.byTestId(`event-child-${FID.c1}`))).toContain("Leo");
+    expect(textOf(r.byTestId(`event-child-${FID.c1}`))).not.toContain("Navy");
+  });
+});
+
+describe("[149] when, where and what changed", () => {
+  const CHANGE_LINES = [
+    "event-changed",
+    "event-changed-end",
+    "event-changed-arrive",
+    "event-changed-place",
+  ];
+  const label = (r: Awaited<ReturnType<typeof open>>, id: string) =>
+    r.byTestId(id).props.accessibilityLabel as string;
+  const shownOf = (r: Awaited<ReturnType<typeof open>>, ids: string[]) =>
+    ids.filter((id) => r.queryByTestId(id) !== null);
+  const changedGame = (was: Record<string, string | null>, over = {}) =>
+    game(3, { arriveTime: "08:15", changed: { was }, ...over });
+  const lightning = { reason: "lightning" as const, reasonText: null };
+
+  it("a normal event shows its times and place, and no change", async () => {
+    const r = await open(EV(3), { event: game(3, { arriveTime: "08:15", notes: "Bring water" }) });
+    expect(label(r, "event-when")).toBe("9:00 AM");
+    expect(textOf(r.byTestId("event-ends"))).toContain("10:30 AM");
+    expect(textOf(r.byTestId("event-arrive"))).toContain("8:15 AM");
+    expect(textOf(r.byTestId("event-location"))).toBe("Boerne Champion HS Field");
+    expect(textOf(r.byTestId("event-notes"))).toBe("Bring water");
+    expect(shownOf(r, [...CHANGE_LINES, "event-cancelled"])).toEqual([]);
   });
 
-  it("says Cancelled for a cancelled event", async () => {
-    const r = await open(EV(2));
-    expect(textOf(r.byTestId("event-cancelled"))).toBe("Cancelled · Lightning");
+  it("a new time is the big time, with the old day and time under it", async () => {
+    const r = await open(EV(3), {
+      event: changedGame({ date: "2027-09-10", startTime: "10:00" }),
+    });
+    expect(label(r, "event-when")).toBe("9:00 AM");
+    expect(label(r, "event-changed")).toContain("was Fri, Sep 10, 10:00 AM");
+    expect(shownOf(r, CHANGE_LINES)).toEqual(["event-changed"]);
   });
+
+  it("a new place alone is named under the place", async () => {
+    const r = await open(EV(3), { event: changedGame({ location: "Field 1" }) });
+    expect(label(r, "event-changed-place")).toContain("was Field 1");
+    expect(shownOf(r, CHANGE_LINES)).toEqual(["event-changed-place"]);
+  });
+
+  it("an arrive time taken away still says what it was", async () => {
+    const r = await open(EV(3), {
+      event: changedGame({ arriveTime: "08:15" }, { arriveTime: null }),
+    });
+    expect(r.queryByTestId("event-arrive")).toBeNull();
+    expect(label(r, "event-changed-arrive")).toContain("was 8:15 AM");
+  });
+
+  it("a cancelled event keeps the reason, day and notes, and drops what no longer holds", async () => {
+    const r = await open(EV(3), {
+      event: changedGame(
+        { startTime: "10:00", endTime: "11:00", arriveTime: "09:00", location: "Field 1" },
+        { cancelled: lightning, notes: "Bring water" },
+      ),
+    });
+    expect(label(r, "event-cancelled")).toBe("Cancelled · Lightning");
+    expect(textOf(r.byTestId("event-day"))).toContain("Sep 11");
+    expect(label(r, "event-when")).toContain("9:00 AM");
+    expect(r.queryByTestId("event-notes")).not.toBeNull();
+    expect(shownOf(r, [...CHANGE_LINES, "event-ends", "event-arrive", "event-location"])).toEqual(
+      [],
+    );
+  });
+
+  itIsAccessibleLargest("[149 A7]", "a normal event", (v) =>
+    open(EV(1), { event: ev(1), view: v }),
+  );
+  itIsAccessibleLargest("[149 A7]", "an event with every change", (v) =>
+    open(EV(3), {
+      event: changedGame({ startTime: "10:00", arriveTime: "09:00", location: "Field 1" }),
+      view: v,
+    }),
+  );
+  itIsAccessibleLargest("[149 A7]", "a cancelled event", (v) =>
+    open(EV(3), { event: game(3, { cancelled: lightning }), view: v }),
+  );
 });
 
 describe("[030 A4] Reply in the team chat", () => {
