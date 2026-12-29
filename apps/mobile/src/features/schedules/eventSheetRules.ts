@@ -1,5 +1,49 @@
+import { type ChangedWasInput, dayLabel, timeLabel, timeRange } from "@sm/domain";
 import type { FamilyEvent } from "@/features/home/familyApi";
+import { HOME } from "@/features/home/wording";
 import type { GuardianStack } from "./scheduleApi";
+import { EVENT_SHEET } from "./wording";
+
+/** What moved, and what it was before ("New time", "10:00 AM"); `was` is null when there was nothing before. */
+export type SheetChange = { headline: string; was: string | null };
+
+/** The sheet's change lines, each named for the line it sits under. */
+export type SheetChanges = {
+  time: SheetChange | null;
+  end: SheetChange | null;
+  arrive: SheetChange | null;
+  place: SheetChange | null;
+};
+
+/**
+ * Every change to an event, each under its own line (149). Home and the list name only the leading one (`changeNotice`). A moved day
+ * shares the time's line, and so does an end that moved with the start ("was 5:30–7:00 PM"). A cancelled event shows none.
+ */
+export function sheetChanges(e: {
+  arriveTime: string | null;
+  cancelled: unknown;
+  changed: { was: ChangedWasInput } | null;
+}): SheetChanges {
+  const none: SheetChanges = { time: null, end: null, arrive: null, place: null };
+  if (e.cancelled || !e.changed) return none;
+  const { date, startTime, endTime, arriveTime, location } = e.changed.was;
+  const day = date === undefined ? null : dayLabel(date);
+  const changes = { ...none };
+  if (startTime !== undefined) {
+    const time = endTime === undefined ? timeLabel(startTime) : timeRange(startTime, endTime);
+    changes.time = { headline: HOME.newTime, was: day === null ? time : `${day}, ${time}` };
+  } else {
+    if (day !== null) changes.time = { headline: HOME.newDay, was: day };
+    if (endTime !== undefined) changes.end = { headline: HOME.newEnd, was: timeLabel(endTime) };
+  }
+  if (arriveTime !== undefined)
+    changes.arrive = {
+      headline: e.arriveTime === null ? EVENT_SHEET.noArrive : HOME.newArrive,
+      was: arriveTime === null ? null : timeLabel(arriveTime),
+    };
+  if (location !== undefined) changes.place = { headline: HOME.newPlace, was: location };
+  return changes;
+}
 
 /** One of the adult's children on the event, as the sheet draws it. `colorSlot` is null until the Kids list has been read. */
 export type SheetChild = { id: string; name: string; colorSlot: number | null };

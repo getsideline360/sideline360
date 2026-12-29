@@ -212,8 +212,8 @@ describe("[US5-AS3, FR-010] the guardian's event page is read-only", () => {
   it("shows the event with no button of any kind, no History, and nothing about who changed it", async () => {
     const { r } = await openGuardian(3);
     expect(textOf(r.byTestId("event-title"))).toBe("Game vs Helotes Hawks");
-    expect(textOf(r.byTestId("event-when"))).toBe("Sat, Sep 11, 2027 · 9:00–10:30 AM");
-    expect(textOf(r.byTestId("event-changed"))).toBe("Changed: was 10:00 AM");
+    expect(r.byTestId("event-when").props.accessibilityLabel).toBe("9:00 AM");
+    expect(r.byTestId("event-changed").props.accessibilityLabel).toContain("was 10:00 AM");
     expect(shownButtons(r)).toEqual([]);
   });
 });

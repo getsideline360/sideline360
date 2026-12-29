@@ -105,7 +105,10 @@ export const EVENT_SHEET = {
   next: (kind: "game" | "practice") => `Next ${kind}`,
   /** "Tomorrow, 6:00 PM". */
   nextWhen: (day: string, time: string) => `${day}, ${time}`,
-  childTeam: (child: string, team: string) => `${child} · ${team}`,
+  ends: (time: string) => `Ends ${time}`,
+  noArrive: "No arrive time now",
+  /** A cancelled event's crossed-out time, as a screen reader hears it. */
+  wasAt: (time: string) => `was ${time}`,
 } as const;
 
 export const CANCEL_SHEET = {

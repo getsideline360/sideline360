@@ -1,4 +1,5 @@
-import { changedText, dayLabelLong, eventTitle, timeLabel, timeRange } from "@sm/domain";
+import { dayLabelLong, eventTitle, reasonLabel, timeLabel } from "@sm/domain";
+import { home } from "@sm/theme";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,18 +13,19 @@ import { useChatRooms } from "@/features/chat/useChatRooms";
 import { isNotFound, LoadError, retryTransient } from "@/features/common/errors";
 import { nextUpDay } from "@/features/home/homeEvents";
 import { useFamilyEvents } from "@/features/home/useFamilyEvents";
+import { unbroken } from "@/features/home/wording";
 import { markOpenedFrom, peekOrigin } from "@/features/notices/origin";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import {
   Button,
   ChildMark,
   Heading,
+  HomeThemeProvider,
+  Icon,
   makeStyles,
   Placeholder,
   RouteSheet,
   Row,
-  StatusLabel,
-  StruckText,
   Text,
 } from "@/ui";
 import { EventChatSection } from "./EventChatSection";
@@ -32,41 +34,155 @@ import {
   familyEventOf,
   nextAfterCancelled,
   roomHref,
+  type SheetChange,
+  sheetChanges,
   sheetChildren,
 } from "./eventSheetRules";
 import { eventRemoved, lostAccess } from "./lostAccess";
 import { where } from "./routes";
 import { type Scope, scheduleApi } from "./scheduleApi";
 import { cachedChildName, eventKey } from "./useTeamSchedule";
-import { cancelledLine, EVENT, EVENT_SHEET } from "./wording";
+import { CANCELLED_WORD, cancelledLine, EVENT, EVENT_SHEET } from "./wording";
 
 type GuardianScope = Extract<Scope, { kind: "guardian" }>;
 
+/** The Anton lines stop growing at 2x; the rest of the sheet grows as text does everywhere, and the sheet scrolls. */
+const BIG_MAX_FONT_SCALE = 2;
+/** A big word stays on one line at large text: it shrinks to fit rather than break or be cut. */
+const BIG = {
+  numberOfLines: 1,
+  adjustsFontSizeToFit: true,
+  maxFontSizeMultiplier: BIG_MAX_FONT_SCALE,
+} as const;
+
 const useStyles = makeStyles((t) => ({
-  block: { gap: t.space.sm },
-  children: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: t.space.sm },
-  chip: {
+  head: { gap: t.space.xs },
+  facts: { gap: t.space.sm },
+  fact: { gap: t.space.xs },
+  // Anton's line box is tall (so nothing clips); the lines round it close up.
+  big: { marginVertical: -t.space.md },
+  line: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm },
+  grow: { flex: 1 },
+  children: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    columnGap: t.space.lg,
+    rowGap: t.space.sm,
+  },
+  child: {
     flexDirection: "row" as const,
     alignItems: "center" as const,
     gap: t.space.sm,
-    minHeight: t.size.minTapTarget,
-    paddingLeft: t.space.xs,
-    paddingRight: t.space.md,
-    borderRadius: t.radius.full,
-    backgroundColor: t.color.background,
+    maxWidth: "100%" as const,
   },
+  shrink: { flexShrink: 1 },
 }));
 
+/** "New place · was Field 1" in amber with its icon; heard in one piece, "New place, was Field 1". */
+function ChangeLine({ change, testID }: { change: SheetChange | null; testID: string }) {
+  const styles = useStyles();
+  if (!change) return null;
+  const { headline, was } = change;
+  return (
+    <View
+      accessible
+      accessibilityLabel={was === null ? headline : `${headline}, was ${was}`}
+      style={styles.line}
+      testID={testID}
+    >
+      <Icon name="move" color="onStatusWarning" small />
+      <View style={styles.grow}>
+        <Text variant="label" color="onStatusWarning">
+          {headline}
+          {was === null ? null : (
+            <>
+              {" · was "}
+              <Text variant="label" color="onStatusWarning" struck>
+                {unbroken(was)}
+              </Text>
+            </>
+          )}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** "Cancelled" where the time was, its reason, and the time that no longer holds. */
+function CancelledBlock({
+  cancelled,
+  startTime,
+}: {
+  cancelled: { reason: string; reasonText: string | null };
+  startTime: string;
+}) {
+  const styles = useStyles();
+  const time = timeLabel(startTime);
+  return (
+    <View>
+      <View accessible accessibilityLabel={cancelledLine(cancelled)} testID="event-cancelled">
+        <View style={styles.line}>
+          <Icon name="cancelled" color="onStatusDanger" size={home.size.cancelIcon} />
+          <View style={styles.grow}>
+            <Text variant="display" color="onStatusDanger" caps {...BIG}>
+              {CANCELLED_WORD}
+            </Text>
+          </View>
+        </View>
+        <Text variant="label" color="onStatusDanger">
+          {reasonLabel(cancelled.reason, cancelled.reasonText)}
+        </Text>
+      </View>
+      <Text
+        variant="label"
+        tone="muted"
+        struck
+        accessibilityLabel={EVENT_SHEET.wasAt(time)}
+        testID="event-when"
+      >
+        {unbroken(time)}
+      </Text>
+    </View>
+  );
+}
+
+/** The big start time: "9:00" with a smaller "AM". */
+function BigTime({ startTime }: { startTime: string }) {
+  const styles = useStyles();
+  const time = timeLabel(startTime);
+  const [clock, meridiem] = time.split(" ");
+  return (
+    <View style={styles.big}>
+      <Text variant="time" accessibilityLabel={time} testID="event-when" {...BIG}>
+        {clock}
+        <Text variant="title" tone="muted" maxFontSizeMultiplier={BIG_MAX_FONT_SCALE}>
+          {` ${meridiem}`}
+        </Text>
+      </Text>
+    </View>
+  );
+}
+
 /**
- * A parent's event as a sheet over the screen it was opened from (030, design G-2): status ("Cancelled · Lightning", "Changed"),
- * title, `<team> · <season>`, day, time, place, Arrive by, Home or Away, notes, the adult's children on the team, "Reply in the team
+ * A parent's event as a sheet over the screen it was opened from (030), in the look of Home and Schedule (149): title,
+ * `<team> · <season>`, day, the big start time, "Ends", Arrive by, Home or Away, place, notes, each with what changed under it in amber.
+ * "Cancelled" stands where the time was, and what no longer holds goes. Then the adult's children on the team, "Reply in the team
  * chat" (only when the adult can see the room; it opens in the same tab and Back returns here) and, on a cancelled event, the team's
  * next one of the same kind. The route is a transparent modal, so closing is `router.back()` and nothing under it moves.
  * What `EventPage` did for a guardian stays: the title takes focus when the event is there; a 404 is lost access (announced, then
  * the stack's root); a 410 is "removed from the schedule"; a failed load shows Try again. Opened from a notice, closing goes to
  * Activity (`useOriginBack`).
  */
-export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: string }) {
+export function EventSheet(props: { scope: GuardianScope; eventId: string }) {
+  // Outside the sheet's frame, so the frame and the chat section are drawn in this look too.
+  return (
+    <HomeThemeProvider>
+      <EventSheetContent {...props} />
+    </HomeThemeProvider>
+  );
+}
+
+function EventSheetContent({ scope, eventId }: { scope: GuardianScope; eventId: string }) {
   const styles = useStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -124,7 +240,7 @@ export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: 
   const next = e ? nextAfterCancelled(events, e, scope.teamId) : undefined;
   // Opened from the room's Next strip (035): the room is right under this sheet, so replying goes back to it.
   const reply = canReplyInChat(rooms.data, scope.teamId);
-  const when = e ? `${dayLabelLong(e.date)} · ${timeRange(e.startTime, e.endTime)}` : "";
+  const changes = e ? sheetChanges(e) : undefined;
 
   return (
     <RouteSheet testID="event-sheet">
@@ -132,59 +248,82 @@ export function EventSheet({ scope, eventId }: { scope: GuardianScope; eventId: 
         <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
       {query.isPending ? <Placeholder /> : null}
-      {data && e ? (
+      {data && e && changes ? (
         <>
-          <View style={styles.block}>
-            {e.cancelled ? (
-              <StatusLabel
-                tone="danger"
-                icon="cancelled"
-                testID="event-cancelled"
-                text={cancelledLine(e.cancelled)}
-              />
-            ) : null}
-            {changedText(e) ? (
-              <StatusLabel
-                tone="warning"
-                icon="changed"
-                testID="event-changed"
-                text={changedText(e) ?? ""}
-              />
-            ) : null}
-            <Heading ref={titleRef} testID="event-title">
+          <View style={styles.head}>
+            <Heading
+              ref={titleRef}
+              caps
+              accessibilityLabel={eventTitle(e)}
+              maxFontSizeMultiplier={BIG_MAX_FONT_SCALE}
+              testID="event-title"
+            >
               {eventTitle(e)}
             </Heading>
             <Text tone="muted" testID="event-team-line">
               {EVENT.teamLine(data.team.name, data.season.name)}
             </Text>
           </View>
-          <View style={styles.block}>
-            {e.cancelled ? (
-              <StruckText variant="label" testID="event-when">
-                {when}
-              </StruckText>
-            ) : (
-              <Text variant="label" testID="event-when">
-                {when}
+          <View style={styles.facts}>
+            <View style={styles.fact}>
+              <Text variant="label" testID="event-day">
+                {dayLabelLong(e.date)}
               </Text>
-            )}
-            {e.arriveTime ? (
-              <Text testID="event-arrive">{EVENT.arrive(timeLabel(e.arriveTime))}</Text>
+              {e.cancelled ? (
+                <CancelledBlock cancelled={e.cancelled} startTime={e.startTime} />
+              ) : (
+                <>
+                  <BigTime startTime={e.startTime} />
+                  <ChangeLine change={changes.time} testID="event-changed" />
+                  <Text testID="event-ends">{EVENT_SHEET.ends(timeLabel(e.endTime))}</Text>
+                  <ChangeLine change={changes.end} testID="event-changed-end" />
+                </>
+              )}
+            </View>
+            {!e.cancelled && (e.arriveTime || changes.arrive) ? (
+              <View style={styles.fact}>
+                {e.arriveTime ? (
+                  <Text strong testID="event-arrive">
+                    {EVENT.arrive(timeLabel(e.arriveTime))}
+                  </Text>
+                ) : null}
+                <ChangeLine change={changes.arrive} testID="event-changed-arrive" />
+              </View>
             ) : null}
             {e.homeAway ? (
               <Text testID="event-homeaway">{e.homeAway === "home" ? EVENT.home : EVENT.away}</Text>
             ) : null}
-            <Text testID="event-location">{e.location}</Text>
+            {e.cancelled ? null : (
+              <View style={styles.fact}>
+                <View style={styles.line}>
+                  <Icon name="pin" tone="muted" />
+                  <View style={styles.grow}>
+                    <Text strong testID="event-location">
+                      {e.location}
+                    </Text>
+                  </View>
+                </View>
+                <ChangeLine change={changes.place} testID="event-changed-place" />
+              </View>
+            )}
             {e.notes ? <Text testID="event-notes">{e.notes}</Text> : null}
           </View>
           {shown.length > 0 ? (
             <View style={styles.children} testID="event-children">
               {shown.map((c) => (
-                <View key={c.id} style={styles.chip} accessible testID={`event-child-${c.id}`}>
+                <View key={c.id} style={styles.child} accessible testID={`event-child-${c.id}`}>
                   {c.colorSlot === null ? null : (
-                    <ChildMark name={c.name} colorSlot={c.colorSlot} size={30} />
+                    <ChildMark
+                      name={c.name}
+                      colorSlot={c.colorSlot}
+                      size={home.size.mark}
+                      shaped
+                      grows
+                    />
                   )}
-                  <Text variant="label">{EVENT_SHEET.childTeam(c.name, data.team.name)}</Text>
+                  <View style={styles.shrink}>
+                    <Text variant="label">{c.name}</Text>
+                  </View>
                 </View>
               ))}
             </View>
