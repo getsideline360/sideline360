@@ -57,3 +57,15 @@ simulator in 145.
 ### Changed after approval
 
 ### Deferred
+
+### Approved by autopilot
+
+2026-12-29: The brief does exactly what the task asked (rerun the four Schedule flows on 145's final code and fix failures), touches no risky area, and its "Done when" list is checkable; opus because telling an app fault from a stale flow or a loaded machine takes judgement. Build: opus.
+
+Notes for the build:
+
+- Confirm the branch's app code matches `320d523` before running, and record the commit in the work log.
+- The machine was under heavy load earlier today. Treat a timeout as a machine problem only if the flow passes when rerun alone, and never loosen an assertion to get a pass.
+- If a fix would change how Schedule looks, or touch a risky area in `docs/rules.md` (access rules, children's data, money, messages, audit, migrations), stop and report instead of fixing.
+- Keep any fix to the smallest change. Do not edit flows other than these four.
+- Commit the work on this branch, referencing `specs/147-rerun-schedule-flows`.
