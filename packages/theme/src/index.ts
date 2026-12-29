@@ -44,9 +44,21 @@ export type RadiusStep = "none" | "sm" | "md" | "lg" | "card" | "sheet" | "bar" 
 export type TypeRole = "display" | "title" | "heading" | "body" | "label" | "caption" | "time";
 
 export interface Theme {
-  name: "light";
+  name: "light" | "dark";
   /** Set on the sign-in look so shared controls can use that mockup's radii and field labels. */
-  look?: "onboarding";
+  look?: "onboarding" | "pilot";
+  /** Solid pressed and disabled fills for sign-in and registration. Absent on the rest of the app. */
+  press?: {
+    accent: string;
+    onAccent: string;
+    disabled: string;
+    onDisabled: string;
+    secondary: string;
+    secondaryBorder: string;
+  };
+  /** Header chrome for sign-in and registration. Club colour when branding is applied. */
+  brandSurface?: string;
+  onBrandSurface?: string;
   color: Record<ColorRole, string>;
   space: Record<SpaceStep, number>;
   radius: Record<RadiusStep, number>;
@@ -358,6 +370,21 @@ export function withSystemFont(theme: Theme): Theme {
   }
   return out;
 }
+
+export {
+  appTheme,
+  type ClubBranding,
+  type Mode,
+  pilotTheme,
+  resolvePreferredMode,
+  SAMPLE_CLUB,
+} from "./pilot";
+export type { OrgTheme, Theme as TokenTheme } from "./theme";
+export {
+  buildOrgTheme,
+  getTheme,
+  toApiTheme,
+} from "./theme";
 
 /** Per-org accent: recomputes onAccent (white or near-black, whichever reads better), follows the
  * focus ring, and throws if any contrast pair then fails. */

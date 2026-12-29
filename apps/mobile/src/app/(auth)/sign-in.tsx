@@ -12,11 +12,11 @@ import { clearTermsAccepted } from "@/onboarding/termsAccepted";
 import { Banner, Button, Heading, OnboardingThemeProvider, Screen, Text, TextField } from "@/ui";
 import {
   AppleMark,
-  BrandLogo,
   GoogleMark,
   LegalLinks,
   LegalSheet,
   OnboardingFonts,
+  SignInBrandHeader,
 } from "@/ui/Onboarding";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -101,9 +101,8 @@ export default function SignIn() {
   return (
     <OnboardingThemeProvider>
       <OnboardingFonts>
-        <Screen scroll keyboardPersistTaps headerless>
+        <Screen scroll keyboardPersistTaps headerless header={<SignInBrandHeader />}>
           <View style={{ alignItems: "center", gap: 0 }}>
-            <BrandLogo />
             <Text variant="caption" tone="accent" align="center">
               WELCOME TO
             </Text>

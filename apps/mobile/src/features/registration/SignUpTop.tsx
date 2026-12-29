@@ -1,5 +1,6 @@
 import { View } from "react-native";
-import { IconButton, makeStyles, Text } from "@/ui";
+import { IconButton, makeStyles, Text, useTheme } from "@/ui";
+import { BrandMark } from "@/ui/Onboarding";
 import type { Step } from "./signUpAnswers";
 import { STEPS } from "./wording";
 
@@ -24,6 +25,11 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.color.border,
   },
   done: { backgroundColor: t.color.accent },
+  brand: {
+    alignItems: "center" as const,
+    paddingVertical: t.space.sm,
+    backgroundColor: t.brandSurface ?? t.color.emphasis,
+  },
 }));
 
 /** The top of every sign-up page (H-1): Back, "Step 2 of 4" with its bar, and Close on the steps before the check. `step` null: a page with no steps. */
@@ -44,8 +50,13 @@ export function SignUpTop({
   onClose?: () => void;
 }) {
   const styles = useStyles();
+  const theme = useTheme();
+  const onDark = theme.name === "dark" || theme.brandSurface !== undefined;
   return (
     <View style={styles.top}>
+      <View style={styles.brand} testID="signup-brand">
+        <BrandMark onDark={onDark} />
+      </View>
       <View style={styles.row}>
         <IconButton
           icon="back"

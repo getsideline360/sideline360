@@ -61,6 +61,7 @@ export { TimeField, type TimeFieldProps } from "./TimeField";
 export {
   makeStyles,
   OnboardingThemeProvider,
+  RegistrationThemeProvider,
   SystemFontAbove,
   ThemeProvider,
   useTheme,

@@ -36,6 +36,30 @@ const useStyles = makeStyles((t) => ({
   disabled: { opacity: 0.5 },
 }));
 
+function pressedFill(
+  theme: ReturnType<typeof useTheme>,
+  variant: ButtonVariant,
+): { backgroundColor: string; borderColor: string } | null {
+  if (!theme.press) return null;
+  if (variant === "primary") {
+    return { backgroundColor: theme.press.accent, borderColor: theme.press.accent };
+  }
+  if (variant === "secondary" || variant === "google") {
+    return {
+      backgroundColor: theme.press.secondary,
+      borderColor: theme.press.secondaryBorder,
+    };
+  }
+  return null;
+}
+
+function disabledFill(
+  theme: ReturnType<typeof useTheme>,
+): { backgroundColor: string; borderColor: string } | null {
+  if (!theme.press) return null;
+  return { backgroundColor: theme.press.disabled, borderColor: theme.press.disabled };
+}
+
 const TONE: Record<ButtonVariant, TextTone> = {
   primary: "onAccent",
   secondary: "default",
@@ -95,10 +119,10 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         styles[variant],
-        theme.look === "onboarding" && styles.onboarding,
+        (theme.look === "onboarding" || theme.look === "pilot") && styles.onboarding,
         large && styles.large,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
+        pressed && (pressedFill(theme, variant) ?? styles.pressed),
+        disabled && (disabledFill(theme) ?? styles.disabled),
       ]}
     >
       {loading ? <ActivityIndicator color={spinner} /> : leading}

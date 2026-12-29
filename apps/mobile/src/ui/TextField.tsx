@@ -75,7 +75,8 @@ export function TextField({
 }: TextFieldProps) {
   const styles = useStyles();
   const theme = useTheme();
-  const floating = theme.look === "onboarding" && Platform.OS === "android";
+  const floating =
+    (theme.look === "onboarding" || theme.look === "pilot") && Platform.OS === "android";
   const field = (
     <TextInput
       {...input}
@@ -93,7 +94,7 @@ export function TextField({
     <View style={styles.wrap}>
       {floating ? null : (
         <Text
-          variant={theme.look === "onboarding" ? "caption" : "label"}
+          variant={theme.look === "onboarding" || theme.look === "pilot" ? "caption" : "label"}
           accessible={false}
           importantForAccessibility="no"
         >

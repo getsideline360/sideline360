@@ -1,7 +1,7 @@
 import { onboarding } from "@sm/theme";
 import { StatusBar } from "expo-status-bar";
 import type { ComponentProps, ReactNode } from "react";
-import { Image, Platform, TextInput, View } from "react-native";
+import { Image, PixelRatio, Platform, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -15,11 +15,85 @@ const android = Platform.OS === "android";
 const o = onboarding;
 
 export function OnboardingFonts({ children }: { children: ReactNode }) {
+  const t = useTheme();
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={t.name === "dark" ? "light" : "dark"} />
       {children}
     </>
+  );
+}
+
+function density(): 1 | 2 | 3 {
+  const scale = PixelRatio.get();
+  if (scale >= 3) return 3;
+  if (scale >= 2) return 2;
+  return 1;
+}
+
+// Metro treats `@1x` in a require path as a package name, so the 1x file is also copied
+// to the unsuffixed name. `@2x` and `@3x` stay beside it for density.
+const LOCKUP_ON_DARK = require("../../assets/images/logos/sideline360-lockup-on-dark.png");
+const LOCKUP_ON_LIGHT = require("../../assets/images/logos/sideline360-lockup-on-light.png");
+
+const MARK_ON_DARK = {
+  1: require("../../assets/images/logos/sideline360-mark-on-dark-48.png"),
+  2: require("../../assets/images/logos/sideline360-mark-on-dark-96.png"),
+  3: require("../../assets/images/logos/sideline360-mark-on-dark-192.png"),
+} as const;
+
+const MARK_ON_LIGHT = {
+  1: require("../../assets/images/logos/sideline360-mark-on-light-48.png"),
+  2: require("../../assets/images/logos/sideline360-mark-on-light-96.png"),
+  3: require("../../assets/images/logos/sideline360-mark-on-light-192.png"),
+} as const;
+
+/** Sign-in lockup: on-dark files on the navy top, on-light files on white or canvas. Uncropped PNGs. */
+export function BrandLockup({ onDark }: { onDark: boolean }) {
+  const t = useTheme();
+  const source = onDark ? LOCKUP_ON_DARK : LOCKUP_ON_LIGHT;
+  const height = t.space.xxl + t.space.xxl;
+  return (
+    <Image
+      source={source}
+      accessibilityRole="image"
+      accessibilityLabel="Sideline360"
+      resizeMode="contain"
+      style={{ height, width: height * (400 / 165) }}
+    />
+  );
+}
+
+/** Registration header mark, drawn at 44×44 pt from the 48 / 96 / 192 files. */
+export function BrandMark({ onDark }: { onDark: boolean }) {
+  const t = useTheme();
+  const source = (onDark ? MARK_ON_DARK : MARK_ON_LIGHT)[density()];
+  const side = t.size.minTapTarget;
+  return (
+    <Image
+      source={source}
+      accessibilityRole="image"
+      accessibilityLabel="Sideline360"
+      resizeMode="contain"
+      style={{ height: side, width: side }}
+    />
+  );
+}
+
+export function SignInBrandHeader() {
+  const t = useTheme();
+  const fill = t.brandSurface ?? t.color.emphasis;
+  return (
+    <View
+      testID="sign-in-brand"
+      style={{
+        backgroundColor: fill,
+        alignItems: "center",
+        paddingVertical: t.space.lg,
+      }}
+    >
+      <BrandLockup onDark />
+    </View>
   );
 }
 

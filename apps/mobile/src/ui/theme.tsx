@@ -1,17 +1,70 @@
-import { light, onboardingTheme, type Theme, withSystemFont } from "@sm/theme";
-import { createContext, type ReactNode, useContext } from "react";
+import {
+  type ClubBranding,
+  light,
+  type Mode,
+  pilotTheme,
+  resolvePreferredMode,
+  SAMPLE_CLUB,
+  type Theme,
+  withSystemFont,
+} from "@sm/theme";
+import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import { useWindowDimensions } from "react-native";
 
 const ThemeContext = createContext<Theme | null>(null);
 
-/** Provides the theme to the tree: one look, light only (dark mode is a later feature; the build sets `userInterfaceStyle: "light"`). */
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  return <ThemeContext.Provider value={light}>{children}</ThemeContext.Provider>;
+interface Appearance {
+  mode: Mode;
+  branding: ClubBranding | null;
 }
 
-/** Sign-in, create account and verify: the shared controls read this theme instead of direction G. */
+const AppearanceContext = createContext<Appearance | null>(null);
+
+function previewFromUrl(): { mode: Mode | null; club: boolean } {
+  if (typeof window === "undefined" || window.location === undefined) {
+    return { mode: null, club: false };
+  }
+  const q = new URLSearchParams(window.location.search);
+  const theme = q.get("theme");
+  return {
+    mode: theme === "dark" || theme === "light" ? theme : null,
+    club: q.get("club") === "sample",
+  };
+}
+
+/** Holds the user's Light/Dark choice and optional club accents. The rest of the app stays on `light`. */
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const preview = previewFromUrl();
+  const [mode] = useState<Mode>(resolvePreferredMode(preview.mode, "light"));
+  const [branding] = useState<ClubBranding | null>(preview.club ? SAMPLE_CLUB : null);
+  const appearance = useMemo(() => ({ mode, branding }), [mode, branding]);
+  return (
+    <AppearanceContext.Provider value={appearance}>
+      <ThemeContext.Provider value={light}>{children}</ThemeContext.Provider>
+    </AppearanceContext.Provider>
+  );
+}
+
+function useAppearance(): Appearance {
+  const value = useContext(AppearanceContext);
+  if (!value) throw new Error("useAppearance must be used inside ThemeProvider");
+  return value;
+}
+
+/** Sign-in, create account and verify: shared controls read the 1.5.0 tokens for the chosen mode. */
 export function OnboardingThemeProvider({ children }: { children: ReactNode }) {
-  return <ThemeContext.Provider value={onboardingTheme}>{children}</ThemeContext.Provider>;
+  const { mode, branding } = useAppearance();
+  return (
+    <ThemeContext.Provider value={pilotTheme(mode, branding)}>{children}</ThemeContext.Provider>
+  );
+}
+
+/** Registration screens only: same tokens and club accents, without restyling the rest of the app. */
+export function RegistrationThemeProvider({ children }: { children: ReactNode }) {
+  const { mode, branding } = useAppearance();
+  return (
+    <ThemeContext.Provider value={pilotTheme(mode, branding)}>{children}</ThemeContext.Provider>
+  );
 }
 
 /**
