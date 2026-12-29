@@ -30,7 +30,7 @@ Club admins and parents will open Sideline360 in a web browser. This change adds
 - **New app:** `apps/web` (`@sm/web`).
 - **New package:** `packages/api-client` (`@sm/api-client`).
 - **Theme (additive):** `tokens.json`, `tokens.css`, `theme.ts`, `tokens15.ts`, `README.md`, SVG logos `sideline360-lockup-on-light.svg`, `sideline360-lockup-on-dark.svg`, `sideline360-mark-on-light.svg`, `sideline360-mark-on-dark.svg`, `sideline360-wordmark-on-light.svg`, `sideline360-wordmark-on-dark.svg`. Existing `light`, `onboardingTheme`, `withAccent` stay.
-- **New web pieces named here:** sign-in page, signed-in shell, permission-denied view, Light/Dark toggle. No new mobile UI components.
+- **New web pieces named here:** sign-in page, signed-in shell, permission-denied view, Light/Dark toggle, icons, page headers, drawer, modal, stepper, toast, loading/empty/error states, `/dev/kit`. No new mobile UI components.
 - **Not connected yet:** live branding, role-scoped nav, real feature pages. Nav items are labels in a frame only.
 
 ## Open questions
@@ -85,6 +85,7 @@ Tests-first by a separate agent, a security review, and a full `scripts/verify` 
 - [x] Guardrail checks, verify wiring, CI
 - [x] `scripts/verify --quick` and web production build
 - [x] Screenshots of sign-in and the shell
+- [x] WEB-1 primitives, S1 frame, kit page
 
 ### Changed after approval
 

@@ -37,6 +37,7 @@ export function SignInForm() {
     <form onSubmit={onSubmit}>
       <label htmlFor="email">Email</label>
       <input
+        className="input"
         id="email"
         name="email"
         type="email"
@@ -49,6 +50,7 @@ export function SignInForm() {
         <>
           <label htmlFor="code">Code</label>
           <input
+            className="input"
             id="code"
             name="code"
             inputMode="numeric"
@@ -61,7 +63,9 @@ export function SignInForm() {
       ) : null}
       {message ? <p role="alert">{message}</p> : null}
       <p>
-        <button type="submit">{sent ? "Verify" : "Send code"}</button>
+        <button className="btn btn-blue" type="submit">
+          {sent ? "Verify" : "Send code"}
+        </button>
       </p>
     </form>
   );

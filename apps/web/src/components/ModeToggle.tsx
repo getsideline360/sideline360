@@ -1,13 +1,22 @@
 import type { Mode } from "@sm/theme";
+import { Icon } from "@/ui/icons";
 
 export function ModeToggle({ mode }: { mode: Mode }) {
-  const next: Mode = mode === "dark" ? "light" : "dark";
   return (
-    <form action="/auth/mode" method="post">
-      <input type="hidden" name="mode" value={next} />
-      <button className="secondary" type="submit">
-        {mode === "dark" ? "Light" : "Dark"}
-      </button>
-    </form>
+    <fieldset className="mode">
+      <legend className="sr-only">Appearance</legend>
+      <form action="/auth/mode" method="post">
+        <input type="hidden" name="mode" value="light" />
+        <button type="submit" className={mode === "light" ? "on" : ""}>
+          <Icon name="sun" size={14} /> Light
+        </button>
+      </form>
+      <form action="/auth/mode" method="post">
+        <input type="hidden" name="mode" value="dark" />
+        <button type="submit" className={mode === "dark" ? "on" : ""}>
+          <Icon name="moon" size={14} /> Dark
+        </button>
+      </form>
+    </fieldset>
   );
 }
