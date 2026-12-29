@@ -1,4 +1,4 @@
-# 133 — Org foundation: slug, branding tables, platform staff, and public-schema default privileges
+# 136 — Org foundation: slug, branding tables, platform staff, and public-schema default privileges
 
 **Lane:** full — who can read whose data (new tables and RLS), a migration that adds columns on `app.organization`, and grants/revokes (rules I, II, IV, XII)
 
@@ -373,7 +373,7 @@ Only the owner can settle these. Recommended answers are marked.
 7. **Question 33.** Confirm `app.platform_staff` as the owner model before Owner Portal work. BE-1 can still create the section 3.2 table.
 8. **Board card.** This agent cannot see the GitHub project board. Card number is unknown.
 
-**Spec numbers.** Keep highest+N while cards are unknown (`main` highest was 131; this brief is 133). When board cards exist, renumber the spec folder and brief to card number + 100 (`docs/board.md`).
+**Spec numbers.** Keep highest+N while cards are unknown (`main` highest was 131; this brief is 136). When board cards exist, renumber the spec folder and brief to card number + 100 (`docs/board.md`).
 
 ## FLAG FOR TECH LEAD
 
