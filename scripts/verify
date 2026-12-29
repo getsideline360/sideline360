@@ -35,8 +35,18 @@ have_deps() {
 }
 # quick and full only (not --fast, which runs after every edit): a different Node than .nvmrc gave
 # confusing failures (corepack/pnpm 12 on 22.15, 2026-11-30). Fail early with the fix instead.
+# Cursor hooks run without nvm on PATH, so use the .nvmrc install when that version is present.
+use_nvmrc_node() {
+  local want nvm_bin
+  want=$(tr -d '[:space:]v' < .nvmrc)
+  nvm_bin="$HOME/.nvm/versions/node/v${want}/bin"
+  if [[ -x "$nvm_bin/node" ]]; then
+    export PATH="$nvm_bin:$PATH"
+  fi
+}
 node_matches() {
   local want have
+  use_nvmrc_node
   want=$(tr -d '[:space:]v' < .nvmrc); have=$(node --version 2>/dev/null | tr -d v)
   [[ "$have" == "$want" ]] || die "Node $have is running but .nvmrc wants $want: run 'nvm use' (or restart Claude Code from a shell that has), then retry"
 }
