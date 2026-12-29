@@ -11,7 +11,8 @@ Expo Router app. Rules for working here; each has cost a review round at least t
 
 ## Look and wording
 
-- **The target look is direction G, "Connected feel"**: `docs/design/2026-12-connected-feel/HANDOFF.md` (screens to open in a browser, tokens, the functional brief). Build new and reworked screens towards it. Where a screen and its brief disagree, the brief wins; say so.
+- **The target look is `docs/design.md`** (navy, blue and white; Anton headings, Inter text), first built on Parent Home (`specs/060-home-new-look`, tokens in `packages/theme/src/home.ts`). Build new and reworked screens towards it. Where a screen and its brief disagree, the brief wins; say so.
+- Direction G, "Connected feel" (`docs/design/2026-12-connected-feel/HANDOFF.md`), is no longer the target look. Screens already built to it stay until their turn. Its functional briefs still say what each screen must do.
 - Every colour and size comes from `packages/theme` tokens (lint-enforced). A new token is a design decision to flag.
 - Keep words users see exactly as they are, capitals included, unless the brief changes them.
 - Text must scale to at least 2× (`test/a11y.ts`), and status colours must differ in lightness; the theme tests check both, so run them before proposing a look.

@@ -2,9 +2,8 @@
 
 How this product looks, so new screens match. Only what was decided. Keep it under 500 words.
 
-**Status: proposed 2026-12-28, one screen drawn (Parent Home).** `docs/roadmap.md` item 7 and
-`apps/mobile/CLAUDE.md` still name direction G as the target. Until the owner changes those, this
-page guides only briefs that cite it.
+**Status: the target look for every client, phone and web (2026-12-29).** One screen is drawn and
+built so far, Parent Home (`specs/060-home-new-look`). It replaces direction G as the target.
 
 Picture: `.leanflow/state/design/trimmed/chosen.html` (git-ignored; a copy is in the mockups Drive
 folder).

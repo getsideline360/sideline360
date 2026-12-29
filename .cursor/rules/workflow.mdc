@@ -12,6 +12,7 @@ alwaysApply: true
   - The risky areas of `docs/rules.md` (sign-in, who sees whose data, children's data, money, messages and consent, audit, outside services, migrations changing data): follow `.cursor/skills/feature/SKILL.md` (`/feature`): write the brief and stop. Only the owner (jaqqqie) approves it.
 - **Every brief starts from a card on the board** (`docs/board.md`): `scripts/board check`, then `scripts/board start N`. The brief's number is N + 100, and the pull request says `Card: #N`, never "Closes". Cards are public: nothing private in them.
 - **No code before the brief is approved.** Approval is a yes in the chat, not silence.
+- **One look.** `docs/design.md` is the target look for every screen, phone and web. Read it before any brief that changes what people see.
 - **Reuse before you add.** Screens are built from `apps/mobile/src/ui` and the tokens in `packages/theme`. Look there first. A new component, token, colour, font or image is allowed only when the approved brief names it.
 - **Don't change shared components for one screen** unless the brief says so; list their other users when you do.
 - **Mockups show the look, not the features.** Don't add a control that does nothing. List anything not connected in the brief.
