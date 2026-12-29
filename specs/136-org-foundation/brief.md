@@ -6,7 +6,7 @@
 
 **Approval:** waiting. Nothing in this brief is approved yet.
 
-**Tech Lead (2026-12-29):** where the blueprint is stale, the repo wins. Settled for this brief: existing permission helpers only; no `authz.is_org_admin` or `_mfa` helpers; repo non-FORCE RLS; do not pass `needs_mfa`; Team Mom is the seeded `team_manager` role; Owner Portal allow-list and email columns stay on BE-27; spec numbers stay highest+N until cards exist, then renumber.
+**Tech Lead (2026-12-29):** where the blueprint is stale, the repo wins. Settled for this brief: existing permission helpers only; no `authz.is_org_admin` or `_mfa` helpers; repo non-FORCE RLS; do not pass `needs_mfa`; Team Mom is the seeded `team_manager` role; Owner Portal allow-list and email columns stay on BE-27. Also settled: `pass_fee_to_family`, `app.org_branding_derived`, and the `team_manager` seed stay in BE-1; public branding lookup stays a BE-2 security-definer read, and BE-1 adds no public SELECT policy; `forbidden` goes into `packages/contracts` with the first ticket that returns it, not BE-1. This brief is `specs/136-org-foundation` for card #36.
 
 ## What and why
 
@@ -55,7 +55,7 @@ These are the implementation ticket’s acceptance checks. They are not done by 
 
 ## Out of scope
 
-See Non-goals. Also out of scope: changing `app.start_club`, `ops.create_org`, or `app.add_league_club` to require a slug; backfilling slugs; granting `authenticated` SELECT on the new columns or tables; FORCE ROW LEVEL SECURITY (the repo does not use it; keep it that way); Storage buckets for logos (schema section 6, later branding work); adding `forbidden` to `packages/contracts` (BE-1 has no HTTP routes).
+See Non-goals. Also out of scope: changing `app.start_club`, `ops.create_org`, or `app.add_league_club` to require a slug; backfilling slugs; granting `authenticated` SELECT on the new columns or tables; a public SELECT policy on branding (BE-2 uses a security-definer read); FORCE ROW LEVEL SECURITY (the repo does not use it; keep it that way); Storage buckets for logos (schema section 6, later branding work); adding `forbidden` to `packages/contracts` (the first ticket that returns 403 adds it).
 
 ## What changes
 
@@ -86,7 +86,7 @@ Also relevant, though the ticket named I, II, IV, and XII: `pass_fee_to_family` 
 
 **Approach.** One forward-only migration. Follow current repo conventions (ADR 0001, 0002, 0015): RLS on without FORCE, no DML grants, policies and later commands call existing permission helpers (`authz.my_org_ids_with`, `authz.my_admin_area_org_ids`, `app.require_permission`), never role keys. Do not add `authz.is_org_admin`, `authz.is_org_admin_mfa`, or any other `_mfa` helper. `SECURITY DEFINER` functions keep `search_path = ''` if any are added (none planned in BE-1). Keep new tables closed to `authenticated` until BE-2 adds column-limited definer reads, matching fee tables in migration 77 (“RLS on, no policy, no grant”). That keeps PostgREST-free API access unchanged: the Hono API still runs as `authenticated` under RLS, and no new table is reachable even if a hosted Data API were left on.
 
-**API errors (repo convention, Tech Lead).** Cross-tenant access and any resource the caller must not learn exists stay 404 `not_found`. That is today’s API (`packages/contracts` maps `not_found` to 404; there is no `forbidden` code yet). 403 `forbidden` is added to `packages/contracts` only for same-tenant role denials that have a UI permission-denied state: Org Admin on Family Profile, non-admins on Settings, and League Admin during the pilot. Those three cases are not BE-1 routes. BE-1 adds no HTTP surface, so its implementation PR does not add `forbidden`. Later tickets that own those screens (BE-16 / BE-31 for Family Profile, BE-17 / WEB-3 for Settings, BE-3 for League Admin) add the contract code and return 403 only for the same-tenant denial. A caller from another club, or a guessed id, still gets 404 `not_found`.
+**API errors (repo convention, Tech Lead).** Cross-tenant access and any resource the caller must not learn exists stay 404 `not_found`. That is today’s API (`packages/contracts` maps `not_found` to 404; there is no `forbidden` code yet). 403 `forbidden` is added to `packages/contracts` by the first ticket that returns it, not by BE-1. That code is only for same-tenant role denials that have a UI permission-denied state: Org Admin on Family Profile, non-admins on Settings, and League Admin during the pilot. Those three cases are not BE-1 routes. BE-1 adds no HTTP surface. Later tickets that own those screens (BE-16 / BE-31 for Family Profile, BE-17 / WEB-3 for Settings, BE-3 for League Admin) return 403 only for the same-tenant denial. A caller from another club, or a guessed id, still gets 404 `not_found`.
 
 **What this plan chooses not to build.** No backfill of slugs. No default branding rows. No cache rows. No platform-staff rows. No new commands. No change to organization SELECT grants (`authenticated` still reads only `id, league_id, name, created_at, updated_at` on `app.organization`, from migration 99). No change to `league_id`.
 
@@ -138,7 +138,7 @@ No insert of default rows in BE-1. BE-2 creates or reads branding when the publi
 
 #### 3. `app.org_branding_derived`
 
-Included because BE-1’s ticket AC and schema section 3.1 both create this cache table.
+Tech Lead confirmed this cache table stays in BE-1, matching the ticket AC and schema section 3.1.
 
 ```sql
 create table app.org_branding_derived (
@@ -190,7 +190,7 @@ revoke all on app.org_branding, app.org_branding_derived, app.platform_staff
 - Catalog guards already require RLS on every `app` table and no DML for app roles.
 - Principle I still requires these tables on the persona × table matrix in the implementation feature.
 
-BE-2 will add definer reads for public branding fields and admin branding. Those functions, not table policies, become the read path (ADR 0015). If the owner prefers SELECT policies in BE-1, they must use existing helpers such as `organization_id in (select authz.my_org_ids_with('<permission>'))`, never `authz.is_org_admin` or a role key, and must grant only named columns.
+BE-2 adds a security-definer read for public branding fields, and definer reads for admin branding. Those functions, not table policies, become the read path (ADR 0015). BE-1 adds no public SELECT policy. If a later ticket adds an admin SELECT policy, it must use existing helpers such as `organization_id in (select authz.my_org_ids_with('<permission>'))`, never `authz.is_org_admin` or a role key, and must grant only named columns.
 
 `app.organization` policy `organization_select` stays: `id in (select authz.my_admin_area_org_ids())`. New columns remain ungranted.
 
@@ -317,7 +317,7 @@ No new routes. Tag files with `// areas:` on line 1.
 4. Each role: coach `GET /v1/me` / teams still works; parent family routes still work; `GET /v1/roles` in `staff-page.test.ts` includes `team_manager` after the pin update.
 5. `GET /v1/public/orgs/oakridge-youth/branding` is still 404 (route belongs to BE-2).
 6. Direct SQL as `authenticated` still cannot read `app.org_branding` or `app.platform_staff`.
-7. BE-1 does not add 403 `forbidden`. Later tickets add that code only for same-tenant UI denials: Org Admin on Family Profile, non-admins on Settings, League Admin in the pilot. Cross-tenant on those later routes stays 404 `not_found`.
+7. BE-1 does not add 403 `forbidden` to `packages/contracts`. The first ticket that returns it adds the code, and only for same-tenant UI denials: Org Admin on Family Profile, non-admins on Settings, League Admin in the pilot. Cross-tenant on those later routes stays 404 `not_found`.
 
 ### Security-review checklist
 
@@ -325,10 +325,10 @@ The implementation security review checks:
 
 - New tables have RLS; none is exempt “because only the API writes it.”
 - No policy or function names a role key (ADR 0015). No new `authz.is_org_admin` or `_mfa` helper.
-- Cross-tenant and unknowable-resource API answers stay 404 `not_found`. 403 `forbidden` is not introduced by BE-1.
+- Cross-tenant and unknowable-resource API answers stay 404 `not_found`. 403 `forbidden` is not introduced by BE-1; the first ticket that returns it adds the contract code.
 - No DML grant to `anon`, `authenticated`, `service_role`, or `api_service`.
 - `platform_staff` has no client policy and no seed of real owner emails in git.
-- Public branding is not readable in BE-1; BE-2’s definer read must return only `workspace_id`, `slug`, `name`, and branding.
+- Public branding is not readable in BE-1 and has no public SELECT policy; BE-2’s security-definer read must return only `workspace_id`, `slug`, `name`, and branding.
 - `slug` is not an authorization check. Knowing a slug grants no membership.
 - Column grants on `app.organization` stay minimal.
 - `public` default privileges revoked for `anon` and `authenticated`; `public` still empty.
@@ -368,24 +368,20 @@ Only the owner can settle these. Recommended answers are marked.
 2. **Default branding rows.** Recommended: do not insert them in BE-1; BE-2 creates a row on first read or admin save. Alternative: insert default Sideline Blue rows for every existing org now.
 3. **`team_manager` permissions.** Recommended: coach’s current role-wide teams-area keys, no head-only position keys. Alternative: `own_teams.read` only, as in the 006 test helper. Packet 7.3 needs Team Mom to exist; later tickets add volunteer keys.
 4. **`team_manager` labels.** Blueprint says `Team Manager`. Repo coach style is `Team manager`. Recommended: `Team manager` / `Team managers`.
-5. **Closed tables vs admin SELECT in BE-1.** Recommended: RLS on, no policy, no grant, until BE-2. Alternative: admin SELECT through `season_setup.read` now.
+5. **Closed tables vs admin SELECT in BE-1.** Recommended: RLS on, no policy, no grant, until BE-2. Alternative: admin SELECT through `season_setup.read` now. Public branding stays a BE-2 security-definer read; BE-1 adds no public SELECT policy.
 6. **Revoke `USAGE` on schema `public`?** Recommended: yes, for `anon` and `authenticated`, to match ADR 0001. The drift ticket text only requires default-privilege revoke.
 7. **Question 33.** Confirm `app.platform_staff` as the owner model before Owner Portal work. BE-1 can still create the section 3.2 table.
-8. **Board card.** This agent cannot see the GitHub project board. Card number is unknown.
 
-**Spec numbers.** Keep highest+N while cards are unknown (`main` highest was 131; this brief is 136). When board cards exist, renumber the spec folder and brief to card number + 100 (`docs/board.md`).
+**Card and spec number.** Card #36. Spec folder `specs/136-org-foundation` (card number + 100).
 
 ## FLAG FOR TECH LEAD
 
-Resolved on 2026-12-29 and removed from this list: repo permission helpers and non-FORCE RLS; no `needs_mfa`; seed `team_manager` and update the three pins in the implementation PR; exclude BE-27 allow-list and email columns; keep highest+N spec numbers until cards exist.
+Resolved on 2026-12-29 and removed from this list: repo permission helpers and non-FORCE RLS; no `needs_mfa`; seed `team_manager` and update the three pins in the implementation PR; exclude BE-27 allow-list and email columns; `pass_fee_to_family`, `app.org_branding_derived`, and the `team_manager` seed stay in BE-1; public branding lookup stays a BE-2 security-definer read with no public SELECT policy in BE-1; `forbidden` is added to `packages/contracts` by the first ticket that returns it, not BE-1.
 
 Remaining:
 
-1. **BE-1 AC vs the short scope line.** Ticket AC also adds `pass_fee_to_family`, `app.org_branding_derived`, and the `team_manager` seed. This brief includes those because the ticket AC is the contract. Confirm if any of the three should move.
-2. **Public join-link vs closed tables.** Schema 3.1 says public lookup reads branding through a definer function. That function is BE-2. BE-1 should not add a public SELECT policy.
-3. **Staging drift prerequisite.** Staging was missing migration 101 on 2026-12-28. BE-1 must not be applied there first.
-4. **Repo owner name.** `CLAUDE.md` names the owner `jaqqqie`. This task names Juder Stidham as the approver and the person who applies migrations.
-5. **`forbidden` is not in `packages/contracts` today.** Later tickets that need 403 for same-tenant UI denials must add the code. BE-1 does not.
+1. **Staging drift prerequisite.** Staging was missing migration 101 on 2026-12-28. BE-1 must not be applied there first.
+2. **Repo owner name.** `CLAUDE.md` names the owner `jaqqqie`. This task names Juder Stidham as the approver and the person who applies migrations.
 
 ---
 
@@ -395,6 +391,7 @@ Remaining:
 
 - [x] Brief written for BE-1. No application code, no migration, no tests in this pull request.
 - [x] Tech Lead resolutions written into the brief (errors, authz, Team Mom pins, BE-27 columns, spec numbers).
+- [x] Renumbered to `specs/136-org-foundation` for card #36. Later Tech Lead resolutions written in: BE-1 keeps `pass_fee_to_family`, `app.org_branding_derived`, and the `team_manager` seed; public branding stays a BE-2 definer read; `forbidden` waits for the first ticket that returns it.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation migration and catalog/role-pin updates (`024_role_invariants.sql`, `039_role_as_data.sql`, `staff-page.test.ts`)
