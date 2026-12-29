@@ -73,3 +73,16 @@ It uses data the screen already receives.
 ### Changed after approval
 
 ### Deferred
+
+### Approved by autopilot
+
+2026-12-29: Display-only brief that matches card #17's list slice, touches no risky area, keeps Going / Not going out, and has checkable "Done when" items; opus because it spans theme, grouping, a folding child key and several test and flow updates. Build: opus.
+
+Notes for the build:
+
+- Keep to the brief: no data or API changes, and nothing from the Going / Not going bar (card #55).
+- Month gets only the shared title, switch, key and filter; leave its grid and rows on today's theme for 117c.
+- Cancelled tile text: the picture's CSS (#475569) and its table (#334155) disagree. Use the CSS value as planned, add its contrast pair to HOME_PAIRS, and note the mismatch in the wrap-up for the owner.
+- Keep the ids `schedule-row-<id>` and `schedule-chip-<childId>` so the existing flows still run; update TESTIDS.md for removed or new ids.
+- Record the screen-reader check (names spoken on rows, chosen child spoken as selected) and the 2× text, 320-wide check in the wrap-up.
+- Run `scripts/verify --quick` and the flows `--e2e-plan` names, say which tier ran, and commit on branch `145-schedule-list-look`.
