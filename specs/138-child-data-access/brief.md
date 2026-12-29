@@ -51,7 +51,7 @@ After approval and the later build of this foundation:
 
 ## Done when
 
-- A1. The owner has approved this brief. Until then the branch contains only `specs/135-child-data-access/brief.md`.
+- A1. The owner has approved this brief. Until then the branch contains only `specs/138-child-data-access/brief.md`.
 - A2. After approval, a separate agent writes the tests in the matrix below first, and those tests fail on the missing helpers.
 - A3. Rule 29: a linked guardian can read and edit the permitted family fields. Coach, Team Mom, an unlinked parent and a parent whose link ended each fail a read and an edit with 404 `not_found` when the child is not theirs to know. Org Admin on the Family Profile route receives 403 `forbidden`. Org Admin never edits another adult's `app.consent_event` row, on any consent or profile route.
 - A4. Rule 30: League Admin receives no children's-data rows and 403 `forbidden` on the matching API reads, including a League Admin who also holds a parent or club role and explicitly requests League Admin. A League Admin request for another club's child stays 404 `not_found`.
