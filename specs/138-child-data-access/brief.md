@@ -1,12 +1,12 @@
-# 135 — Children's-data access rules: BE-31 foundation
+# 138 — Children's-data access rules: BE-31 foundation
 
 **Lane:** full — who can read or change whose data, children's personal and sensitive data, and append-only audit (`docs/rules.md` risky areas; principles I, II, IV, XII).
 
 **Status:** brief only. Nothing is built. The owner (Juder Stidham) approves this brief before any helper, policy, migration or test is written. Tests, when approved, are written first by a separate agent.
 
-**Ticket:** BE-31 foundation (pilot). Related tickets: BE-16 (rule 29), BE-3 (rule 30), BE-32 (rule 21), BE-30 (rule 23). Parallel briefs on this numbering: spec **133** is BE-1, spec **134** is BE-3. Spec **132** is the migration-101 drift fix. Spec **136** is BE-34.
+**Ticket:** BE-31 foundation (pilot). Related tickets: BE-16 (rule 29), BE-3 (rule 30), BE-32 (rule 21), BE-30 (rule 23). Parallel briefs on this numbering: spec **136** is BE-1, spec **137** is BE-3. Spec **132** is the migration-101 drift fix. Spec **139** is BE-34.
 
-**Card:** none. `scripts/board check` and `scripts/board list` both answered that this account cannot see the board. The pull request uses `Card: #TBD`.
+**Card:** #38  
 
 **Tech Lead (2026-12-29):** where the blueprint and the repo disagree, the repo wins. This brief follows that. Family consent uses the existing `app.consent_event` table (schema 3.21). There is no `app.notification_preference` table.
 
@@ -34,7 +34,7 @@ After approval and the later build of this foundation:
 1. Shared helpers exist for the checks rules 29, 30 and 21 need, and the API calls the same permission helpers RLS uses.
 2. A two-club fixture and a role matrix can run in pgTAP and in API integration tests.
 3. Rule 29 holds on the routes that exist today, and the same cells are ready for BE-16's Family Profile routes.
-4. A League Admin, including one who also holds another role and asks as League Admin, is denied children's records (rule 30). Full League Admin shut-off of every league route is spec **134** (BE-3); this foundation tests the children's-data half and reuses that brief's helpers once they land.
+4. A League Admin, including one who also holds another role and asks as League Admin, is denied children's records (rule 30). Full League Admin shut-off of every league route is spec **137** (BE-3); this foundation tests the children's-data half and reuses that brief's helpers once they land.
 5. Rule 21 cells are written and marked **BE-32-ready**: they fail closed until `app.background_check` and `app.coach_clearance` exist, then prove only that club's Org Admin can set or revoke a mark, and that each change is logged.
 6. Every existing children's-data table listed below has a cross-tenant denial cell for each role in the matrix.
 
@@ -64,8 +64,8 @@ After approval and the later build of this foundation:
 ## Out of scope
 
 - Screens, mobile offline copies, and the permission-denied page itself (rule 18's page is a client ticket; the API denial is BE-16).
-- Creating `team_manager`, branding tables, or `app.platform_staff` (spec **133**, BE-1). This brief uses `team_manager` as the Team Mom role key once that seed lands.
-- Disabling every League Admin league route (spec **134**, BE-3).
+- Creating `team_manager`, branding tables, or `app.platform_staff` (spec **136**, BE-1). This brief uses `team_manager` as the Team Mom role key once that seed lands.
+- Disabling every League Admin league route (spec **137**, BE-3).
 - Manual clearance commands E114–E116 (BE-32).
 - Direct-message tables (BE-30).
 - Eligibility-document storage and signed URLs (BE-7), except the checklist item that the later review must cover them.
@@ -98,7 +98,7 @@ These facts are from migrations and `apps/api`, not from a hosted database.
 - Access checks name a permission (ADR 0015). Live helpers include `authz.has_permission`, `authz.holds_permission`, `authz.my_org_ids_with`, `authz.my_org_ids_holding`, `authz.my_team_ids_with`, `authz.is_active_guardian` and `authz.is_managing_guardian`. Migration 46 dropped `authz.is_org_admin` and `authz.is_org_admin_mfa`. This foundation does not restore them.
 - Tables use `ENABLE ROW LEVEL SECURITY`. The migrations do not `FORCE` RLS. This foundation keeps that.
 - Family routes that exist: `GET /v1/children`, `GET|PATCH /v1/children/:childId`, `GET|PUT /v1/children/:childId/details`, `GET /v1/family/events`, `GET /v1/family/needs-you`, guardian invite and removal routes, `POST /v1/consent`, `GET /v1/notices`. `POST /v1/consent` writes `app.consent_event` for the caller only. `consent_event_select` lets an adult read only their own rows (`adult_id = authz.current_adult_id()`). Blueprint Family Profile routes (`GET|PATCH /v1/orgs/:orgId/family`) are **not** in the repo. Until they land, Family Profile means the existing child and details routes. E008, if added later, still reads and writes `app.consent_event`, not a preference table.
-- Roles in migrations today: `org_admin`, `coach`, `registrar`, `treasurer`, `league_admin`. Team Mom is `team_manager`, seeded in spec **133**. Pilot staff roles are Org Admin, Coach and Team Mom. Registrar is off. Treasurer login is off. League Admin is off.
+- Roles in migrations today: `org_admin`, `coach`, `registrar`, `treasurer`, `league_admin`. Team Mom is `team_manager`, seeded in spec **136**. Pilot staff roles are Org Admin, Coach and Team Mom. Registrar is off. Treasurer login is off. League Admin is off.
 - League Admin helpers live in migration 59 (`authz.my_league_ids_with` and the rest). They still grant league reads. Rule 30 requires them to grant no League Admin access during the pilot.
 - Signed waivers live in Postgres (`app.waiver_file.bytes`), not in a Storage bucket. There is no `eligibility-docs` bucket in the migrations. Coach emergency details are `POST /v1/emergency/details` and `POST /v1/emergency/openings`.
 - Request logs already allow only `requestId`, `method`, route pattern, `status`, `durationMs`, `adultId` and `error.code` (`apps/api/test/unit/log-redaction.test.ts`).
@@ -148,7 +148,7 @@ Status is for **this foundation**, not a claim that the pilot rule is already en
 | Rule | Required access rule | Status |
 |---|---|---|
 | 1 | A coach sees only athletes currently on their own team, even when a sibling is on another team. | BE-20-ready |
-| 2 | Team Mom never receives medical information, documents, signed waivers or coach notes. | BE-20-ready. Team Mom is `team_manager` from spec **133**. Document portion: `TODO(Juder Q12)`. Waiver portion can be tested on `app.waiver_signature` once the Team Mom persona exists. |
+| 2 | Team Mom never receives medical information, documents, signed waivers or coach notes. | BE-20-ready. Team Mom is `team_manager` from spec **136**. Document portion: `TODO(Juder Q12)`. Waiver portion can be tested on `app.waiver_signature` once the Team Mom persona exists. |
 | 3 | Team Mom's family view lists only athletes on her own team. | BE-20-ready |
 | 4 | Family payments and balances are visible only to club admins and the family itself; coaches and Team Mom never receive them. | BE-19-ready. Cross-tenant denial on `app.card_payment` and `app.fee_mark` is covered now. |
 | 5 | A parent can open only children linked to that parent. No role can open another child's medical or insurance details by changing the address. | **Covered now** on existing child and details routes. Document portion: BE-7-ready and `TODO(Juder Q12)`. |
@@ -165,7 +165,7 @@ Status is for **this foundation**, not a claim that the pilot rule is already en
 | 16 | Each staff member sees and changes only their own compliance record. | BE-32-ready |
 | 17 | Exports are limited to club admins and include only the approved fields. | BE-20-ready |
 | 18 | Every role sees a permission-denied page with a way back, and previously loaded child data is cleared. | BE-16-ready for the API denial. The page itself is a client ticket. Same-tenant role denials named above use 403 `forbidden`. |
-| 19 | Roles and team access come from the signed-in account. Changing the address or finishing onboarding cannot grant a role. | BE-3-ready (spec **134**) and BE-17-ready |
+| 19 | Roles and team access come from the signed-in account. Changing the address or finishing onboarding cannot grant a role. | BE-3-ready (spec **137**) and BE-17-ready |
 | 20 | A Treasurer only receives the payment-link email and cannot be invited as an admin or sign in. | BE-17-ready. Pilot decision: Treasurer login is off. |
 | 21 | No staff member appears cleared without a recorded, valid result. Only that club's Org Admin can manually record or revoke a coach's background check and certification; each action logs the date and the admin. | **BE-32-ready.** Harness cells are specified now. |
 | 22 | Parents receive only announcements addressed to them. Drafts, schedules and read lists stay with authorized senders. | BE-10-ready |
@@ -176,7 +176,7 @@ Status is for **this foundation**, not a claim that the pilot rule is already en
 | 27 | Child medical and physical clearance is not assumed when data is missing, and parents cannot mark their child as medically cleared. | BE-16-ready. Physical-document portion: `TODO(Juder Q12)`. |
 | 28 | Only the two approved Platform Owners can use the Owner Portal, and it does not expose children's records. | BE-27-ready. Pilot plan: keep the portal disabled and prove it exposes no children's data. |
 | 29 | Only a linked parent can open or edit that family's Family Profile. Org Admin uses separate limited admin views and cannot change another adult's consent on `app.consent_event`. | **Covered now** on existing family, child, details and `POST /v1/consent` routes. BE-16 adds the new Family Profile routes to the same cells. Org Admin on Family Profile is 403 `forbidden`. |
-| 30 | League Admin is off until after the pilot; the server and database deny every League Admin request. | **Covered now** for children's records. League Admin in the pilot is 403 `forbidden` on a same-tenant request. Full shut-off of every League Admin request is spec **134** (BE-3). |
+| 30 | League Admin is off until after the pilot; the server and database deny every League Admin request. | **Covered now** for children's records. League Admin in the pilot is 403 `forbidden` on a same-tenant request. Full shut-off of every League Admin request is spec **137** (BE-3). |
 
 No rule is skipped in full. The only registration-question skips are the document and physical-clearance portions marked `TODO(Juder Q12)`. Registration Q11 (one signature or one per waiver) does not change who may read a signature, so it does not skip rule 2 or rule 5.
 
@@ -184,7 +184,7 @@ No rule is skipped in full. The only registration-question skips are the documen
 
 Only the owner can settle these. Recommendations are included so approval can be "as recommended".
 
-1. **League Admin shut-off order.** Spec **134** (BE-3) owns making league helpers return no access. Recommend: this foundation's children's-data tests call the same helpers BE-3 lands, and do not ship a second copy of the shut-off.
+1. **League Admin shut-off order.** Spec **137** (BE-3) owns making league helpers return no access. Recommend: this foundation's children's-data tests call the same helpers BE-3 lands, and do not ship a second copy of the shut-off.
 2. **Registration Q12.** Parent document uploads, and whether mobile uses file picking only or also photos, are unanswered. Recommend: leave document and signed-URL cells as `TODO(Juder Q12)` until that answer and BE-7.
 3. **Packet 3 defaults (Jason, not Juder).** Team Mom medical flags, parent team directory, League Admin documents, assistant score changes, volunteer contacts, and direct-message pairs still use the restrictive defaults in the open-questions note. Recommend: keep those defaults in the matrix until Jason changes them.
 
@@ -192,7 +192,7 @@ Only the owner can settle these. Recommendations are included so approval can be
 
 **Approach.** Reuse the existing permission helpers and add only the checks rules 29, 30 and 21 still need. Do not widen table policies so a club can read a child row. Club reads of family data stay on column-limited definer functions tied to an active registration (ADR 0016, ADR 0029). Cross-tenant denial is guardianship plus that registration grant (ADR 0002). The API keeps calling the same helpers. Tests use invented names only (Oakridge Youth and Riverside Youth). Not built here: new product screens, Storage buckets, clearance tables, blueprint-only table names, or the other 26 rules' enforcing tickets.
 
-**Depends on.** Spec **133** for the `team_manager` seed. Spec **134** for League Admin helpers that return false during the pilot. BE-16 for the new Family Profile routes. BE-32 for clearance tables. This foundation can land its harness and the cells that today's schema can already prove, and it leaves the rest marked ready.
+**Depends on.** Spec **136** for the `team_manager` seed. Spec **137** for League Admin helpers that return false during the pilot. BE-16 for the new Family Profile routes. BE-32 for clearance tables. This foundation can land its harness and the cells that today's schema can already prove, and it leaves the rest marked ready.
 
 ### Helper and policy outline
 
@@ -217,7 +217,7 @@ New or tightened helpers, named here so tests and the later build use the same n
 | `authz.can_open_family_profile(p_child uuid)` | `is_linked_guardian`, and the guardianship has not ended. An address restriction still hides only the fields it names. | `GET|PUT /v1/children/:childId/details` and, later, E013/E015/E017 family routes. |
 | `authz.can_edit_emergency_contacts(p_child uuid)` | The caller is the managing guardian. Other linked guardians are denied. | Emergency-contact writes. |
 | `authz.can_edit_own_consent(p_adult uuid)` | `p_adult` is the caller. | `POST /v1/consent` writes `app.consent_event` for that adult only. Later E008 uses the same table. An Org Admin passing another adult's id is denied. |
-| `authz.league_admin_pilot_denied()` | Always true during the pilot: League Admin grants nothing. Spec **134** makes the existing league helpers return no rows; this helper is the single test assertion those helpers are off. | Rule 30 cells. |
+| `authz.league_admin_pilot_denied()` | Always true during the pilot: League Admin grants nothing. Spec **137** makes the existing league helpers return no rows; this helper is the single test assertion those helpers are off. | Rule 30 cells. |
 | `authz.can_record_coach_clearance(p_org uuid)` | `authz.has_permission(p_org, …)` for the clearance permission BE-32 names. False for every other role, including the other club's Org Admin. | BE-32 commands, once those tables exist. |
 | `authz.child_registered_in_org(p_org uuid, p_child uuid)` | The child has an active registration in that club. | Cross-tenant and admin-view checks. A child with no registration in the club is invisible to that club's staff. |
 
@@ -240,7 +240,7 @@ Each club has:
 
 - one Org Admin
 - one Coach, assigned to one team
-- one Team Mom (`team_manager`), assigned to that same team, once spec **133** seeds the role
+- one Team Mom (`team_manager`), assigned to that same team, once spec **136** seeds the role
 - one League Admin of the league that contains Oakridge, with no club role
 - one League Admin who is also a parent in Oakridge
 - optional negative personas: a Registrar and a Treasurer, both off for the pilot
@@ -367,7 +367,7 @@ The later implementation pull request is not done until a reviewer can tick each
 
 - League Admin is off until after the pilot (Jason, 2026-12-28).
 - Pilot staff roles are Org Admin, Coach and Team Mom. Parents keep family access. Registrar is off. Treasurer login is off.
-- Team Mom is `team_manager`, seeded in spec **133**.
+- Team Mom is `team_manager`, seeded in spec **136**.
 - Manual coach clearance is the pilot path. Yardstik is not required for rule 21.
 - Restrictive packet 3 defaults stay until Jason changes them.
 - Repo wins over stale blueprint names and over a blanket 403.
