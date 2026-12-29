@@ -74,3 +74,14 @@ It uses data the sheet already receives.
 ### Changed after approval
 
 ### Deferred
+
+### Approved by autopilot
+
+2026-12-29: Screen-only restyle of the parent's event sheet that matches card #17, touches no risky area and has a checkable Done-when list; opus because it has several moving parts (per-field change lines, theme wrap, screen reader order, 2× text). Build: opus.
+
+Notes for the build:
+
+- Keep to `EventSheet` and its helpers: no data or API changes, and leave the coach/admin `EventPage` alone.
+- Record the screen-reader pass (A6) and the 2× text check on a 320-wide phone (A7) in the brief, and say which were done by hand and which by flow.
+- Say in the wrap-up which tests you loosened or deleted (the child chip team-name test) and which verify tier and flows ran.
+- Commit on branch 149-event-page-look, referencing specs/149-event-page-look.
