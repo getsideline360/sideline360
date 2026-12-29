@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cases for the two pull request checks (pr-brief-required.sh, pr-new-blocks-named.sh), each run on a
+# Cases for the pull request checks (pr-brief-required.sh, pr-new-blocks-named.sh, pr-card-named.sh), each run on a
 # throwaway git repo with a `main` commit and a branch. Run by `scripts/verify --quick` (static checks).
 # Exit 1 if any case is wrong.
 set -uo pipefail
@@ -25,11 +25,11 @@ commit() { git add -A; git commit -q -m change; }
 expect() {
   local got out
   n=$((n + 1))
-  out=$(PR_LABELS="${LABELS:-}" "$here/$2" main 2>&1); got=$?
+  out=$(PR_LABELS="${LABELS:-}" PR_BODY="${BODY:-}" "$here/$2" main 2>&1); got=$?
   if [[ $got -ne $1 ]]; then echo "FAIL $CASE: $2 exit $got, want $1"; echo "$out" | sed 's/^/    /'; fail=1; fi
   LAST=$out
 }
-BRIEF=pr-brief-required.sh BLOCKS=pr-new-blocks-named.sh
+BRIEF=pr-brief-required.sh BLOCKS=pr-new-blocks-named.sh CARD=pr-card-named.sh
 
 # ---- brief required ----
 CASE="code without a brief"; repo a1; put apps/api/src/app.ts new; commit
@@ -127,6 +127,30 @@ expect 1 $BLOCKS
 expect 1 $BRIEF
 put specs/060-thing/brief.md 'Adds Ch"ip\.tsx'; commit
 expect 0 $BLOCKS
+
+# ---- card named ----
+CASE="card"; repo c1; put apps/api/src/app.ts new; commit
+expect 1 $CARD
+BODY="Card: #12" expect 0 $CARD
+BODY=$'Adds a thing.\r\n\r\n**Card:** #12, #13\r\n' expect 0 $CARD
+BODY="Card: #" expect 1 $CARD
+BODY="Card: 12" expect 1 $CARD
+BODY="See #12" expect 1 $CARD
+BODY="Discard: #12" expect 1 $CARD
+BODY="<!-- Card: #12 -->" expect 1 $CARD
+BODY=$'<!-- write\nCard: #12\n-->' expect 1 $CARD
+BODY='Card: #$(touch pwned)`touch pwned`' expect 1 $CARD
+[[ ! -e pwned ]] || { echo "FAIL $CASE: the text was run"; fail=1; }
+LABELS=trivial expect 0 $CARD
+
+CASE="a closing word would skip Ready to try"
+BODY=$'Card: #12\nCloses #12' expect 1 $CARD
+BODY=$'Card: #12\nfixes: getsideline360/sideline360#12' expect 1 $CARD
+BODY=$'Card: #12\nThis fixes the header. See #14.' expect 0 $CARD
+BODY="Closes #12" LABELS=trivial expect 0 $CARD
+
+CASE="docs need no card"; repo c2; put docs/x.txt; commit
+expect 0 $CARD
 
 [[ $fail -eq 0 ]] && echo "pr checks: all $n cases pass"
 exit $fail

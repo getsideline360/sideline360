@@ -12,13 +12,18 @@ The project's workflow (leanflow) is a Claude Code plugin, which Cursor can't lo
 
 For a typo or a one-line wording fix you don't need `/quick`; just ask.
 
+## The board
+
+What is next, who has it and what is ready to try: `docs/board.md`. Ask the agent "what's ready for me to try?" or "add a card for …", or drag cards yourself. Once on your computer, run `gh auth refresh -h github.com -s project` so the agent can move cards.
+
 ## What GitHub checks on your pull request
 
-Three checks run by themselves and show green or red on the pull request:
+Four checks run by themselves and show green or red on the pull request:
 
 - **Quick check:** the same `scripts/verify --quick` the agent runs.
 - **Brief required:** a pull request that changes code must contain its `specs/NNN-name/brief.md`.
 - **New building blocks named:** a new file in `apps/mobile/src/ui` or `packages/theme/src`, or a new font or image, must be named in that brief (file name with extension, like `Chip.tsx`).
+- **Card named:** the description has a line like `Card: #12`, the card on the board this is for.
 
 Red? Paste the check's message to the agent and ask it to fix it. They don't test the app on a phone.
 

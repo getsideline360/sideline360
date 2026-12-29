@@ -214,6 +214,8 @@ The profile (`apps/mobile/eas.json`): store distribution, `APP_VARIANT=beta`, th
 eas submit --profile beta --platform ios --latest
 ```
 
+Once testers can install it, run `scripts/board built`: finished cards move to Ready to try (`docs/board.md`).
+
 This also asks for the Apple sign in, and creates the app in App Store Connect ("Sideline360 Beta", bundle id `com.sideline360.app.beta`) if it is not there. If it asks for an app name that is taken, pick another name in App Store Connect; the home screen name stays "Sideline360 Beta".
 
 ## 9. App Store Connect and TestFlight
