@@ -274,7 +274,7 @@ pgTAP owns RLS, grants, catalog, lock/count, and command errors. API integration
 
 ### `scripts/verify` plan
 
-This brief PR changes only `specs/136-division-capacity/brief.md`. `scripts/verify --quick` is the check for this PR. It is not a full pass.
+This brief PR changes only `specs/139-division-capacity/brief.md`. `scripts/verify --quick` is the check for this PR. It is not a full pass.
 
 Implementation PR (after approval and after BE-18 has created the hold table), full lane:
 
