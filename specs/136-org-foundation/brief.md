@@ -344,7 +344,7 @@ The owner review on PR #40 still governs this brief where it conflicts with the 
 2. **`app.org_branding_derived` and `app.platform_staff`.** Current BE-1 acceptance text still creates both tables. This brief creates each with the ticket that first uses it. BE-3’s `isPlatformOwner` check reads `app.platform_staff`, and BE-3 depends only on BE-1, so BE-3 cannot read that table unless BE-1 or BE-3 creates it.
 3. **Logo storage.** Current schema and branding contract still use `logo_url`, `logo_dark_url`, `mark_url`, and `mark_dark_url`. This brief stores paths. Contract keys stay unchanged; later reads resolve URLs from paths.
 4. **Team Mom seed.** Current schema seeds `team_manager` as invitable, sort order 30, label `Team Mom`, permissions only `own_teams.read`. This brief uses label `Team Mom`, sort order 25, `invitable = false`, and the team-scoped reads already approved for Team Mom, without `own_team_emergency.read`. Sort order 30 is already used by `league_admin`.
-5. **Ten Brand & Layout fields.** Current branding table lists URL columns. This brief keeps the same ten fields, with path columns in place of URL columns.
+5. **Branding fields.** The current branding table lists URL columns for logo and mark. This brief keeps the same ten fields, with path columns in place of URL columns.
 
 ---
 
