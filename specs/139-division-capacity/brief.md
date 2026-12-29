@@ -24,7 +24,8 @@ This brief splits the work. The first slice, on the current schema, refuses a li
 
 - A new `PUT .../capacity` route.
 - Checkout holds, a hold table, and an expiry job, until the BE-18 brief exists.
-- Changing the waitlist, or changing ADR 0032.
+- Showing the existing spec-050 waitlist during the pilot. That waitlist stays hidden until BE-33 ships. Waiting families do not see the old 050 waitlist during the pilot. A reviewer may change this at review.
+- Changing ADR 0032's count: an active registration and a running offer still count, even while the waitlist screens are hidden.
 - Sibling discounts.
 - Screens. The phone and web clients keep using the season detail they already load after a division save.
 
@@ -73,7 +74,7 @@ The existing route already sets the same column:
 - Handler: `PATCH .../divisions/:divisionId` calls `updateDivision` after `requirePermission(..., "season_setup.manage")` (`apps/api/src/routes/seasons.ts`).
 - Command: `app.update_division` writes `place_limit` and audits `placeLimit` (`supabase/migrations/20261224000097_97_waitlist_commands.sql`).
 
-A second `PUT` would write that column again and would need its own access answer. The first slice adds the below-usage refusal to `app.update_division` and leaves the route, the permission, and the 404 answer as they are. `available` for a later client can be read from the season detail the `PATCH` already returns, once that detail includes the count. The first slice does not add a new response shape.
+A second `PUT` would write that column again and would need its own access answer. The first slice adds the below-usage refusal to `app.update_division` and leaves the route, the permission, and the 404 answer as they are. There is no separate place-limit endpoint. Clients compute `available` from the season detail's `placeLimit` and `placesHeld` (`packages/contracts/src/api/seasons.ts`): when `placeLimit` is null, `available` is null; otherwise `available` is `placeLimit - placesHeld`, not below zero. Near full means at least 90% of the cap, computed on the client from those two fields. The first slice does not add a new response shape.
 
 ### First slice: below-usage refusal
 
@@ -83,7 +84,7 @@ A second `PUT` would write that column again and would need its own access answe
 
 **Admin override.** The limit binds families. An admin may register or place a child past the limit by confirming, as `app.place_registration` and `app.offer_places` already do with `p_over_limit` (`supabase/migrations/20261224000097_97_waitlist_commands.sql`). Lowering `placeLimit` below the current count is still refused: that save would hide places already taken. Raising the limit, or clearing it, stays allowed.
 
-On the day the below-usage check ships, a child who is already registered and unpaid keeps the place, because every active registration already counts. A family already waiting still sees the waitlist. A family holding a running offer still holds that place, and the offer still counts.
+On the day the below-usage check ships, a child who is already registered and unpaid keeps the place, because every active registration already counts. The existing spec-050 waitlist stays hidden until BE-33 ships, so a waiting family does not see that waitlist during the pilot. A running offer still counts against the limit. A reviewer may change the hide at review.
 
 `SM073` is the next code after `SM072` in `packages/contracts/src/errors.ts`. Map it to 409 `division_capacity_below_usage`. The body stays the existing envelope in `ApiErrorSchema`.
 
@@ -96,7 +97,7 @@ On the day the below-usage check ships, a child who is already registered and un
 Checkout holds wait for the BE-18 brief that creates the checkout tables. This brief does not guess that table's columns. When that slice is written:
 
 - Per-child checkout intent, if that checkout brief keeps it: each item is `register` or `waitlist`. Only `register` items take a hold or a charge. Each child gets its own result. A failed waitlist join does not undo a sibling's completed payment.
-- Contact shown with "contact the club" comes from club settings. If the settings email is empty, use the club's `created_by_adult_id` (`supabase/migrations/20261225000099_99_approval_schema.sql`) while that adult is still an active admin of the club; otherwise the active admin membership with the earliest `started_at`, then the membership id (`supabase/migrations/20261201000015_15_orgs_memberships.sql`). That lookup belongs to the settings work, not to this first slice.
+- Contact shown with "contact the club" comes from club settings. If the settings email is empty, use the club creator if still an active Org Admin, else the longest-standing active Org Admin. That lookup belongs to the settings work, not to this first slice.
 - Decline of a later offer is a separate waitlist change, not this brief.
 
 ### Expiry job (later slice only)
@@ -113,7 +114,9 @@ The below-usage check runs under the division lock `app.update_division` already
 
 ## Open questions
 
-None. Counting and the admin override follow ADR 0032, as stated in the count rule.
+The pilot hide of the existing spec-050 waitlist is written as the rule above. A reviewer may change it at review.
+
+Counting and the admin override follow ADR 0032, as stated in the count rule.
 
 ## Tests first (separate agent)
 
@@ -129,6 +132,8 @@ First slice. Two clubs.
 - The same child with both an active registration and a running offer counts once.
 - A withdrawn or removed registration does not count.
 - A family sign-up on a full division is refused. An admin placement with the override confirmed succeeds and the count may exceed the limit.
+- During the pilot, a waiting family does not see the old spec-050 waitlist.
+- A client computes `available` from season detail `placeLimit` and `placesHeld`, and treats a limited division as near full when held places are at least 90% of `placeLimit`.
 - Admin of club B, and a club A member without `season_setup.manage`: the same `not_found` the existing `PATCH` returns today.
 - pgTAP: `SM073`, no audit row on refusal, one audit row on a saved change.
 - The concurrent last-place test is not in this slice. When the checkout slice exists, that test is an API integration test with separate sessions, not pgTAP. A live hold then counts, and the same child is still counted once.
@@ -158,4 +163,4 @@ The first implementation slice runs the tests above, `scripts/verify --quick`, a
 ### Deferred
 
 - Holds, checkout intent, contact lookup, and the expiry job: after the BE-18 brief.
-- Waitlist behaviour stays as it is. Running offers keep counting.
+- The existing spec-050 waitlist stays hidden until BE-33 ships. Waiting families do not see it during the pilot. Running offers still count. A reviewer may change the hide at review.
