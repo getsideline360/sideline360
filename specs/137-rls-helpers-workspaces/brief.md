@@ -1,10 +1,10 @@
-# 134 — RLS helpers, workspaces list, and League Admin off for the pilot
+# 137 — RLS helpers, workspaces list, and League Admin off for the pilot
 
 **Lane:** full — who can read or change whose data (row-level security, `authz` functions, roles); children's personal data reachable through those roles; a migration that changes authorization behaviour (`docs/rules.md` risky areas).
 
 **Approval:** brief only. The owner (Juder Stidham) must approve this brief before any application code, migration or test is written. This pull request contains only this file.
 
-**Depends on:** spec **133** (BE-1, parallel pull request): `app.organization.slug`, `app.org_branding`, `app.org_branding_derived`, `app.platform_staff`, `team_manager` seed, and the `public` default-privilege revoke. This brief is readable on its own; 133 is not merged on `main` as of writing.
+**Depends on:** spec **136** (BE-1, parallel pull request): `app.organization.slug`, `app.org_branding`, `app.org_branding_derived`, `app.platform_staff`, `team_manager` seed, and the `public` default-privilege revoke. This brief is readable on its own; 136 is not merged on `main` as of writing.
 
 **Ticket:** BE-3. Pilot plan window Jan 3–4, 2027. Staging drift audit (Dec 28, 2026): rule 30 is not present live or in the repo; `authz.my_league_ids_with` and `authz.my_league_ids_holding` still grant League Admin.
 
@@ -30,7 +30,7 @@ A signed-in person can belong to more than one club and hold more than one role.
 - Enforce access rule 30 in RLS and in the API: League Admin gets no league workspace, no league writes, and 403 `forbidden` on League Admin requests. A League Admin may still read their own `league_membership` row.
 - Keep team-role checks tied to an active assignment, an active membership, and a non-archived season (access rule 19, supporting).
 - Resolve organization from `:orgId` or from the referenced resource. A requested view role the caller does not hold grants nothing, and no target data is read before that check.
-- Pilot staff roles: Org Admin, Coach, Team Mom (`team_manager` from spec 133). Registrar is off. Treasurer login is off pending Juder Q29 (payment-link emails only). League invite accept is closed.
+- Pilot staff roles: Org Admin, Coach, Team Mom (`team_manager` from spec 136). Registrar is off. Treasurer login is off pending Juder Q29 (payment-link emails only). League invite accept is closed.
 
 ## Non-goals
 
@@ -87,14 +87,14 @@ Juder Q29 still decides treasurer after the pilot. For this ticket, treasurer lo
 
 ### Migration / function outline
 
-File name: next free migration number at implementation time; renumber on rebase if 133 or another parallel brief takes that number. Bodies copied from live `pg_get_functiondef` where a function is replaced.
+File name: next free migration number at implementation time; renumber on rebase if 136 or another parallel brief takes that number. Bodies copied from live `pg_get_functiondef` where a function is replaced.
 
 **New helpers** (all `language sql stable security definer set search_path = ''`):
 
 ```sql
 authz.is_platform_owner() returns boolean
 -- true iff app.platform_staff has an active platform_owner row for authz.current_adult_id().
--- Requires spec 133. Enough for the pilot. Grants no organization rows.
+-- Requires spec 136. Enough for the pilot. Grants no organization rows.
 -- Later Owner Portal Google allow-list and has_verified_owner_session() are out of scope.
 
 authz.is_league_admin_for_org(p_org uuid) returns boolean
@@ -558,7 +558,7 @@ pgTAP and API. Fixtures: at least two organizations; include a standalone org (`
 - League permission helpers return empty / false for an active League Admin. `my_admin_area_league_ids` still returns a club admin's league through org admin area.
 - League Admin can SELECT their own `league_membership` row and cannot SELECT another adult's league membership through `league_admins.read`.
 - `has_team_role`: true for active coach on own team; false after assignment end, membership end, archived team, archived season, other org's team, wrong role key.
-- Cross-tenant: League Admin of league A, League Admin of league B, org admin A, coach A, Team Mom A (once 133 seeds `team_manager`), parent A, registrar, treasurer, outsider, `anon`. Each persona × league tables and a sample of club tables (season, membership, child, fees): League Admin gets 0 league-area rows / no write. Registrar and treasurer get no usable staff access.
+- Cross-tenant: League Admin of league A, League Admin of league B, org admin A, coach A, Team Mom A (once 136 seeds `team_manager`), parent A, registrar, treasurer, outsider, `anon`. Each persona × league tables and a sample of club tables (season, membership, child, fees): League Admin gets 0 league-area rows / no write. Registrar and treasurer get no usable staff access.
 - League Admin who is also org admin of club A: club A access remains; league routes still deny; club B still denied.
 - League invite accept/lookup/decline refuse.
 - Catalog guards still pass. RLS remains enabled and not FORCE. No `needs_mfa` checks return.
@@ -567,7 +567,7 @@ pgTAP and API. Fixtures: at least two organizations; include a standalone org (`
 
 - Unauthenticated `GET /v1/me/workspaces` → 401.
 - Signed in, no profile → 409 `profile_required`.
-- Until BE-2, `branding.derived` is `null` and the other branding keys from 133 are present.
+- Until BE-2, `branding.derived` is `null` and the other branding keys from 136 are present.
 - Each allowed role: parent, org_admin, coach, team_manager — list contains only held roles; badge keys present.
 - Multi-org user: two orgs, different roles; list has both; org B resource path as org A user → 404 `not_found`; no data from the other org in the list.
 - League Admin denied: league-only user and dual-role user requesting League Admin; `/v1/admin/leagues`, `/v1/admin/leagues/:leagueId`, activity, listing → 403 `forbidden` when the caller is a League Admin of that league; other-league or unknown id → 404 `not_found`. Finance, refunds, settings, children's records denied. Workspaces `leagues` is `[]`. `GET /v1/me` `leagueCount` is 0.
@@ -608,7 +608,7 @@ pgTAP and API. Fixtures: at least two organizations; include a standalone org (`
 ### Rollout
 
 1. Owner approves this brief.
-2. Spec 133 (BE-1) merges first. BE-3 does not wait on BE-2; `derived` stays `null` until BE-2 lands.
+2. Spec 136 (BE-1) merges first. BE-3 does not wait on BE-2; `derived` stays `null` until BE-2 lands.
 3. Tests-first agent writes pgTAP + API tests and rewrites existing League Admin tests to expect denial; they fail.
 4. Builder adds migration, contracts (`forbidden` + workspaces), route, league denial, registrar/treasurer off, league invite accept closed.
 5. Security review, then full `scripts/verify`.
