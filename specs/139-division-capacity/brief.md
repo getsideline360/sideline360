@@ -25,7 +25,7 @@ This brief splits the work. The first slice, on the current schema, refuses a li
 
 - A new `PUT .../capacity` route.
 - Checkout holds, a hold table, and an expiry job, until the BE-18 brief exists.
-- Hiding or changing the waitlist. That work has its own card.
+- Hiding or changing the waitlist. Families already on the old waitlist are tracked on the Ideas card "Families already on the old waitlist are handled when the new waitlist arrives".
 - Changing ADR 0032's count: an active registration and a running offer still count.
 - Sibling discounts.
 - The available and near-full display. That test belongs to the screen ticket.
@@ -165,5 +165,5 @@ The first implementation slice runs the tests above, `scripts/verify --quick`, a
 ### Deferred
 
 - Holds, checkout intent, contact lookup, and the expiry job: after the BE-18 brief.
-- Waitlist hide: its own card, not this brief.
+- Families already on the old waitlist: Ideas card "Families already on the old waitlist are handled when the new waitlist arrives".
 - Available and near-full display: the screen ticket.
