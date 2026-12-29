@@ -1,2 +1,6 @@
 # Every change needs the owner's review before it merges (ruleset pr-to-main).
 * @jaqqqie
+
+# The web app (owner's decision, 2026-12-29): either of these two accounts can approve, so web-only
+# changes merge without the owner. Anything outside apps/web still needs the owner (the line above).
+/apps/web/ @Sideline360 @jrandersn
