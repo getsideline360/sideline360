@@ -8,7 +8,7 @@
 
 **Card:** none. `scripts/board check` and `scripts/board list` both answered that this account cannot see the board. The pull request uses `Card: #TBD`.
 
-**Tech Lead (2026-12-29):** where the blueprint and the repo disagree, the repo wins. This brief follows that.
+**Tech Lead (2026-12-29):** where the blueprint and the repo disagree, the repo wins. This brief follows that. Family consent uses the existing `app.consent_event` table (schema 3.21). There is no `app.notification_preference` table.
 
 ## What and why
 
@@ -47,13 +47,13 @@ After approval and the later build of this foundation:
 - Not Yardstik (BE-8), not the Owner Portal, not waitlist shipping (BE-33).
 - Not a change to `docs/rules.md` or any ADR.
 - No hosted database writes, no real family data, no secrets in fixtures.
-- No new tables named `org_child_private`, `org_emergency_contact` or `notification_preference`. Family data stays on the `child_*` tables that exist.
+- No new tables named `org_child_private`, `org_emergency_contact` or `notification_preference`. Family data stays on the `child_*` tables that exist. Family consent stays on `app.consent_event`.
 
 ## Done when
 
 - A1. The owner has approved this brief. Until then the branch contains only `specs/135-child-data-access/brief.md`.
 - A2. After approval, a separate agent writes the tests in the matrix below first, and those tests fail on the missing helpers.
-- A3. Rule 29: a linked guardian can read and edit the permitted family fields. Coach, Team Mom, an unlinked parent and a parent whose link ended each fail a read and an edit with 404 `not_found` when the child is not theirs to know. Org Admin on the Family Profile route receives 403 `forbidden` and cannot change another adult's consent on any consent or profile route.
+- A3. Rule 29: a linked guardian can read and edit the permitted family fields. Coach, Team Mom, an unlinked parent and a parent whose link ended each fail a read and an edit with 404 `not_found` when the child is not theirs to know. Org Admin on the Family Profile route receives 403 `forbidden`. Org Admin never edits another adult's `app.consent_event` row, on any consent or profile route.
 - A4. Rule 30: League Admin receives no children's-data rows and 403 `forbidden` on the matching API reads, including a League Admin who also holds a parent or club role and explicitly requests League Admin. A League Admin request for another club's child stays 404 `not_found`.
 - A5. Rule 21, once BE-32's tables exist: only that club's Org Admin can set or revoke a background-check mark and a certification mark; each of the four actions writes an audit row; Coach, Team Mom, League Admin, Parent and the other club's Org Admin are denied.
 - A6. Cross-tenant: for every table in the children's-data list, each matrix role in club A reads zero of club B's rows and cannot write them. The API answer is 404 `not_found`.
@@ -73,7 +73,7 @@ After approval and the later build of this foundation:
 
 ## What changes (when built, after approval)
 
-- **Data:** no new children's-data table in this foundation. Helpers only, plus test fixtures. Family Profile reads and writes the existing `app.child`, `app.child_sensitive`, `app.child_address`, `app.child_contact`, `app.child_health`, `app.child_doctor`, `app.child_insurance`, `app.child_school` and `app.adult_private` tables. Consent stays on `app.consent_event`. BE-32 later adds `app.background_check`, `app.coach_clearance` and `app.coach_practice_activation`.
+- **Data:** no new children's-data table in this foundation. Helpers only, plus test fixtures. Family Profile reads and writes the existing `app.child`, `app.child_sensitive`, `app.child_address`, `app.child_contact`, `app.child_health`, `app.child_doctor`, `app.child_insurance`, `app.child_school` and `app.adult_private` tables. Family consent is the existing `app.consent_event` (migration 05; schema 3.21). No `app.notification_preference` table is created. BE-32 later adds `app.background_check`, `app.coach_clearance` and `app.coach_practice_activation`.
 - **API:** `forbidden` is added to `packages/contracts` for the same-tenant role denials named below. Existing cross-tenant and unknowable-resource answers stay 404 `not_found`. New BE-16 routes, when they land, join the same matrix.
 - **Screens:** none.
 
@@ -97,7 +97,7 @@ These facts are from migrations and `apps/api`, not from a hosted database.
 - `packages/contracts/src/errors.ts` has `not_found` (404), `not_managing` (403) and `not_admin` (403). It has no `forbidden` code yet.
 - Access checks name a permission (ADR 0015). Live helpers include `authz.has_permission`, `authz.holds_permission`, `authz.my_org_ids_with`, `authz.my_org_ids_holding`, `authz.my_team_ids_with`, `authz.is_active_guardian` and `authz.is_managing_guardian`. Migration 46 dropped `authz.is_org_admin` and `authz.is_org_admin_mfa`. This foundation does not restore them.
 - Tables use `ENABLE ROW LEVEL SECURITY`. The migrations do not `FORCE` RLS. This foundation keeps that.
-- Family routes that exist: `GET /v1/children`, `GET|PATCH /v1/children/:childId`, `GET|PUT /v1/children/:childId/details`, `GET /v1/family/events`, `GET /v1/family/needs-you`, guardian invite and removal routes, `POST /v1/consent`, `GET /v1/notices`. Blueprint Family Profile routes (`GET|PATCH /v1/orgs/:orgId/family`, E008 notification preferences) are **not** in the repo. Until they land, Family Profile means the existing child and details routes.
+- Family routes that exist: `GET /v1/children`, `GET|PATCH /v1/children/:childId`, `GET|PUT /v1/children/:childId/details`, `GET /v1/family/events`, `GET /v1/family/needs-you`, guardian invite and removal routes, `POST /v1/consent`, `GET /v1/notices`. `POST /v1/consent` writes `app.consent_event` for the caller only. `consent_event_select` lets an adult read only their own rows (`adult_id = authz.current_adult_id()`). Blueprint Family Profile routes (`GET|PATCH /v1/orgs/:orgId/family`) are **not** in the repo. Until they land, Family Profile means the existing child and details routes. E008, if added later, still reads and writes `app.consent_event`, not a preference table.
 - Roles in migrations today: `org_admin`, `coach`, `registrar`, `treasurer`, `league_admin`. Team Mom is `team_manager`, seeded in spec **133**. Pilot staff roles are Org Admin, Coach and Team Mom. Registrar is off. Treasurer login is off. League Admin is off.
 - League Admin helpers live in migration 59 (`authz.my_league_ids_with` and the rest). They still grant league reads. Rule 30 requires them to grant no League Admin access during the pilot.
 - Signed waivers live in Postgres (`app.waiver_file.bytes`), not in a Storage bucket. There is no `eligibility-docs` bucket in the migrations. Coach emergency details are `POST /v1/emergency/details` and `POST /v1/emergency/openings`.
@@ -107,7 +107,7 @@ These facts are from migrations and `apps/api`, not from a hosted database.
 
 Enumerated from `supabase/migrations/*.sql` (`create table`). A table is on this list when it holds a child's personal or sensitive data, a guardianship or invite for a child, a club's copy of a child's registration, or a payment or notice tied to that registration. Club setup tables (`season`, `team`, `waiver_file`, `season_questions`) are not on the list; the persona matrix still covers them under principle I.
 
-Family Profile data is these real tables. The blueprint names `org_child_private`, `org_emergency_contact` and `notification_preference` are not used.
+Family Profile data is these real tables. The blueprint names `org_child_private`, `org_emergency_contact` and `notification_preference` are not used. Family consent is `app.consent_event`.
 
 | Table | Migration | What it holds |
 |---|---|---|
@@ -134,7 +134,7 @@ Family Profile data is these real tables. The blueprint names `org_child_private
 | `app.card_payment` | 77 | Card payment for a registration. |
 | `app.fee_mark` | 77 | Cash or cheque mark for a registration. |
 | `app.notice` | 05 | Notice that may name a child (`child_id`, `params`). |
-| `app.consent_event` | 05 | The adult's own consent. Rule 29: no other adult, including Org Admin, changes it. |
+| `app.consent_event` | 05 | The adult's own consent, per channel and purpose. Schema 3.21 keeps this table. Rule 29: only that adult reads or writes it. Org Admin never edits another adult's consent. |
 | `audit.entry_sensitive` | 06 | Sensitive audit payload. No application role reads it. |
 
 `app.waiver_opening` records that an adult opened a club PDF. It is not a child's record. Cross-tenant tests still prove club B cannot read club A's waiver files through the admin routes.
@@ -175,7 +175,7 @@ Status is for **this foundation**, not a claim that the pilot rule is already en
 | 26 | Only club admins create, edit or delete shared venues. Team Mom can create non-game events and edit only her own. | BE-9-ready |
 | 27 | Child medical and physical clearance is not assumed when data is missing, and parents cannot mark their child as medically cleared. | BE-16-ready. Physical-document portion: `TODO(Juder Q12)`. |
 | 28 | Only the two approved Platform Owners can use the Owner Portal, and it does not expose children's records. | BE-27-ready. Pilot plan: keep the portal disabled and prove it exposes no children's data. |
-| 29 | Only a linked parent can open or edit that family's Family Profile. Org Admin uses separate limited admin views and cannot change another adult's notification consent. | **Covered now** on existing family, child, details and consent routes. BE-16 adds the new Family Profile routes to the same cells. Org Admin on Family Profile is 403 `forbidden`. |
+| 29 | Only a linked parent can open or edit that family's Family Profile. Org Admin uses separate limited admin views and cannot change another adult's consent on `app.consent_event`. | **Covered now** on existing family, child, details and `POST /v1/consent` routes. BE-16 adds the new Family Profile routes to the same cells. Org Admin on Family Profile is 403 `forbidden`. |
 | 30 | League Admin is off until after the pilot; the server and database deny every League Admin request. | **Covered now** for children's records. League Admin in the pilot is 403 `forbidden` on a same-tenant request. Full shut-off of every League Admin request is spec **134** (BE-3). |
 
 No rule is skipped in full. The only registration-question skips are the document and physical-clearance portions marked `TODO(Juder Q12)`. Registration Q11 (one signature or one per waiver) does not change who may read a signature, so it does not skip rule 2 or rule 5.
@@ -216,7 +216,7 @@ New or tightened helpers, named here so tests and the later build use the same n
 | `authz.is_linked_guardian(p_child uuid)` | The caller has an active guardianship on that child. Same meaning as `is_active_guardian`; one name for rule 29 tests. | Family Profile reads and writes. |
 | `authz.can_open_family_profile(p_child uuid)` | `is_linked_guardian`, and the guardianship has not ended. An address restriction still hides only the fields it names. | `GET|PUT /v1/children/:childId/details` and, later, E013/E015/E017 family routes. |
 | `authz.can_edit_emergency_contacts(p_child uuid)` | The caller is the managing guardian. Other linked guardians are denied. | Emergency-contact writes. |
-| `authz.can_edit_own_consent(p_adult uuid)` | `p_adult` is the caller. | `POST /v1/consent` and, later, E008. An Org Admin passing another adult's id is denied. |
+| `authz.can_edit_own_consent(p_adult uuid)` | `p_adult` is the caller. | `POST /v1/consent` writes `app.consent_event` for that adult only. Later E008 uses the same table. An Org Admin passing another adult's id is denied. |
 | `authz.league_admin_pilot_denied()` | Always true during the pilot: League Admin grants nothing. Spec **134** makes the existing league helpers return no rows; this helper is the single test assertion those helpers are off. | Rule 30 cells. |
 | `authz.can_record_coach_clearance(p_org uuid)` | `authz.has_permission(p_org, …)` for the clearance permission BE-32 names. False for every other role, including the other club's Org Admin. | BE-32 commands, once those tables exist. |
 | `authz.child_registered_in_org(p_org uuid, p_child uuid)` | The child has an active registration in that club. | Cross-tenant and admin-view checks. A child with no registration in the club is invisible to that club's staff. |
@@ -227,6 +227,7 @@ Policy rules for the build:
 - Do not add an organization branch to `app.child` or the `child_*` tables.
 - A person with several roles is judged by the role the server verified for that request. A League Admin who is also a parent keeps only the parent access, and only when the request is a parent request.
 - Org Admin does not use Family Profile routes for another family. Admin reads stay on the existing audited admin routes (`registration_details.read`, private-details opening).
+- Consent access: `app.consent_event` is self-only. `authz.can_edit_own_consent` is the write check. Org Admin, Coach, Team Mom, League Admin and another guardian cannot insert or read another adult's consent row.
 - Coach emergency access stays on `app.take_emergency_details` and the opening log. It is not a Family Profile read.
 - Team Mom is `team_manager`. Registrar and Treasurer are off for the pilot: their personas, if seeded, receive no children's-data rows and no login for Treasurer.
 - Replacing a policy must remove any broader permissive policy on the same table. Postgres combines permissive policies with OR.
@@ -252,7 +253,7 @@ Families:
 - **Ended**: was linked to A1, guardianship ended
 - **Outsider**: signed-in adult with a profile and no link
 
-Also seed, for the tables that exist: an address, a health note, a doctor, insurance, a school, emergency contacts, a registration, a team spot, a waiver signature, an emergency copy for the Oakridge coach, a card payment or fee mark, a consent row for Pat and for Lee, and a notice that names A1. Clearance rows are seeded only after BE-32.
+Also seed, for the tables that exist: an address, a health note, a doctor, insurance, a school, emergency contacts, a registration, a team spot, a waiver signature, an emergency copy for the Oakridge coach, a card payment or fee mark, an `app.consent_event` row for Pat and for Lee, and a notice that names A1. Clearance rows are seeded only after BE-32.
 
 The pgTAP world may extend `tests.seed_world()` rather than replace it. The API harness may extend `apps/api/test/integration/setup.ts`. Both must be able to sign in as each persona. Fixtures never print tokens.
 
@@ -264,7 +265,7 @@ Roles in every row: **linked guardian** (Pat or Lee), **managing parent** where 
 
 | Rule | Role | Expected result | Layer |
 |---|---|---|---|
-| 29 read | Linked guardian (Pat, Lee) | Reads A1 details from the `child_*` tables: address, contacts, health, school. Does not read Sam's consent or phone. | DB |
+| 29 read | Linked guardian (Pat, Lee) | Reads A1 details from the `child_*` tables: address, contacts, health, school. Reads only their own `app.consent_event` rows. Does not read Sam's consent or phone. | DB |
 | 29 read | Linked guardian | `GET /v1/children/:id/details` succeeds for A1. | API |
 | 29 edit | Linked guardian | Can save permitted detail fields on A1. | DB and API |
 | 29 edit contacts | Linked guardian who is not managing (Lee) | Emergency-contact change denied. API 404 `not_found` on today's child route, because the write is not a named 403 case. | DB and API |
@@ -275,8 +276,10 @@ Roles in every row: **linked guardian** (Pat or Lee), **managing parent** where 
 | 29 read | Team Mom | No Family Profile rows, no medical, no documents, no waivers. API 404 `not_found`. | DB and API |
 | 29 read | League Admin | No Family Profile rows. Same-tenant League Admin request: API 403 `forbidden`. | DB and API |
 | 29 read | Org Admin | Family Profile route denied with API 403 `forbidden`. Separate admin view returns only fields that admin may see for an active registration in that club. | DB and API |
-| 29 consent | Org Admin | `POST /v1/consent` (and later E008) cannot change Lee's or Pat's consent. The other adult's consent row is unchanged. API 403 `forbidden`. | DB and API |
-| 29 consent | Linked guardian | Can change only their own consent. | DB and API |
+| 29 consent | Org Admin | Cannot read or write Lee's or Pat's `app.consent_event` rows. `POST /v1/consent` (and later E008) cannot change another adult's consent. Those rows stay unchanged. API 403 `forbidden`. | DB and API |
+| 29 consent | Linked guardian | Reads and writes only their own `app.consent_event` rows. | DB and API |
+| 29 consent | Coach, Team Mom, other parent, League Admin | Cannot read or write another adult's `app.consent_event` rows. League Admin same-tenant API: 403 `forbidden`. Other roles: 404 `not_found` when the row is not theirs to know. | DB and API |
+| 29 consent | Riverside adult | Cannot read Oakridge `app.consent_event` rows. API 404 `not_found`. | DB and API |
 | 29 edit | Coach, Team Mom, other parent | Edit denied. A1 details unchanged. API 404 `not_found`. | DB and API |
 | 29 edit | League Admin | Edit denied. A1 details unchanged. API 403 `forbidden`. | DB and API |
 
@@ -345,7 +348,7 @@ The later implementation pull request is not done until a reviewer can tick each
 - **Who can read whose data.** Every new or changed policy calls an existing or named `authz` helper. No `is_org_admin`. Definer functions use `search_path = ''`. RLS is enabled, not forced. The matrix uses two clubs. A multi-role user does not gain League Admin access during the pilot. Registrar is off. Treasurer login is off.
 - **Storage and signed URLs.** Waivers today are PDF bytes in Postgres, returned by the API, not by a public link. The review confirms no waiver or future eligibility file is bundled into web or mobile code, and no signed URL is logged or stored on the device. BE-7's 60-second signed URL, when it exists, is on this checklist: private bucket, API authorization first, audit row for every view, `cache-control: no-store`. Until `TODO(Juder Q12)` is answered, the review records that document upload is not in this foundation.
 - **Logging without personal data.** Request logs keep the allowlist. Tests fail if a log line, error body or audit row shown to a role that can read activity contains a child name, birth date, address, health note, phone, email, policy number or document bytes. Audit rows name the item, not its content, matching ADR 0029.
-- **Consent.** Only the adult changes their own consent. Org Admin negative test is mandatory.
+- **Consent.** Family consent is `app.consent_event` only. Only the adult reads or changes their own rows. Org Admin never edits another adult's consent. The Org Admin negative test is mandatory.
 - **Audit.** Rule 21 set and revoke each write an append-only row. Application roles cannot update or delete `audit.entry` or `audit.entry_sensitive`.
 - **Background checks.** Status, dates and provider reference only. No report contents in tables, fixtures, logs or API responses.
 - **Secrets.** No service-role key, database URL or token in the repo, the brief, or test output.
@@ -377,6 +380,7 @@ The later implementation pull request is not done until a reviewer can tick each
 
 - [x] Brief written (2026-12-29). No helpers, migrations or tests, by instruction. Board unreachable, so the card is `#TBD`.
 - [x] Brief updated (2026-12-29) with the Tech Lead's resolutions: 404 vs 403, permission helpers, real `child_*` tables, `team_manager`, pilot roles, live RLS read-only check.
+- [x] Brief updated (2026-12-29): family consent is `app.consent_event` (schema 3.21). No `notification_preference` table. Org Admin never edits another adult's consent.
 
 ### Changed after approval
 
