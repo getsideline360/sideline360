@@ -29,7 +29,7 @@ After the later implementation pull request (not this one) is merged and the own
 ## Non-goals
 
 - `app.organization.league_id`: already nullable since `supabase/migrations/20261204000057_57_standalone_orgs.sql`. Leave it unchanged.
-- `pass_fee_to_family` and any fee pass-through. That stays an open question (see Open questions). Spec 013 FR-001 says the platform must not add any amount to the fee.
+- Fee pass-through. It arrives with a later checkout brief as a club option that stays disabled until a legal sign-off on the surcharge question clears; that brief will update spec 013 FR-001.
 - HTTP: public branding, admin branding PATCH, branding asset upload, workspace list. Those belong to later tickets.
 - Computing derived themes, or creating `app.org_branding_derived`. That table is created with the ticket that first reads or writes it.
 - Creating `app.platform_staff`. That table is created with the ticket that first uses it. The grant-history and audit rules for that later table are written below so they are not lost.
@@ -81,7 +81,7 @@ Names below are from `docs/rules.md` v2.1.0.
 | IV | Append-Only Audit | Seeding `team_manager` goes through `ops.define_role`, which writes `role.changed`. Organization updates already require an audit entry (`organization_require_audit`). BE-1 writes no branding command. A later platform-staff grant or revoke is a role change and must write an audit entry. |
 | XII | Background Checks Stored as Status Only | BE-1 stores no background-check report, status, or provider reference. |
 
-Fee pass-through is not stored here. Spec 013 FR-001 and the Texas card-surcharge rule in `docs/rules.md` stay in force until the open question is settled.
+Fee pass-through is not stored here. It arrives with a later checkout brief as a club option that stays disabled until a legal sign-off on the surcharge question clears; that brief will update spec 013 FR-001.
 
 ## Plan
 
@@ -132,7 +132,11 @@ create table app.org_branding (
 
 Purpose: stored club colours, logo/mark storage paths, and default theme mode. Sensitivity: ordinary club display data. Paths must not be written to logs.
 
-A path is a key in our own storage, for example `orgs/{organization_id}/logo-light`. It is not an arbitrary URL. The ticket that first uploads a file creates the bucket and writes the path. BE-1 creates no bucket and inserts no branding rows.
+A path is a key in our own storage, for example `orgs/{organization_id}/logo-light`. It is not an arbitrary URL. The ticket that first uploads a file creates the bucket and writes the path. BE-1 creates no bucket and inserts no branding rows. Later branding responses keep the existing contract keys `logo_url`, `logo_dark_url`, `mark_url`, and `mark_dark_url`; those values are resolved from the stored paths. This brief does not rename those keys.
+
+#### Club creator and membership start (BE-17 contact fallback)
+
+BE-17 resolves a public club contact from Settings, or else from the club creator while that adult is still an active Org Admin, otherwise from the longest-standing active Org Admin. The repo already stores `app.organization.created_by_adult_id` (migration 99) and `app.membership.started_at` (migration 15). BE-1 adds no creator column and no membership-start column. Clubs created by the operator path can have a null `created_by_adult_id`; BE-17 then uses the earliest active Org Admin membership.
 
 #### 3. Tables deferred to the ticket that first uses them
 
@@ -169,9 +173,9 @@ Team Mom is the `team_manager` role. Current `ops.define_role` signature (migrat
 ```sql
 select ops.define_role(
   'team_manager',
-  'Team manager',
-  'Team managers',
-  'Helps run a team. Sees the teams they manage.',
+  'Team Mom',
+  'Team Moms',
+  'Helps run the teams to which this adult is assigned.',
   'team',
   false,
   null,
@@ -329,9 +333,18 @@ Only the owner can settle these. Recommended answers are marked.
 
 1. **Slug nullability.** Recommended: nullable unique, no backfill in BE-1. Alternative: generate slugs for every existing club in the migration (changes existing data, needs audit entries, can collide).
 2. **Default branding rows.** Recommended: do not insert them in BE-1; the branding ticket creates a row on first read or admin save. Alternative: insert default rows for every existing org now.
-3. **Fee pass-through.** Not decided. Spec 013 FR-001 says the platform must not add any amount to the fee, and the fee screen tells clubs no extra charges are added. `docs/rules.md` requires a feature that touches the Texas card-surcharge ban to cite it, and lists fee pass-through as a question for counsel. Recommended: leave `pass_fee_to_family` out of BE-1. Revisit only after that counsel question is settled, in the checkout brief that would use the setting.
-4. **Closed branding table vs admin SELECT in BE-1.** Recommended: RLS on, no policy, no grant, until the branding ticket. Alternative: admin SELECT through `season_setup.read` now. Public branding stays a later security-definer read; BE-1 adds no public SELECT policy.
-5. **Revoke `USAGE` on schema `public`?** Recommended: yes, for `anon` and `authenticated`, to match ADR 0001.
+3. **Closed branding table vs admin SELECT in BE-1.** Recommended: RLS on, no policy, no grant, until the branding ticket. Alternative: admin SELECT through `season_setup.read` now. Public branding stays a later security-definer read; BE-1 adds no public SELECT policy.
+4. **Revoke `USAGE` on schema `public`?** Recommended: yes, for `anon` and `authenticated`, to match ADR 0001.
+
+## FLAG FOR TECH LEAD
+
+The owner review on PR #40 still governs this brief where it conflicts with the current BE-1 ticket text. These differences remain:
+
+1. **`pass_fee_to_family`.** Current BE-1 acceptance text still adds this column. This brief leaves it out. Fee pass-through arrives with a later checkout brief as a club option that stays disabled until a legal sign-off on the surcharge question clears; that brief will update spec 013 FR-001.
+2. **`app.org_branding_derived` and `app.platform_staff`.** Current BE-1 acceptance text still creates both tables. This brief creates each with the ticket that first uses it. BE-3’s `isPlatformOwner` check reads `app.platform_staff`, and BE-3 depends only on BE-1, so BE-3 cannot read that table unless BE-1 or BE-3 creates it.
+3. **Logo storage.** Current schema and branding contract still use `logo_url`, `logo_dark_url`, `mark_url`, and `mark_dark_url`. This brief stores paths. Contract keys stay unchanged; later reads resolve URLs from paths.
+4. **Team Mom seed.** Current schema seeds `team_manager` as invitable, sort order 30, label `Team Mom`, permissions only `own_teams.read`. This brief uses label `Team Mom`, sort order 25, `invitable = false`, and the team-scoped reads already approved for Team Mom, without `own_team_emergency.read`. Sort order 30 is already used by `league_admin`.
+5. **Ten Brand & Layout fields.** Current branding table lists URL columns. This brief keeps the same ten fields, with path columns in place of URL columns.
 
 ---
 
@@ -341,7 +354,8 @@ Only the owner can settle these. Recommended answers are marked.
 
 - [x] Brief written for BE-1. No application code, no migration, no tests in this pull request.
 - [x] Renumbered to `specs/136-org-foundation` for card #36.
-- [x] Owner review on PR #40 written into the brief: `supabase_admin` defaults moved to an owner one-off; `pass_fee_to_family` dropped and left open; `team_manager` seeded without `own_team_emergency.read`, not invitable, sort order 25; unused tables deferred; platform-staff grant history and audit written for the later ticket; logo and mark stored as paths; public-repo wording cleaned.
+- [x] Owner review on PR #40 written into the brief: `supabase_admin` defaults moved to an owner one-off; `pass_fee_to_family` dropped; `team_manager` seeded without `own_team_emergency.read`, not invitable, sort order 25; unused tables deferred; platform-staff grant history and audit written for the later ticket; logo and mark stored as paths; public-repo wording cleaned.
+- [x] Checked against the current BE-1 ticket and schema. Fee pass-through stays out of this spec. Club contact fallback needs no new BE-1 columns. Remaining ticket/schema differences are listed under FLAG FOR TECH LEAD.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation migration and catalog/role-pin updates (`024_role_invariants.sql`, `039_role_as_data.sql`, `staff-page.test.ts`)
@@ -359,4 +373,4 @@ None yet.
 - Workspace list ticket
 - Platform-staff table, grant history, and audit, with the ticket that first uses it
 - Owner one-off: `supabase_admin` default privileges on `public`
-- Fee pass-through, pending the open question
+- Fee pass-through, with the later checkout brief
