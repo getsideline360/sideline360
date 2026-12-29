@@ -12,18 +12,18 @@ Review on pull request 43 asked for six settlements. This brief answers them. Ca
 
 A club can cap how many children a division takes. `app.division.place_limit` already exists (migration 96). An admin already sets it with `PATCH /v1/admin/orgs/:orgId/seasons/:seasonId/divisions/:divisionId` (`placeLimit` on `DivisionUpdateRequest` in `packages/contracts/src/api/seasons.ts`; the route is `apps/api/src/routes/seasons.ts`). Today that write does not refuse a limit below the number of places already taken (`app.update_division` in `supabase/migrations/20261224000097_97_waitlist_commands.sql` writes `place_limit` with no usage check).
 
-This brief splits the work. The first slice, on the current schema, refuses a limit below current usage and adds the error code. Holds, checkout, and any expiry job wait until the registration-checkout brief exists.
+This brief splits the work. The first slice, on the current schema, refuses a limit below current usage and adds the error code. Holds, checkout, and any expiry job wait until the BE-18 brief exists.
 
 ## Goal
 
 - Keep one way to set the limit: the existing division `PATCH` and `placeLimit`. Do not add a second route.
 - Refuse a `placeLimit` below current usage with 409 `division_capacity_below_usage`, inside the existing error envelope.
-- Leave the later hold and checkout work named, and unbuilt, until that checkout brief is approved.
+- Leave the later hold and checkout work named, and unbuilt, until the BE-18 brief is approved.
 
 ## Non-goals
 
 - A new `PUT .../capacity` route.
-- Checkout holds, a hold table, and an expiry job, until the checkout brief exists.
+- Checkout holds, a hold table, and an expiry job, until the BE-18 brief exists.
 - Changing the waitlist, or changing ADR 0032.
 - Sibling discounts.
 - Screens. The phone and web clients keep using the season detail they already load after a division save.
@@ -37,7 +37,7 @@ First slice, current schema:
 - A3. A caller without `season_setup.manage` in that club still gets the same refusal the existing `PATCH` already returns (`requirePermission` in `apps/api/src/db/queries/authz.ts` throws `not_found`). Another club's division stays `not_found`.
 - A4. Usage is the count in the rule below: every active registration, plus a live hold when holds exist, plus a running waitlist offer. Each child counts once. Payment method does not change the count.
 
-Later slice, after the checkout brief:
+Later slice, after the BE-18 brief:
 
 - A5. Checkout holds, the hold expiry, and the concurrent last-place test land only after that brief names the checkout tables.
 
@@ -83,6 +83,8 @@ A second `PUT` would write that column again and would need its own access answe
 
 **Admin override.** The limit binds families. An admin may register or place a child past the limit by confirming, as `app.place_registration` and `app.offer_places` already do with `p_over_limit` (`supabase/migrations/20261224000097_97_waitlist_commands.sql`). Lowering `placeLimit` below the current count is still refused: that save would hide places already taken. Raising the limit, or clearing it, stays allowed.
 
+On the day the below-usage check ships, a child who is already registered and unpaid keeps the place, because every active registration already counts. A family already waiting still sees the waitlist. A family holding a running offer still holds that place, and the offer still counts.
+
 `SM073` is the next code after `SM072` in `packages/contracts/src/errors.ts`. Map it to 409 `division_capacity_below_usage`. The body stays the existing envelope in `ApiErrorSchema`.
 
 ### Error envelope
@@ -91,7 +93,7 @@ A second `PUT` would write that column again and would need its own access answe
 
 ### Later slice: holds and checkout
 
-Checkout holds wait for the brief that creates the checkout tables. This brief does not guess that table's columns. When that slice is written:
+Checkout holds wait for the BE-18 brief that creates the checkout tables. This brief does not guess that table's columns. When that slice is written:
 
 - Per-child checkout intent, if that checkout brief keeps it: each item is `register` or `waitlist`. Only `register` items take a hold or a charge. Each child gets its own result. A failed waitlist join does not undo a sibling's completed payment.
 - Contact shown with "contact the club" comes from club settings. If the settings email is empty, use the club's `created_by_adult_id` (`supabase/migrations/20261225000099_99_approval_schema.sql`) while that adult is still an active admin of the club; otherwise the active admin membership with the earliest `started_at`, then the membership id (`supabase/migrations/20261201000015_15_orgs_memberships.sql`). That lookup belongs to the settings work, not to this first slice.
@@ -155,5 +157,5 @@ The first implementation slice runs the tests above, `scripts/verify --quick`, a
 
 ### Deferred
 
-- Holds, checkout intent, contact lookup, and the expiry job: after the checkout brief.
+- Holds, checkout intent, contact lookup, and the expiry job: after the BE-18 brief.
 - Waitlist behaviour stays as it is. Running offers keep counting.
