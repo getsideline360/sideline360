@@ -18,6 +18,7 @@ export function ChildMarks({
   size,
   ringColor,
   shaped = false,
+  grows = false,
   ring = false,
 }: {
   event: FamilyEvent;
@@ -27,6 +28,8 @@ export function ChildMarks({
   ringColor?: string;
   /** Home's marks (060): a shape per child, drawn without the overlap ring. */
   shaped?: boolean;
+  /** Shaped marks that grow with the text size (145). */
+  grows?: boolean;
   ring?: boolean;
 }) {
   const styles = useStyles();
@@ -45,6 +48,7 @@ export function ChildMarks({
             colorSlot={slots.get(c.id) ?? 0}
             size={size}
             shaped
+            grows={grows}
             ring={ring}
           />
         ))}

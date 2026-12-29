@@ -1,11 +1,17 @@
 import { childColor, childColors, fontFor, home } from "@sm/theme";
-import { Text as RNText, View } from "react-native";
+import { Text as RNText, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { makeStyles } from "./theme";
 
 /** The mark's own size is fixed, so its letter scales only this far, the floor the a11y check allows (the name beside it scales fully). */
 const MARK_MAX_FONT_SCALE = 2;
 const DEFAULT_SIZE = 32;
+/** A mark that `grows` keeps up with the user's text size to here: enough to hold the largest letter in every shape. */
+const MARK_MAX_GROWTH = 1.5;
+
+/** The size a `grows` mark is drawn at. */
+export const grownMark = (size: number, fontScale: number): number =>
+  Math.round(size * Math.min(Math.max(fontScale, 1), MARK_MAX_GROWTH));
 
 /** One shape per colour slot, on a 24 x 24 canvas with room for a 2-unit ring. */
 const SHAPES = {
@@ -60,6 +66,8 @@ export type ChildMarkProps = {
   size?: number;
   /** Also tell children apart by shape (060; Home only until the other screens take the new look). */
   shaped?: boolean;
+  /** Draw the mark larger at large text, so its letter stays inside the shape (Schedule, 145). */
+  grows?: boolean;
   /** A ring round a shaped mark, for dark grounds. */
   ring?: boolean;
   testID?: string;
@@ -72,12 +80,15 @@ export type ChildMarkProps = {
 export function ChildMark({
   name,
   colorSlot,
-  size = DEFAULT_SIZE,
+  size: base = DEFAULT_SIZE,
   shaped = false,
+  grows = false,
   ring = false,
   testID,
 }: ChildMarkProps) {
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
+  const size = grows ? grownMark(base, fontScale) : base;
   return (
     <View
       accessible={false}
@@ -102,7 +113,7 @@ export function ChildMark({
       <RNText
         importantForAccessibility="no"
         maxFontSizeMultiplier={MARK_MAX_FONT_SCALE}
-        style={[styles.letter, shaped && styles.shapedLetter, { fontSize: Math.round(size * 0.4) }]}
+        style={[styles.letter, shaped && styles.shapedLetter, { fontSize: Math.round(base * 0.4) }]}
       >
         {childLetter(name)}
       </RNText>

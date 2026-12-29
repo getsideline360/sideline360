@@ -21,7 +21,6 @@ export const HOME = {
   comingUp: "Coming up",
   caughtUp: "You're all caught up",
   next: "Next:",
-  everyone: "Everyone",
   fullSchedule: "Full schedule",
   admin: "Admin",
   adminMode: "Admin mode",
@@ -148,7 +147,8 @@ export const NEEDS = {
 export const SCHEDULE_VIEW = {
   list: "List",
   month: "Month",
-  all: "All",
+  names: "Names",
+  today: "Today",
   previousMonth: "Previous month",
   nextMonth: "Next month",
   weekdays: ["M", "T", "W", "T", "F", "S", "S"],

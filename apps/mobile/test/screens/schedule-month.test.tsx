@@ -62,20 +62,16 @@ const next = async (r: R, times = 1) => {
 };
 
 describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
-  it("List and Month under the heading, List selected; chips All, Ava, Ben in the Family list's order, All selected", async () => {
+  it("List and Month under the heading, List selected; the key Ava, Ben in the Family list's order, neither chosen", async () => {
     const r = await open();
     expect(textOf(r.byTestId("schedule-mode-list"))).toBe("List");
     expect(textOf(r.byTestId("schedule-mode-month"))).toBe("Month");
     expect(stateOf(r.byTestId("schedule-mode-list")).selected).toBe(true);
     expect(stateOf(r.byTestId("schedule-mode-month")).selected).toBe(false);
     const chips = testIdsIn(r.view.container).filter((i) => i.startsWith("schedule-chip-"));
-    expect(chips).toEqual([
-      "schedule-chip-all",
-      `schedule-chip-${FAM.ava}`,
-      `schedule-chip-${FAM.ben}`,
-    ]);
+    expect(chips).toEqual([`schedule-chip-${FAM.ava}`, `schedule-chip-${FAM.ben}`]);
     expect(textOf(r.byTestId(`schedule-chip-${FAM.ava}`))).toContain("Ava");
-    expect(stateOf(r.byTestId("schedule-chip-all")).selected).toBe(true);
+    expect(stateOf(r.byTestId(`schedule-chip-${FAM.ava}`)).selected).toBe(false);
     const ids = testIdsIn(r.view.container);
     expect(ids.indexOf("schedule-title")).toBeLessThan(ids.indexOf("schedule-mode-list"));
   });
@@ -83,7 +79,7 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
   it("[AS-9] one child: the switch, no chips", async () => {
     const r = await open(famApi({ events: famEvents017(), kids: famChildren017One() }));
     expect(r.queryByTestId("schedule-mode-month")).not.toBeNull();
-    expect(r.queryByTestId("schedule-chip-all")).toBeNull();
+    expect(r.queryByTestId("schedule-key")).toBeNull();
   });
 
   it("[042] no children: Month opens and shows its grid, empty", async () => {
@@ -96,7 +92,7 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
   it("[042] no children: the switch as for anyone, no chips, and no way to add a child from here", async () => {
     const r = await open(famApi({ children: false, events: [] }));
     expect(r.queryByTestId("schedule-mode-list")).not.toBeNull();
-    expect(r.queryByTestId("schedule-chip-all")).toBeNull();
+    expect(r.queryByTestId("schedule-key")).toBeNull();
     expect(r.view.queryByRole("button", { name: "Add a child" })).toBeNull();
   });
 
@@ -289,7 +285,7 @@ describe("[US1 AS-2] [FR-006] [SC-002] a chosen child in Month", () => {
     expect(textOf(r.byTestId("schedule-month-empty"))).toContain("Nothing scheduled this month");
   });
 
-  it("[Edge] a child removed from the adult: at the next refresh the chip is gone and All is chosen", async () => {
+  it("[Edge] a child removed from the adult: at the next refresh the chip is gone and everyone shows", async () => {
     const api = famApi({ events: famEvents017() });
     const r = await open(api);
     await press(r, `schedule-chip-${FAM.ben}`);
@@ -297,13 +293,13 @@ describe("[US1 AS-2] [FR-006] [SC-002] a chosen child in Month", () => {
     await r.nav.refocus();
     await r.settle();
     expect(r.queryByTestId(`schedule-chip-${FAM.ben}`)).toBeNull();
-    expect(r.queryByTestId("schedule-chip-all")).toBeNull(); // one child left: no chips at all
+    expect(r.queryByTestId("schedule-key")).toBeNull(); // one child left: no chips at all
     expect(testIdsIn(r.view.container)).toContain(`schedule-row-${FAM_EV.f1}`); // Ava's events, unfiltered
   });
 });
 
 describe("[Edge] a chosen child removed while others remain", () => {
-  it("the chip goes and All is chosen", async () => {
+  it("the chip goes and everyone shows", async () => {
     const api = famApi({ events: famEvents017(), kids: famChildren017Three() });
     const r = await open(api);
     await press(r, `schedule-chip-${FAM.ben}`);
@@ -311,7 +307,7 @@ describe("[Edge] a chosen child removed while others remain", () => {
     await r.nav.refocus();
     await r.settle();
     expect(r.queryByTestId(`schedule-chip-${FAM.ben}`)).toBeNull();
-    expect(stateOf(r.byTestId("schedule-chip-all")).selected).toBe(true);
+    expect(stateOf(r.byTestId(`schedule-chip-${FAM.ava}`)).selected).toBe(false);
     expect(testIdsIn(r.view.container)).toContain(`schedule-row-${FAM_EV.f1}`);
   });
 

@@ -32,6 +32,13 @@ export const home = {
     cardLine: onboarding.color.line,
     rowLine: "#E8EDF3",
     control: onboarding.color.subtle,
+    /** Schedule (145): the chosen name in the child key. */
+    chosen: "#DCEBFF",
+    onChosen: "#0047B3",
+    /** Schedule (145): the start-time tile of an event with a new time, and of a cancelled one. */
+    changedTile: "#FFF0D2",
+    cancelledTile: "#EDF1F6",
+    switchTrack: onboarding.color.line,
     shadow: "#0F172A",
   },
   size: {
@@ -41,13 +48,22 @@ export const home = {
     headerCircle: 31,
     adminChip: 34,
     dateTile: 39,
+    /** Schedule (145): the start-time tile, a row, the child key and the List / Month switch. */
+    timeTile: 52,
+    scheduleRow: 62,
+    keyMark: 22,
+    keyGap: 6,
+    keyPadding: 9,
+    keyBorder: 1.5,
+    switchHalf: 86,
+    switchInset: 3,
     mark: 26,
     edge: 1.5,
     cancelIcon: 33,
     /** A row's text keeps at least this width; the date and mark move to another line first (large text). */
     rowText: 160,
   },
-  radius: { card: 15, hero: 16, tile: 9 },
+  radius: { card: 15, hero: 16, tile: 9, switch: 13, switchHalf: 10 },
   shadow: { opacity: 0.07, radius: 3, offsetY: 1, elevation: 1 },
   /** Under the Next up card. */
   heroShadow: { opacity: 0.24, radius: 7, offsetY: 5, elevation: 4 },
@@ -83,6 +99,13 @@ export const HOME_PAIRS: ReadonlyArray<{
   { fg: onboarding.color.text, bg: c.tile, use: "text" },
   { fg: c.countText, bg: c.count, use: "text" },
   { fg: c.control, bg: onboarding.color.surface, use: "ui" },
+  { fg: c.onChosen, bg: c.chosen, use: "text" },
+  { fg: c.onChosen, bg: onboarding.color.surface, use: "ui" },
+  { fg: onboarding.color.primary, bg: c.chosen, use: "ui" },
+  { fg: c.changedOnSurface, bg: c.changedTile, use: "text" },
+  { fg: onboarding.color.text, bg: c.changedTile, use: "text" },
+  { fg: onboarding.color.muted, bg: c.cancelledTile, use: "text" },
+  { fg: onboarding.color.muted, bg: c.switchTrack, use: "text" },
 ];
 
 for (const { fg, bg, use } of HOME_PAIRS) {
