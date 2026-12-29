@@ -1,9 +1,9 @@
-# 136 — Division capacity (BE-34)
+# 139 — Division capacity (BE-34)
 
 **Lane:** full — money-adjacent checkout, writes to a tenant table with RLS, audit of capacity changes, and a migration (rules I, II, IV, VIII). The owner (Juder Stidham) must approve this brief before any code or migration.
 
 **Ticket:** BE-34. Pilot plan: core build, before registration opens.  
-**Card:** #TBD — `scripts/board list` cannot see the board from this environment.  
+**Card:** #39  
 **This pull request:** brief only. No app code, no migration, no tests.
 
 Tech Lead decisions (2026-12-29): the repo wins where the attached blueprint is stale. Those calls are written into this brief. No flags remain.
