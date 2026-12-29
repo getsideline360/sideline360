@@ -69,6 +69,13 @@ Each is its own later brief, in this order:
 
 ### Changed after approval
 
+- 2026-12-29: the look's tokens live in a new theme file, `packages/theme/src/home.ts`, beside
+  `onboarding.ts`. The brief said "new tokens in `packages/theme`" without naming the file. A separate
+  file keeps the values the rest of the app uses unchanged; nothing in `index.ts` or `onboarding.ts`
+  already held the navy card, amber, cancelled and child-shape values.
+- 2026-12-29: the board workflow reached main after this brief started. Card: #16 "Redesign Home".
+  The number 060 predates the card-plus-100 rule.
+
 - The cancelled card's bottom row is its own button and opens that next event (the mockup shows a chevron).
 - Each event shows once: Next up is not in Changes; the cancelled card's next event is not in Coming up, but stays in
   Changes if it moved. Coming up is the rest of the next 7 days.
