@@ -1,4 +1,4 @@
-# 136 — Org foundation: slug, branding, Team Mom role, and public-schema default privileges
+# 136 — Org foundation: slug, branding, team_manager role, and public-schema default privileges
 
 **Lane:** full — who can read whose data (new tables and RLS), a migration that adds a column on `app.organization`, and grants/revokes (rules I, II, IV, XII)
 
@@ -8,7 +8,7 @@
 
 **Card:** #36. Spec folder `specs/136-org-foundation`.
 
-**Review (PR #40):** the owner’s review on this pull request wins over earlier planning notes. This brief follows that review.
+**Approval still needed:** these items are recommendations, not decisions: `team_manager` not invitable; sort order 25; putting off `app.org_branding_derived` and `app.platform_staff`; storing logo and mark as paths. The role’s display name is an open question.
 
 ## What and why
 
@@ -21,8 +21,8 @@ This change is the database foundation only. It does not add HTTP routes, comput
 After the later implementation pull request (not this one) is merged and the owner applies the migration:
 
 - Every club can hold a unique URL slug.
-- Each club can have one branding row, with logo and mark stored as paths in our own storage.
-- The `team_manager` role exists as data, is not invitable, and does not hold `own_team_emergency.read`.
+- Each club can have one branding row. Recommended, awaiting approval: logo and mark stored as paths in our own storage.
+- The `team_manager` role exists as data and does not hold `own_team_emergency.read`. Recommended, awaiting approval: not invitable, sort order 25. The display name is an open question.
 - The migration revokes default privileges in schema `public` for objects created by `postgres`.
 - Existing pgTAP and API behaviour still hold, after the catalog and role-count tests that pin today’s schema are updated in that same implementation change.
 
@@ -31,27 +31,27 @@ After the later implementation pull request (not this one) is merged and the own
 - `app.organization.league_id`: already nullable since `supabase/migrations/20261204000057_57_standalone_orgs.sql`. Leave it unchanged.
 - Fee pass-through. It arrives with a later checkout brief as a club option that stays disabled until a legal sign-off on the surcharge question clears; that brief will update spec 013 FR-001.
 - HTTP: public branding, admin branding PATCH, branding asset upload, workspace list. Those belong to later tickets.
-- Computing derived themes, or creating `app.org_branding_derived`. That table is created with the ticket that first reads or writes it.
-- Creating `app.platform_staff`. That table arrives with a later post-pilot ticket. For the pilot, `isPlatformOwner` is always false. The grant-history and audit rules for that later table are written below so they are not lost.
+- Computing derived themes. Recommended, awaiting approval: do not create `app.org_branding_derived` here; the ticket that first reads or writes it creates it.
+- Creating `app.platform_staff`. Recommended, awaiting approval: a later post-pilot ticket creates it. For the pilot, `isPlatformOwner` is always false. The grant-history and audit rules for that later table are written below so they are not lost.
 - Owner allow-list columns, owner sessions, or seeding owner accounts.
 - Disabling League Admin.
 - Changing the treasurer role.
 - Adding indexes on tables this change does not touch.
 - Applying anything to a hosted database. The owner applies migrations after merge.
-- The owner’s one-off `supabase_admin` default-privilege step. That is not part of the migration.
+- Changing `supabase_admin` default privileges inside the migration. `postgres` cannot do that. If no hosted role can run that step, the remaining gap is accepted: this change puts nothing in `public`, and the catalog guard fails if any table or view lands there.
 
 ## Done when
 
 These are the implementation ticket’s acceptance checks. They are not done by this brief pull request.
 
 - A1. A new migration adds nullable unique `app.organization.slug` with check `slug is null or slug ~ '^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$'`. Existing organization rows keep their current `league_id`, name, and approval. `slug` stays null until a later command sets it. The migration does not add `pass_fee_to_family`.
-- A2. `app.org_branding` exists with `organization_id`, colour hex fields, `logo_path`, `logo_dark_path`, `mark_path`, `mark_dark_path`, `theme_mode_default` in (`light`, `dark`), `version >= 1`, and `updated_at`. `organization_id` is the primary key and references `app.organization(id)` on delete cascade. Logo and mark columns store a storage path, not a free-form URL.
-- A3. The migration does not create `app.org_branding_derived` or `app.platform_staff`.
-- A4. `ops.define_role` seeds Team Mom as `team_manager`: team scope, `invitable = false`, sort order `25`, no `needs_mfa` argument. Permissions are `own_teams.read`, `own_team_rosters.read`, `own_team_schedules.read`, and `own_team_chat.participate`. The seed does not grant `own_team_emergency.read`.
+- A2. `app.org_branding` exists with `organization_id`, colour hex fields, `logo_path`, `logo_dark_path`, `mark_path`, `mark_dark_path`, `theme_mode_default` in (`light`, `dark`), `version >= 1`, and `updated_at`. `organization_id` is the primary key and references `app.organization(id)` on delete cascade. Recommended, awaiting approval: those four columns store a storage path, and a CHECK refuses any value that contains `://`.
+- A3. Recommended, awaiting approval: the migration does not create `app.org_branding_derived` or `app.platform_staff`.
+- A4. `ops.define_role` seeds `team_manager`: team scope, no `needs_mfa` argument. Permissions are `own_teams.read`, `own_team_rosters.read`, `own_team_schedules.read`, and `own_team_chat.participate`. The seed does not grant `own_team_emergency.read`. Recommended, awaiting approval: `invitable = false` and sort order `25`. Display labels wait on the open question.
 - A5. RLS is enabled on `app.org_branding`. Application roles have no INSERT, UPDATE, DELETE, or TRUNCATE. `anon` has no usage and no grants. Direct writes still go only through later `app.*` commands (none in BE-1).
 - A6. The migration revokes default privileges in schema `public` for objects created by `postgres`, so `anon` and `authenticated` do not receive rights on new tables, sequences, or functions created by that role. `public` still holds no tables.
 - A7. pgTAP proves A1–A6, including the persona × table matrix for `app.org_branding`, two organizations, unauthenticated denial, and each current role including Team Mom (`team_manager`). Existing tests pass after the same implementation PR updates the pins in `024_role_invariants.sql`, `039_role_as_data.sql`, and `staff-page.test.ts`, plus the catalog table list.
-- A8. API integration tests prove existing org routes still succeed for allowed callers, still hide the other tenant and unknown resources as 404 `not_found`, still refuse unauthenticated callers, and do not start returning `slug` or branding. `GET /v1/roles` includes `team_manager` with `invitable: false`. BE-1 adds no 403 `forbidden` path.
+- A8. API integration tests prove existing org routes still succeed for allowed callers, still hide the other tenant and unknown resources as 404 `not_found`, still refuse unauthenticated callers, and do not start returning `slug` or branding. If the owner approves not-invitable, `GET /v1/roles` includes `team_manager` with `invitable: false`. BE-1 adds no 403 `forbidden` path.
 - A9. `scripts/verify` (full lane, one full run after review) is green. Hosted databases stay unchanged until the owner applies the merged migration.
 
 ## Out of scope
@@ -66,8 +66,8 @@ The later implementation pull request, after approval:
 
 - **Data:** one new migration after `101_terms_acceptance` (next number `102`, timestamp after `20261225000101`). Columns, constraints, indexes, RLS, grants, and revokes are in the Plan.
 - **API:** none.
-- **Screens:** none that invite or theme a club. `GET /v1/roles` will return the new role row with `invitable: false`, so the invite screen must not offer Team Mom until a later change sets `invitable` true.
-- **Tests:** new pgTAP and API files, plus updates in the same implementation PR to `010_catalog_guards.sql` (table list), `024_role_invariants.sql` (role count and `team_manager` seed), `039_role_as_data.sql` (role already seeded), and `apps/api/test/integration/staff-page.test.ts` (roles list includes `team_manager`, not invitable, sort order 25).
+- **Screens:** none that invite or theme a club. If the owner approves not-invitable, `GET /v1/roles` returns the new role row with `invitable: false`, so the invite screen does not offer it until a later change sets `invitable` true.
+- **Tests:** new pgTAP and API files, plus updates in the same implementation PR to `010_catalog_guards.sql` (table list), `024_role_invariants.sql` (role count and `team_manager` seed), `039_role_as_data.sql` (role already seeded), and `apps/api/test/integration/staff-page.test.ts` (roles list includes `team_manager`; invitable flag and sort order follow the approved answers).
 - **Docs:** none required for the brief. An ADR is not required: tenancy, API-only access, and roles-as-data stay as ADR 0001, 0002, and 0015.
 
 ## Constitution principles
@@ -89,7 +89,7 @@ Fee pass-through is not stored here. It arrives with a later checkout brief as a
 
 **API errors.** Cross-tenant access and any resource the caller must not learn exists stay 404 `not_found`. That is today’s API (`packages/contracts` maps `not_found` to 404; there is no `forbidden` code yet). 403 `forbidden` is added to `packages/contracts` by the first ticket that returns it, not by BE-1. That code is only for same-tenant role denials that have a UI permission-denied state: Org Admin on Family Profile, non-admins on Settings, and League Admin during the pilot. Those three cases are not BE-1 routes. A caller from another club, or a guessed id, still gets 404 `not_found`.
 
-**What this plan chooses not to build.** No backfill of slugs. No default branding rows. No `pass_fee_to_family`. No `app.org_branding_derived`. No `app.platform_staff`. No new commands. No change to organization SELECT grants (`authenticated` still reads only `id, league_id, name, created_at, updated_at` on `app.organization`, from migration 99). No change to `league_id`. No `supabase_admin` statement in the migration.
+**What this plan chooses not to build.** No backfill of slugs. No default branding rows. No `pass_fee_to_family`. Recommended, awaiting approval: no `app.org_branding_derived` and no `app.platform_staff` in this migration. No new commands. No change to organization SELECT grants (`authenticated` still reads only `id, league_id, name, created_at, updated_at` on `app.organization`, from migration 99). No change to `league_id`. No `supabase_admin` statement in the migration.
 
 ### Migration outline
 
@@ -120,10 +120,10 @@ create table app.org_branding (
   organization_id      uuid primary key references app.organization (id) on delete cascade,
   brand_primary_hex    text not null default '#0069FD' check (brand_primary_hex ~ '^#[0-9A-Fa-f]{6}$'),
   brand_secondary_hex  text not null default '#0084FF' check (brand_secondary_hex ~ '^#[0-9A-Fa-f]{6}$'),
-  logo_path            text,
-  logo_dark_path       text,
-  mark_path            text,
-  mark_dark_path       text,
+  logo_path            text check (logo_path is null or position('://' in logo_path) = 0),
+  logo_dark_path       text check (logo_dark_path is null or position('://' in logo_dark_path) = 0),
+  mark_path            text check (mark_path is null or position('://' in mark_path) = 0),
+  mark_dark_path       text check (mark_dark_path is null or position('://' in mark_dark_path) = 0),
   theme_mode_default   text not null default 'light' check (theme_mode_default in ('light', 'dark')),
   version              integer not null default 1 check (version >= 1),
   updated_at           timestamptz not null default now()
@@ -132,13 +132,11 @@ create table app.org_branding (
 
 Purpose: stored club colours, logo/mark storage paths, and default theme mode. Sensitivity: ordinary club display data. Paths must not be written to logs.
 
-A path is a key in our own storage, for example `orgs/{organization_id}/logo-light`. It is not an arbitrary URL. The ticket that first uploads a file creates the bucket and writes the path. BE-1 creates no bucket and inserts no branding rows. Later branding responses keep the existing contract keys `logo_url`, `logo_dark_url`, `mark_url`, and `mark_dark_url`; those values are resolved from the stored paths. This brief does not rename those keys.
+Recommended, awaiting approval: a path is a key in our own storage, for example `orgs/{organization_id}/logo-light`. Each path column has a CHECK that refuses a value containing `://`. The ticket that first uploads a file creates the bucket and writes the path. BE-1 creates no bucket and inserts no branding rows. Later branding responses keep the existing contract keys `logo_url`, `logo_dark_url`, `mark_url`, and `mark_dark_url`; those values are resolved from the stored paths. This brief does not rename those keys.
 
-#### Club creator and membership start (BE-17 contact fallback)
+#### 3. Tables recommended to wait for the ticket that first uses them
 
-BE-17 resolves a public club contact from Settings, or else from the club creator while that adult is still an active Org Admin, otherwise from the longest-standing active Org Admin. The repo already stores `app.organization.created_by_adult_id` (migration 99) and `app.membership.started_at` (migration 15). BE-1 adds no creator column and no membership-start column. Clubs created by the operator path can have a null `created_by_adult_id`; BE-17 then uses the earliest active Org Admin membership.
-
-#### 3. Tables deferred to the ticket that first uses them
+Awaiting approval.
 
 **`app.org_branding_derived`.** BE-1 has no reader or writer for a derived-theme cache. The branding ticket that first computes or returns derived themes creates this table.
 
@@ -166,15 +164,15 @@ The later branding ticket adds a security-definer read for public branding field
 
 `app.organization` policy `organization_select` stays: `id in (select authz.my_admin_area_org_ids())`. `slug` remains ungranted.
 
-#### 5. Seed Team Mom as `team_manager`
+#### 5. Seed `team_manager`
 
-Team Mom is the `team_manager` role. Current `ops.define_role` signature (migration 82) is `(p_key, p_label, p_plural_label, p_description, p_scope, p_invitable, p_head_label, p_assistant_label, p_sort_order, p_permissions)`. Do not pass `needs_mfa`.
+The role key is `team_manager`. The display name is an open question. Current `ops.define_role` signature (migration 82) is `(p_key, p_label, p_plural_label, p_description, p_scope, p_invitable, p_head_label, p_assistant_label, p_sort_order, p_permissions)`. Do not pass `needs_mfa`. Recommended call, with labels filled in after the owner answers:
 
 ```sql
 select ops.define_role(
   'team_manager',
-  'Team Mom',
-  'Team Moms',
+  '<label>',
+  '<plural label>',
   'Helps run the teams to which this adult is assigned.',
   'team',
   false,
@@ -190,18 +188,18 @@ select ops.define_role(
 );
 ```
 
-- `own_team_emergency.read` is not granted. Migration 92 describes that key as health note, emergency contacts and guardians’ phone numbers. Team Mom does not receive medical information.
-- `invitable = false` so the staff invite screen does not offer Team Mom on the day the migration is applied. A later change sets `invitable` true when invites should start.
-- Sort order `25` sits between `coach` (20) and `league_admin` (30). `30` is already used.
+- `own_team_emergency.read` is not granted. Migration 92 describes that key as health note, emergency contacts and guardians’ phone numbers. This role does not receive medical information.
+- Recommended, awaiting approval: `invitable = false`, so the staff invite screen does not offer this role on the day the migration is applied. A later change sets `invitable` true when invites should start.
+- Recommended, awaiting approval: sort order `25` sits between `coach` (20) and `league_admin` (30). `30` is already used.
 - Coach head-only keys (`own_team_practices.manage`, `own_team_chat.moderate`) stay off `team_manager`.
 - `ops.define_role` writes one `role.changed` audit entry (rule IV).
 - Seeding the role does not invite anyone.
 
 The same implementation PR updates the pins that assume `team_manager` is absent:
 
-- `supabase/tests/database/024_role_invariants.sql`: role count becomes 6; assert the seeded `team_manager` row, `invitable = false`, sort order 25, and the permission set without `own_team_emergency.read`.
+- `supabase/tests/database/024_role_invariants.sql`: role count becomes 6; assert the seeded `team_manager` row, the approved invitable flag, sort order, labels, and the permission set without `own_team_emergency.read`.
 - `supabase/tests/database/039_role_as_data.sql`: stop treating first `ops.define_role('team_manager', …)` as creating a missing role; keep the “roles are data” checks against the seeded row, or redefine only inside a rolled-back block.
-- `apps/api/test/integration/staff-page.test.ts`: `GET /v1/roles` includes `team_manager` with `invitable: false`, ordered by sort order 25.
+- `apps/api/test/integration/staff-page.test.ts`: `GET /v1/roles` includes `team_manager` with the approved invitable flag, labels, and sort order.
 
 #### 6. Default privileges on schema `public`
 
@@ -216,7 +214,7 @@ alter default privileges for role postgres in schema public
   revoke all on functions from public, anon, authenticated, service_role;
 ```
 
-`postgres` cannot change default privileges for `supabase_admin` (`permission denied to change default privileges`). The migration must not include a `supabase_admin` block. After merge, the owner runs a one-off step, connected as a role that can change `supabase_admin` default privileges, to revoke the same `public` defaults for `supabase_admin`. That step is not a repo migration.
+`postgres` cannot change default privileges for `supabase_admin`. The migration must not include a `supabase_admin` block. If a hosted role can change those defaults, the owner may run that one-off after merge. If nobody can run it, the gap is accepted: this change puts no object in `public`, and the catalog guard in `010_catalog_guards.sql` fails the build if any table or view lands in `public`.
 
 Do not put application tables in `public`. Catalog guard already asserts `public` holds no tables or views.
 
@@ -263,12 +261,12 @@ API: same people through real local sessions, plus a request with no `Authorizat
 **pgTAP (implementation PR)**
 
 1. Catalog: `app.org_branding` exists; `app.org_branding_derived` and `app.platform_staff` do not; `public` still empty; RLS on; no DML grants; `app.org_branding` listed in `010_catalog_guards.sql` and `tests.matrix`.
-2. Columns and constraints: slug regex rejects `A`, `-ab`, `ab-`, and 1-character values; accepts `oakridge-youth`; unique slug; two null slugs allowed; `pass_fee_to_family` is absent; branding hex checks; `theme_mode_default` check; branding cascade on org delete; logo and mark columns are path columns, not URL columns.
+2. Columns and constraints: slug regex rejects `A`, `-ab`, `ab-`, and 1-character values; accepts `oakridge-youth`; unique slug; two null slugs allowed; `pass_fee_to_family` is absent; branding hex checks; `theme_mode_default` check; branding cascade on org delete; each logo and mark path accepts `orgs/{id}/logo-light` and refuses a value containing `://`.
 3. Matrix: every persona × `app.org_branding` × SELECT/INSERT/UPDATE/DELETE. SELECT expected count 0 for every persona while the table stays closed. Writes `42501`.
 4. Cross-tenant: org A admin cannot read org B branding even if a later grant is added; keep a named check that queries the other org’s `organization_id`.
 5. Unauthenticated: `anon` cannot SELECT `app.org_branding` or `slug` (`42501`).
 6. Each role: coach, registrar, treasurer, league admin, guardian, Team Mom, and org admin of the other club all see 0 branding rows.
-7. `team_manager` seed: role row, scope `team`, `invitable = false`, sort order 25, permissions without `own_team_emergency.read`. Same implementation PR updates `024_role_invariants.sql`, `039_role_as_data.sql`, and any other pin that counts live roles.
+7. `team_manager` seed: role row, scope `team`, permissions without `own_team_emergency.read`, plus the approved invitable flag, sort order, and labels. Same implementation PR updates `024_role_invariants.sql`, `039_role_as_data.sql`, and any other pin that counts live roles.
 8. Organization create paths still insert with null slug.
 9. Default privileges: after the migration, `pg_default_acl` for `public` grants `anon` and `authenticated` nothing on tables, sequences, or functions for `postgres`. A probe `create table public.be1_priv_probe` as `postgres`, then `has_table_privilege('anon', …)` and `authenticated`, both false; drop the probe in the same test transaction. Do not assert `supabase_admin` default privileges in this test.
 10. Existing isolation files still pass (`030`, `031`, org/staff/fee isolation).
@@ -280,11 +278,11 @@ No new routes. Tag files with `// areas:` on line 1.
 1. Positive: org A admin `GET /v1/admin/orgs` and `GET /v1/admin/orgs/:orgId` still 200 with the current body shape (id, name, league). Response JSON has no `slug`, `passFeeToFamily`, or `branding`.
 2. Cross-tenant and unknown resources: org A admin on org B’s admin routes still 404 `not_found`. A guessed org id is also 404 `not_found`. Coach, guardian, Team Mom, registrar, treasurer, and league admin still get the current denial on those routes (today 404 `not_found` where the repo hides existence).
 3. Unauthenticated: those routes still 401.
-4. Each role: coach `GET /v1/me` / teams still works; parent family routes still work; `GET /v1/roles` includes `team_manager` with `invitable: false` after the pin update.
+4. Each role: coach `GET /v1/me` / teams still works; parent family routes still work; `GET /v1/roles` includes `team_manager` with the approved invitable flag after the pin update.
 5. Public branding by slug is still 404 (that route belongs to the later branding ticket).
 6. Direct SQL as `authenticated` still cannot read `app.org_branding`.
 7. BE-1 does not add 403 `forbidden` to `packages/contracts`. The first ticket that returns it adds the code, and only for same-tenant UI denials: Org Admin on Family Profile, non-admins on Settings, League Admin in the pilot. Cross-tenant on those later routes stays 404 `not_found`.
-8. An admin invite for `team_manager` is refused while `invitable` is false.
+8. If the owner approves not-invitable, an admin invite for `team_manager` is refused while `invitable` is false.
 
 ### Security-review checklist
 
@@ -295,11 +293,11 @@ The implementation security review checks:
 - Cross-tenant and unknowable-resource API answers stay 404 `not_found`. 403 `forbidden` is not introduced by BE-1; the first ticket that returns it adds the contract code.
 - No DML grant to `anon`, `authenticated`, `service_role`, or `api_service`.
 - Public branding is not readable in BE-1 and has no public SELECT policy; the later security-definer read must return only the public branding fields.
-- Logo and mark values are storage paths, not free-form URLs.
-- `team_manager` is not invitable and does not hold `own_team_emergency.read`.
+- If path storage is approved, logo and mark values are storage paths, and the CHECK refuses `://`.
+- `team_manager` does not hold `own_team_emergency.read`. Invitable and sort order follow the owner’s answer.
 - `slug` is not an authorization check. Knowing a slug grants no membership.
 - Column grants on `app.organization` stay minimal.
-- The migration revokes `public` default privileges for objects created by `postgres`. The `supabase_admin` half is an owner one-off, not a migration statement.
+- The migration revokes `public` default privileges for objects created by `postgres`. A `supabase_admin` change is not in the migration. If nobody can run it, the accepted remainder is covered by the catalog guard that `public` holds no tables or views.
 - No `service_role` SQL path added. API still `NOBYPASSRLS`.
 - No secrets or owner emails in the migration.
 - Logs and errors still omit personal data; branding paths stay out of logs when the branding ticket arrives.
@@ -320,8 +318,8 @@ The implementation security review checks:
 1. Owner approves this brief (this pull request). No merge of application code.
 2. Implementation branch writes tests first, then the migration. Nothing is applied to a hosted database from a laptop or from this agent.
 3. Owner reviews and merges the implementation pull request.
-4. Owner applies the new migration to the hosted database used for staging, then verifies `slug`, `app.org_branding`, `team_manager` (not invitable, sort order 25, no emergency read), and `postgres` default privileges on `public`.
-5. Owner runs the one-off `supabase_admin` default-privilege step with a role that can change those defaults.
+4. Owner applies the new migration to the hosted database used for staging, then verifies `slug`, `app.org_branding`, `team_manager` (approved invitable flag, sort order, labels, no emergency read), and `postgres` default privileges on `public`.
+5. If a hosted role can change `supabase_admin` default privileges, the owner runs that one-off. If nobody can, the gap is accepted because the catalog guard fails if anything lands in `public`.
 6. Production apply waits until a production project is identified and the owner chooses to apply.
 7. The branding and workspace tickets start only after BE-1 is merged.
 
@@ -335,6 +333,11 @@ Only the owner can settle these. Recommended answers are marked.
 2. **Default branding rows.** Recommended: do not insert them in BE-1; the branding ticket creates a row on first read or admin save. Alternative: insert default rows for every existing org now.
 3. **Closed branding table vs admin SELECT in BE-1.** Recommended: RLS on, no policy, no grant, until the branding ticket. Alternative: admin SELECT through `season_setup.read` now. Public branding stays a later security-definer read; BE-1 adds no public SELECT policy.
 4. **Revoke `USAGE` on schema `public`?** Recommended: yes, for `anon` and `authenticated`, to match ADR 0001.
+5. **`team_manager` not invitable?** Awaiting approval. Recommended: seed `invitable = false` until invites should start.
+6. **`team_manager` sort order?** Awaiting approval. Recommended: 25, between `coach` (20) and `league_admin` (30).
+7. **Defer `app.org_branding_derived` and `app.platform_staff`?** Awaiting approval. Recommended: create each with the ticket that first uses it. For the pilot, `isPlatformOwner` is always false.
+8. **Logo and mark storage?** Awaiting approval. Recommended: store paths, with a CHECK that refuses `://`.
+9. **Role display name?** Awaiting approval. What should people see for `team_manager`: `Team manager` / `Team managers`, or `Team Mom` / `Team Moms`? Existing app and database tests use `Team manager`.
 
 ---
 
@@ -344,14 +347,15 @@ Only the owner can settle these. Recommended answers are marked.
 
 - [x] Brief written for BE-1. No application code, no migration, no tests in this pull request.
 - [x] Renumbered to `specs/136-org-foundation` for card #36.
-- [x] Owner review on PR #40 written into the brief: `supabase_admin` defaults moved to an owner one-off; `pass_fee_to_family` dropped; `team_manager` seeded without `own_team_emergency.read`, not invitable, sort order 25; unused tables deferred; platform-staff grant history and audit written for the later ticket; logo and mark stored as paths; public-repo wording cleaned.
-- [x] Brief states the BE-1 rules in plain words. Fee pass-through stays out of this spec. Club contact fallback needs no new columns. For the pilot, `isPlatformOwner` is always false.
+- [x] First review notes written into the brief as recommendations: `pass_fee_to_family` left out; `team_manager` without `own_team_emergency.read`; public wording cleaned.
+- [x] Second review notes written in: first-round items listed as awaiting approval; role name reopened; `supabase_admin` gap accepted if nobody can run that step; path CHECK added; contact-fallback section removed.
+- [x] Brief states the BE-1 rules in plain words. Fee pass-through stays out of this spec. For the pilot, `isPlatformOwner` is always false.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation migration and catalog/role-pin updates (`024_role_invariants.sql`, `039_role_as_data.sql`, `staff-page.test.ts`)
 - [ ] Security review
 - [ ] Full `scripts/verify`
-- [ ] Owner merges, then owner applies the migration and the `supabase_admin` one-off
+- [ ] Owner merges, then owner applies the migration. The `supabase_admin` one-off runs only if a hosted role can do it.
 
 ### Changed after approval
 
@@ -362,5 +366,5 @@ None yet.
 - Branding ticket: derived theme cache, public branding route, admin branding PATCH, storage bucket and path writes
 - Workspace list ticket
 - Platform-staff table, grant history, and audit, with a later post-pilot ticket
-- Owner one-off: `supabase_admin` default privileges on `public`
+- `supabase_admin` default privileges on `public`, only if a hosted role can change them; otherwise the catalog guard covers the remainder
 - Fee pass-through, with the later checkout brief
