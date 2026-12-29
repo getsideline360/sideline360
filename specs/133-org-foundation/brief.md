@@ -1,0 +1,403 @@
+# 133 — Org foundation: slug, branding tables, platform staff, and public-schema default privileges
+
+**Lane:** full — who can read whose data (new tables and RLS), a migration that adds columns on `app.organization`, and grants/revokes (rules I, II, IV, XII)
+
+**Ticket:** BE-1 (`slug`, `app.org_branding`, and `app.platform_staff` migration). This pull request is the brief only. No application code and no migration land here. The owner (Juder Stidham) approves this brief before any build.
+
+**Approval:** waiting. Nothing in this brief is approved yet.
+
+## What and why
+
+The Chargers pilot needs a public club slug, stored club branding, a derived-theme cache, and a place to record Sideline360 platform staff, before later tickets can serve a join link (BE-2), switch workspaces (BE-3), or keep the Owner Portal closed (access rule 28). Today `app.organization` has no `slug` and no `pass_fee_to_family`; `app.org_branding`, `app.org_branding_derived`, and `app.platform_staff` do not exist; `team_manager` is not a seeded role (pgTAP `039` and `024` treat it as absent or as a test-only definition). Staging also still grants default privileges on future `public` objects to `anon` and `authenticated`, which ADR 0001 forbids.
+
+This change is the database foundation only. It does not add HTTP routes, compute themes, seed owner accounts, or turn League Admin off.
+
+## Goal
+
+After the later implementation pull request (not this one) is merged and Juder applies the migration:
+
+- Every club can hold a unique URL slug and a fee-pass-through flag.
+- Each club can have one branding row (the ten Brand & Layout fields) and one derived-theme cache row.
+- Platform staff rows can exist, with no client read or write path.
+- The `team_manager` role exists as data.
+- Future objects created in schema `public` by `postgres` or `supabase_admin` do not receive default privileges for `anon` or `authenticated`.
+- Existing pgTAP and API behaviour still hold, after the catalog and role-count tests that pin today’s schema are updated in that same implementation change.
+
+## Non-goals
+
+- `app.organization.league_id`: already nullable since `supabase/migrations/20261204000057_57_standalone_orgs.sql`. Leave it unchanged.
+- HTTP: `GET /v1/public/orgs/:slug/branding`, `PATCH /v1/admin/orgs/:orgId/branding`, branding asset upload, `GET /v1/me/workspaces`. Those are BE-2 and BE-3.
+- Computing `buildOrgTheme()`, filling `app.org_branding_derived`, or shipping design-token package 1.5.0. That is BE-2.
+- Owner Portal tables, Google allow-list columns on `app.platform_staff`, owner sessions, or seeding the two owner accounts. Those are BE-14 / BE-27–BE-29 and schema section 3.12. Question 33 still asks Juder to confirm the `platform_staff` model.
+- Disabling League Admin (BE-3, access rule 30).
+- Treasurer migration (BE-17, blueprint Q29).
+- The 112 unindexed foreign keys listed by the staging advisor. BE-1 does not touch those tables. New BE-1 foreign keys are primary keys, so they are already indexed.
+- Applying anything to staging or production. Juder applies migrations after merge.
+- Confirming the hosted Data API dashboard setting (drift audit: unverified; no migration can set it).
+- Applying missing staging migration `101_terms_acceptance` (separate prerequisite ticket).
+
+## Done when
+
+These are the implementation ticket’s acceptance checks. They are not done by this brief pull request.
+
+- A1. A new migration adds nullable unique `app.organization.slug` with the blueprint check, and `pass_fee_to_family boolean not null default false`. Existing organization rows keep their current `league_id`, name, and approval. `slug` stays null until a later command sets it. `pass_fee_to_family` reads as false on existing rows.
+- A2. `app.org_branding` exists with the ten Brand & Layout columns, defaults, hex checks, `theme_mode_default` in (`light`, `dark`), and `version >= 1`. `organization_id` is the primary key and references `app.organization(id)` on delete cascade.
+- A3. `app.org_branding_derived` exists with `organization_id` primary key referencing `app.org_branding(organization_id)` on delete cascade, `algorithm_version`, `branding_version >= 1`, `derived` jsonb that contains `light` and `dark`, and `computed_at`. The table may be empty after this migration.
+- A4. `app.platform_staff` exists with `adult_id` primary key referencing `app.adult(id)` on delete restrict, `role` in (`platform_owner`, `platform_support`), `granted_at`, and nullable `revoked_at`. No row is inserted.
+- A5. `ops.define_role` seeds `team_manager` (team scope, invitable, no MFA). Exact permission set is an open question below; the recommended set is the same teams-area keys `coach` holds today, without coach head/assistant positions.
+- A6. RLS is enabled on every new table. Application roles have no INSERT, UPDATE, DELETE, or TRUNCATE. `anon` has no usage and no grants. Direct writes still go only through later `app.*` commands (none in BE-1).
+- A7. Default privileges in schema `public` for roles `postgres` and `supabase_admin` no longer grant `anon` or `authenticated` rights on new tables, sequences, or functions. `public` still holds no tables.
+- A8. pgTAP proves A1–A7, including the persona × table matrix for the new tables, two organizations, unauthenticated denial, and each current role. Existing tests pass after the pinned catalog and role-count assertions are updated.
+- A9. API integration tests prove existing org routes still succeed for allowed callers, still hide the other tenant, still refuse unauthenticated callers, and do not start returning `slug`, branding, `pass_fee_to_family`, or platform-staff rows.
+- A10. `scripts/verify` (full lane, one full run after review) is green. Staging is unchanged until Juder applies the merged migration.
+
+## Out of scope
+
+See Non-goals. Also out of scope: changing `app.start_club`, `ops.create_org`, or `app.add_league_club` to require a slug; backfilling slugs; granting `authenticated` SELECT on the new columns or tables; FORCE ROW LEVEL SECURITY (the repo does not use it today); Storage buckets for logos (schema section 6, later branding work).
+
+## What changes
+
+This brief pull request adds only this file.
+
+The later implementation pull request, after approval:
+
+- **Data:** one new migration after `101_terms_acceptance` (next number `102`, timestamp after `20261225000101`). Tables, columns, constraints, indexes, RLS, grants, and revokes are in the Plan.
+- **API:** none.
+- **Screens:** none. Ticket BE-1 names screen A-17 Settings; that screen is WEB-3, after BE-2.
+- **Tests:** new pgTAP and API files, plus updates to pinned lists (`010_catalog_guards.sql` table list, `024_role_invariants.sql` role count, `039_role_as_data.sql` if it still defines `team_manager` from scratch, API role lists such as `staff-page.test.ts`).
+- **Docs:** none required for the brief. An ADR is not required: tenancy, API-only access, and roles-as-data stay as ADR 0001, 0002, and 0015.
+
+## Constitution principles
+
+Names below are from `docs/rules.md` v2.1.0.
+
+| Id | Name | How this change touches it |
+| :--- | :--- | :--- |
+| I | Tenant Isolation | New org-scoped tables and a platform table; RLS; matrix; two-org denial. |
+| II | Data Minimization and the Sensitivity Split | New fields need purpose and sensitivity. Branding URLs and slugs are club display data, not children’s data. `platform_staff.adult_id` is an adult identifier. |
+| IV | Append-Only Audit | Seeding `team_manager` goes through `ops.define_role`, which writes `role.changed`. Organization updates already require an audit entry (`organization_require_audit`). BE-1 writes no branding or staff command, so it adds no new audit action. |
+| XII | Background Checks Stored as Status Only | BE-1 stores no background-check report, status, or provider reference. `platform_staff` must not become a place for report contents. Later owner reads of compliance stay on BE-8 / BE-32. |
+
+Also relevant, though the ticket named I, II, IV, and XII: `pass_fee_to_family` is a money setting (risky area “Money”, principle VIII). BE-1 only stores the default `false`. Checkout and fee math stay on BE-4 / BE-5.
+
+## Plan
+
+**Approach.** One forward-only migration. Follow current repo conventions (ADR 0001, 0002, 0015): RLS on, no DML grants, policies name permissions rather than role keys, `SECURITY DEFINER` functions keep `search_path = ''` if any are added (none planned in BE-1). Do not copy the blueprint’s `authz.is_org_admin()` sketches or `FORCE ROW LEVEL SECURITY`. Keep new tables closed to `authenticated` until BE-2 adds column-limited definer reads, matching fee tables in migration 77 (“RLS on, no policy, no grant”). That keeps PostgREST-free API access unchanged: the Hono API still runs as `authenticated` under RLS, and no new table is reachable even if a hosted Data API were left on.
+
+**What this plan chooses not to build.** No backfill of slugs. No default branding rows. No cache rows. No platform-staff rows. No new commands. No change to organization SELECT grants (`authenticated` still reads only `id, league_id, name, created_at, updated_at` on `app.organization`, from migration 99). No change to `league_id`.
+
+### Migration outline
+
+Recommended file name (implementation PR): `supabase/migrations/20270102000102_102_org_foundation.sql`. Exact timestamp is chosen when the implementation branch is cut; the number must be the next unused migration on `main`.
+
+#### 1. `app.organization` columns
+
+```sql
+alter table app.organization
+  add column slug text unique
+    check (slug is null or slug ~ '^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$'),
+  add column pass_fee_to_family boolean not null default false;
+```
+
+- Unique allows many nulls, so existing clubs need no slug on day one.
+- Do not add `slug` or `pass_fee_to_family` to the `authenticated` column grant.
+- Do not UPDATE existing organization rows. A bulk slug backfill would fire `organization_require_audit` and change existing data.
+- `league_id` is not altered.
+- Existing index `organization_by_league` on `league_id` stays. Unique `slug` creates its own index. No extra FK index is required.
+
+**Impact on existing data.** Catalog-only ADD COLUMN with a constant default (Postgres 11+). Rows keep current values. Readers that list named columns see no new fields.
+
+**Impact on create-org commands.** `ops.create_org`, `app.start_club`, and `app.add_league_club` insert named columns and keep working with `slug` null and `pass_fee_to_family` false.
+
+#### 2. `app.org_branding`
+
+Ten Brand & Layout fields: `organization_id`, `brand_primary_hex`, `brand_secondary_hex`, `logo_url`, `logo_dark_url`, `mark_url`, `mark_dark_url`, `theme_mode_default`, `version`, `updated_at`.
+
+```sql
+create table app.org_branding (
+  organization_id      uuid primary key references app.organization (id) on delete cascade,
+  brand_primary_hex    text not null default '#0069FD' check (brand_primary_hex ~ '^#[0-9A-Fa-f]{6}$'),
+  brand_secondary_hex  text not null default '#0084FF' check (brand_secondary_hex ~ '^#[0-9A-Fa-f]{6}$'),
+  logo_url             text,
+  logo_dark_url        text,
+  mark_url             text,
+  mark_dark_url        text,
+  theme_mode_default   text not null default 'light' check (theme_mode_default in ('light', 'dark')),
+  version              integer not null default 1 check (version >= 1),
+  updated_at           timestamptz not null default now()
+);
+```
+
+Purpose: stored club colours, logo/mark URLs, and default theme mode. Sensitivity: ordinary club display data. Logo URLs must not be written to logs.
+
+No insert of default rows in BE-1. BE-2 creates or reads branding when the public or admin route needs it.
+
+#### 3. `app.org_branding_derived`
+
+Included because BE-1’s ticket AC and schema section 3.1 both create this cache table.
+
+```sql
+create table app.org_branding_derived (
+  organization_id      uuid primary key references app.org_branding (organization_id) on delete cascade,
+  algorithm_version    text not null,
+  branding_version     integer not null check (branding_version >= 1),
+  derived              jsonb not null check (derived ? 'light' and derived ? 'dark'),
+  computed_at          timestamptz not null default now()
+);
+```
+
+Purpose: cache of both derived modes for algorithm `1.4.0`. Sensitivity: same as branding (display tokens, no personal data). BE-1 does not compute or return this cache. Stale-cache rules belong to BE-2.
+
+The derived primary key is also the foreign key, so it is indexed. No extra index.
+
+#### 4. `app.platform_staff`
+
+```sql
+create table app.platform_staff (
+  adult_id    uuid primary key references app.adult (id) on delete restrict,
+  role        text not null check (role in ('platform_owner', 'platform_support')),
+  granted_at  timestamptz not null default now(),
+  revoked_at  timestamptz
+);
+```
+
+Purpose: record Sideline360 platform staff for the later Owner Portal. Sensitivity: adult id plus a platform role. Not organization data; still not exempt from RLS (principle I).
+
+Do not add `google_email` / `google_subject` here (schema 3.12, Owner Portal). Do not seed Jason or Juder. Do not grant Platform Owner any club table.
+
+`adult_id` is the primary key, so the FK is indexed.
+
+#### 5. RLS, grants, revokes
+
+For `app.org_branding`, `app.org_branding_derived`, and `app.platform_staff`:
+
+```sql
+alter table app.org_branding enable row level security;
+alter table app.org_branding_derived enable row level security;
+alter table app.platform_staff enable row level security;
+
+revoke all on app.org_branding, app.org_branding_derived, app.platform_staff
+  from public, anon, authenticated, service_role, api_service;
+```
+
+- No SELECT policy in BE-1. With RLS on and no policy, `authenticated` sees no rows even if a grant were added by mistake.
+- No INSERT/UPDATE/DELETE grants (repo-wide rule).
+- Catalog guards already require RLS on every `app` table and no DML for app roles.
+- Principle I still requires these tables on the persona × table matrix in the implementation feature.
+
+BE-2 will add definer reads for public branding fields and admin branding. Those functions, not table policies, become the read path (ADR 0015). If the owner prefers SELECT policies in BE-1, they must use `organization_id in (select authz.my_org_ids_with('<permission>'))`, never a role key, and must grant only named columns.
+
+`app.organization` policy `organization_select` stays: `id in (select authz.my_admin_area_org_ids())`. New columns remain ungranted.
+
+#### 6. Seed `team_manager`
+
+Current `ops.define_role` signature (migration 82) has no `needs_mfa` argument. Recommended call, pending the open question on permissions:
+
+```sql
+select ops.define_role(
+  'team_manager',
+  'Team manager',
+  'Team managers',
+  'Helps run a team. Sees the teams they manage.',
+  'team',
+  true,
+  null,
+  null,
+  30::smallint,
+  array[
+    'own_teams.read',
+    'own_team_rosters.read',
+    'own_team_schedules.read',
+    'own_team_chat.participate',
+    'own_team_emergency.read'
+  ]::app.permission_key[]
+);
+```
+
+That is coach’s current role-wide teams-area set (`024_role_invariants.sql`). Coach head-only keys (`own_team_practices.manage`, `own_team_chat.moderate`) stay off `team_manager` unless the owner says otherwise. `ops.define_role` writes one `role.changed` audit entry (principle IV).
+
+Pilot staff roles are Org Admin, Coach, and Team Mom (packet 7.3). Seeding the role does not invite anyone.
+
+#### 7. Default privileges on schema `public`
+
+Migration 1 revoked default privileges in `app`, `authz`, and `audit` only. Staging still gives `anon` and `authenticated` default privileges on future `public` objects created by `postgres` or `supabase_admin`. `public` is empty today.
+
+```sql
+alter default privileges for role postgres in schema public
+  revoke all on tables from public, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke all on sequences from public, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke all on functions from public, anon, authenticated, service_role;
+
+-- Hosted Supabase only; skip when the role is absent (local CLI).
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'supabase_admin') then
+    execute 'alter default privileges for role supabase_admin in schema public revoke all on tables from public, anon, authenticated, service_role';
+    execute 'alter default privileges for role supabase_admin in schema public revoke all on sequences from public, anon, authenticated, service_role';
+    execute 'alter default privileges for role supabase_admin in schema public revoke all on functions from public, anon, authenticated, service_role';
+  end if;
+end $$;
+```
+
+Also revoke any existing privileges on objects already in `public` (there should be none). Do not put application tables in `public`. Catalog guard already asserts `public` holds no tables or views.
+
+Whether to also revoke `USAGE` on schema `public` from `anon` and `authenticated` is an open question. ADR 0001 says those roles have no grants in `public`; the drift audit found they still have schema usage.
+
+#### 8. Reversibility
+
+Repo migrations are forward-only. A reverse is a later migration, not an edit of `102`:
+
+- Drop `app.org_branding_derived`, then `app.org_branding`, then `app.platform_staff`.
+- Drop `slug` and `pass_fee_to_family` only if no later ticket has stored values that must be kept.
+- `ops.retire_role('team_manager')` if no membership or invite references it; otherwise leave the row (roles are not deleted while referenced).
+- Restoring `public` default privileges would reopen the ADR 0001 gap and should not be done.
+
+Dropping branding tables is safe only while they hold no club-chosen colours. After BE-2, reverse needs a data-keeping plan.
+
+#### 9. Impact on PostgREST-free access (ADR 0001 and 0015)
+
+- The app still never calls PostgREST. Local verify still starts Postgres without PostgREST. Hosted Data API off remains a dashboard setting Juder must confirm; this migration cannot prove it.
+- The API still connects as `api_service`, switches to `authenticated`, and relies on RLS.
+- Writes remain command functions. BE-1 adds no command, so there is still no write path to the new tables.
+- `anon` still has no USAGE on `app`, `authz`, or `audit`.
+- Closing the new tables (no grant, no policy) means a mistaken Data API exposure of `app` still returns no branding or platform-staff rows to `anon` or `authenticated`.
+- Revoking `public` default privileges closes the remaining ADR 0001 hole if someone later creates a table in `public`.
+
+### How each touched rule is kept
+
+- **I.** RLS on every new table; matrix rows; two orgs in fixtures; no implicit league-wide read; platform staff is not a club membership.
+- **II.** Purpose and sensitivity stated above. No new children’s fields. No body or URL logging added (no API in this ticket). Branding is not stored on `child` or health tables.
+- **IV.** Role seed is audited by `ops.define_role`. Organization audit trigger is not fired, because organization rows are not updated. New tables are not on the “must audit” list until a later command changes branding, fees, or staff; those commands must write `audit.entry` when they arrive (BE-2 / BE-17). Application roles still cannot change audit rows.
+- **XII.** No background-check columns or files.
+- **VIII.** `pass_fee_to_family` defaults false and is unused until checkout tickets.
+
+### Tests first
+
+A separate agent writes these before any migration or API change. Tests assert behaviour. They use at least two organizations (Chargers and Mustangs, or the 002 world). They cover positive access, cross-tenant denial, unauthenticated denial, and each role.
+
+**Roles / personas to cover**
+
+Database: `anon`; auth user with no profile; signed-in adult with no membership; guardian; coach; registrar; treasurer; league admin; org admin of org A; org admin of org B; removed admin; revoked session; `api_service`; `service_role`. After `team_manager` exists, add a Team Mom persona on one team in org A.
+
+API: same people through real local sessions, plus a request with no `Authorization` header.
+
+**pgTAP (implementation PR)**
+
+1. Catalog: new tables exist; `public` still empty; RLS on; no DML grants; new tables listed in `010_catalog_guards.sql` and `tests.matrix`.
+2. Columns and constraints: slug regex rejects `A`, `-ab`, `ab-`, and 1-character values; accepts `oakridge-youth`; unique slug; two null slugs allowed; `pass_fee_to_family` default false; branding hex checks; `theme_mode_default` check; derived jsonb must contain `light` and `dark`; platform role check; `platform_staff.adult_id` restrict on adult delete; branding cascade on org delete; derived cascade on branding delete.
+3. Matrix: every persona × new table × SELECT/INSERT/UPDATE/DELETE. SELECT expected count 0 for every persona while tables stay closed. Writes `42501`.
+4. Cross-tenant: org A admin cannot read org B branding even if a later grant is added; keep a named check that queries the other org’s `organization_id`.
+5. Unauthenticated: `anon` cannot SELECT the new tables or the new organization columns (`42501`).
+6. Each role: coach, registrar, treasurer, league admin, guardian, Team Mom, and org admin of the other club all see 0 branding rows and 0 platform-staff rows.
+7. `team_manager` seed: role row, scope `team`, permission set as approved; `024` count becomes 6; `039` no longer assumes the role is absent, or defines it only when missing.
+8. Organization create paths still insert with null slug.
+9. Default privileges: after the migration, `pg_default_acl` for `public` grants `anon` and `authenticated` nothing on tables, sequences, or functions for `postgres` (and `supabase_admin` when present). A probe `create table public.be1_priv_probe` as the migration owner, then `has_table_privilege('anon', …)` and `authenticated`, both false; drop the probe in the same test transaction.
+10. Existing isolation files still pass (`030`, `031`, org/staff/fee isolation).
+
+**API (implementation PR)**
+
+No new routes. Tag files with `// areas:` on line 1.
+
+1. Positive: org A admin `GET /v1/admin/orgs` and `GET /v1/admin/orgs/:orgId` still 200 with the current body shape (id, name, league). Response JSON has no `slug`, `passFeeToFamily`, or `branding`.
+2. Cross-tenant: org A admin on org B’s admin routes still 404. Coach, guardian, registrar, treasurer, and league admin still get the current denial on those routes.
+3. Unauthenticated: those routes still 401.
+4. Each role: coach `GET /v1/me` / teams still works; parent family routes still work; staff invite list still lists the approved role keys (update the expected list if `team_manager` becomes invitable).
+5. `GET /v1/public/orgs/oakridge-youth/branding` is still 404 (route belongs to BE-2).
+6. Direct SQL as `authenticated` still cannot read `app.org_branding` or `app.platform_staff`.
+
+### Security-review checklist
+
+The implementation security review checks:
+
+- New tables have RLS; none is exempt “because only the API writes it.”
+- No policy or function names a role key (ADR 0015).
+- No DML grant to `anon`, `authenticated`, `service_role`, or `api_service`.
+- `platform_staff` has no client policy and no seed of real owner emails in git.
+- Public branding is not readable in BE-1; BE-2’s definer read must return only `workspace_id`, `slug`, `name`, and branding.
+- `slug` is not an authorization check. Knowing a slug grants no membership.
+- Column grants on `app.organization` stay minimal.
+- `public` default privileges revoked for `anon` and `authenticated`; `public` still empty.
+- No `service_role` SQL path added. API still `NOBYPASSRLS`.
+- No secrets, owner emails, or staging project keys in the migration.
+- Logs and errors still omit personal data; branding URLs stay out of logs when BE-2 arrives.
+- Principle XII: no background-check report fields.
+- Principle VIII: storing `pass_fee_to_family` adds no card field and no platform custody of funds.
+- Cross-tenant and unauthenticated tests exist and failed before the migration (tests-first).
+- Hosted Data API remains a Juder dashboard check, recorded as unverified until he confirms it.
+
+### `scripts/verify` plan
+
+- After each implementation edit: `scripts/verify --fast` on the touched files.
+- During the build: `scripts/verify --quick`. pgTAP runs only if the local stack is already up.
+- Full lane, once, after tests-first, build, code review, and security review: `scripts/verify` (the full check). That is the only green. Report which tier ran.
+- `VERIFY_E2E=0` is not a pass. `--all` is for release, not this ticket.
+- This brief-only pull request changes documentation under `specs/`. The brief-required and card-named checks treat a docs/specs-only diff as exempt. Do not run a full database verify for the brief itself.
+
+### Rollout
+
+1. Owner approves this brief (this pull request). No merge of application code.
+2. Prerequisite: Juder applies existing migration `101_terms_acceptance` to staging if it is still missing (drift audit, 2026-12-28). Confirm which Supabase project is staging before any apply.
+3. Implementation branch writes tests first, then the migration. Nothing is applied to staging from a laptop or from this agent.
+4. Juder reviews and merges the implementation pull request.
+5. Juder applies the new migration to staging, then verifies table list, RLS, grants, `team_manager`, and `public` default privileges.
+6. Production apply waits until a production project is identified and Juder chooses to apply.
+7. BE-2 and BE-3 start only after BE-1 is merged.
+
+This agent does not access any remote database.
+
+## Open questions
+
+Only the owner can settle these. Recommended answers are marked.
+
+1. **Slug nullability.** Recommended: nullable unique, no backfill in BE-1. Alternative: generate slugs for every existing club in the migration (changes existing data, needs audit entries, can collide).
+2. **Default branding rows.** Recommended: do not insert them in BE-1; BE-2 creates a row on first read or admin save. Alternative: insert default Sideline Blue rows for every existing org now.
+3. **`team_manager` permissions.** Recommended: coach’s current role-wide teams-area keys, no head-only position keys. Alternative: `own_teams.read` only, as in the 006 test helper. Packet 7.3 needs Team Mom to exist; later tickets add volunteer keys.
+4. **`team_manager` labels.** Blueprint says `Team Manager`. Repo coach style is `Team manager`. Recommended: `Team manager` / `Team managers`.
+5. **Closed tables vs admin SELECT in BE-1.** Recommended: RLS on, no policy, no grant, until BE-2. Alternative: admin SELECT through `season_setup.read` now.
+6. **Revoke `USAGE` on schema `public`?** Recommended: yes, for `anon` and `authenticated`, to match ADR 0001. The drift ticket text only requires default-privilege revoke.
+7. **Question 33.** Confirm `app.platform_staff` as the owner model before Owner Portal work. BE-1 can still create the section 3.2 table.
+8. **Board card.** This agent cannot see the GitHub project board. Card number is unknown.
+
+## FLAG FOR TECH LEAD
+
+These are spec gaps or blueprint-versus-repo conflicts. They are not silent assumptions.
+
+1. **Role-shaped blueprint SQL vs ADR 0015.** Schema section 5 sketches `authz.is_org_admin()` and `FORCE ROW LEVEL SECURITY`. The repo dropped role-shaped helpers; no migration uses FORCE RLS. This brief follows the repo.
+2. **`needs_mfa` on `ops.define_role`.** Schema 3.2 still shows `needs_mfa = false`. Migration 82 removed that argument.
+3. **`team_manager` already assumed by tests, not seeded.** `024_role_invariants.sql` requires exactly five roles. `039_role_as_data.sql` defines `team_manager` inside the test. `staff-page.test.ts` expects `org_admin`, `registrar`, `treasurer`, `coach`. Seeding the role breaks those pins unless the implementation updates them. Ticket AC “all existing pgTAP tests pass” needs that reading.
+4. **BE-1 AC vs this task’s short scope line.** Ticket AC also adds `pass_fee_to_family`, `app.org_branding_derived`, and the `team_manager` seed. This brief includes those because the ticket AC is the contract. Confirm if any of the three should move.
+5. **Owner Portal columns.** Schema 3.12 extends `platform_staff` with Google allow-list fields and real owner emails. Those emails must not land in a public migration without an explicit owner decision. BE-1 should stop at section 3.2.
+6. **Public join-link vs closed tables.** Schema 3.1 says public lookup reads branding through a definer function. That function is BE-2. BE-1 should not add a public SELECT policy.
+7. **Staging drift prerequisite.** Staging was missing migration 101 on 2026-12-28. BE-1 must not be applied there first.
+8. **Unindexed FKs.** Advisor listed 112. BE-1 does not fix them, per the task rule.
+9. **Spec number vs board rule.** `docs/board.md` sets NNN to card number + 100. This brief uses 133 because `main`’s highest spec is 131 and this parallel brief was assigned +2. The board was unreachable, so the card number is unknown.
+10. **Repo owner name.** `CLAUDE.md` names the owner `jaqqqie`. This task names Juder Stidham as the approver and the person who applies migrations.
+
+---
+
+<!-- Below this line is the builder's working space. The user doesn't need to review it. -->
+
+## Work log
+
+- [x] Brief written for BE-1. No application code, no migration, no tests in this pull request.
+- [ ] Owner approval
+- [ ] Tests first, by a separate agent, after approval
+- [ ] Implementation migration and catalog/role-pin updates
+- [ ] Security review
+- [ ] Full `scripts/verify`
+- [ ] Juder merges, then Juder applies to staging
+
+### Changed after approval
+
+None yet.
+
+### Deferred
+
+- BE-2: derived theme, public branding route, admin branding PATCH
+- BE-3: workspaces and League Admin off
+- Owner Portal allow-list and sessions
+- Staging apply of migration 101, then of this migration, by Juder
+- Hosted Data API confirmation
+- Unindexed FK advisor items
