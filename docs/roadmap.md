@@ -18,9 +18,9 @@ The board says what is next and who has it (`docs/board.md`). This file keeps th
 
 ## Next
 
-### 7. UI rework: direction G, "Connected feel"
+### 7. UI rework
 
-Rebuild the app to `docs/design/2026-12-connected-feel/` (read `HANDOFF.md` first; the I-1 to I-10 screens arrived 2026-12-21 and cover the screens the first hand-off lacked). The hand-off's "Confirm" after an invite and its admin second sign-in step are gone since 6b/6c.
+**Target look since 2026-12-29: `docs/design.md`**, first built on Parent Home (`specs/060-home-new-look`). The board's cards set the order. The slices below were drawn for direction G (`docs/design/2026-12-connected-feel/`): use them for function, not look. The hand-off's "Confirm" after an invite and its admin second sign-in step are gone since 6b/6c.
 
 I-6 Account's "Unlock with Face ID" is 001's app unlock, not the second step: it stays. Older look decisions (Scoreboard, five tabs, the Manage tab) are superseded. One brief per slice, in order; each ends with a TestFlight build.
 
