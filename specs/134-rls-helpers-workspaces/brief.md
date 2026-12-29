@@ -8,6 +8,8 @@
 
 **Ticket:** BE-3. Pilot plan window Jan 3–4, 2027. Staging drift audit (Dec 28, 2026): rule 30 is not present live or in the repo; `authz.my_league_ids_with` and `authz.my_league_ids_holding` still grant League Admin.
 
+**Tech Lead (Dec 29, 2026):** where the blueprint is stale, the repo wins. Resolved decisions are written into this brief.
+
 ## Principles this change touches
 
 Confirmed from `docs/rules.md` v2.1.0:
@@ -23,91 +25,78 @@ A signed-in person can belong to more than one club and hold more than one role.
 
 ## Goal
 
-- Add the BE-3 `authz` helpers, hardened like the existing ones.
+- Add the BE-3 `authz` helpers, hardened like the existing ones. Use existing permission helpers. Do not restore `authz.is_org_admin` or any `_mfa` name.
 - Ship `GET /v1/me/workspaces` with the contract keys below, including badge counts.
-- Enforce access rule 30 in RLS and in the API: League Admin gets no rows, no writes, and no workspace league entry.
-- Keep team-role checks tied to an active assignment and an active membership (access rule 19, supporting).
+- Enforce access rule 30 in RLS and in the API: League Admin gets no league workspace, no league writes, and 403 `forbidden` on League Admin requests. A League Admin may still read their own `league_membership` row.
+- Keep team-role checks tied to an active assignment, an active membership, and a non-archived season (access rule 19, supporting).
 - Resolve organization from `:orgId` or from the referenced resource. A requested view role the caller does not hold grants nothing, and no target data is read before that check.
+- Pilot staff roles: Org Admin, Coach, Team Mom (`team_manager` from spec 133). Registrar is off. Treasurer login is off pending Juder Q29 (payment-link emails only). League invite accept is closed.
 
 ## Non-goals
 
 - Application screens (WEB-2, MOB-2). No web or mobile UI in this ticket.
-- `POST /v1/me/deep-links/resolve` as a shipped route: tickets assign that to BE-25; the pilot plan defers automatic deep-link role switching (BE-25, WEB-23, MOB-18). See FLAG FOR TECH LEAD.
+- `POST /v1/me/deep-links/resolve` as a shipped route: tickets assign that to BE-25; the pilot plan defers automatic deep-link role switching (BE-25, WEB-23, MOB-18). See remaining FLAG.
 - BE-1 schema (`slug`, branding tables, `platform_staff`) and BE-2 derived-branding computation.
 - Owner Portal, `authz.is_owner_portal()`, platform routes.
 - Enabling League Admin, BE-15, limited admin levels, or deleting `app.league_membership` rows.
 - Changing payload keys on the workspaces contract.
+- Adding `organization.status` / suspended. The pilot uses existing `approval` only.
+- FORCE ROW LEVEL SECURITY. `needs_mfa`. Recreating `authz.is_org_admin` or `*_mfa` helpers.
 
 ## Done when
 
-- A1. `GET /v1/me/workspaces` returns only the caller's organizations and only roles that caller holds. Payload keys match the contract below. Suspended organizations and ended memberships are omitted once those states exist.
-- A2. Badge counts: `roleContexts[].badgeCount` is distinct unread notices and unread chat messages visible in that organization and role; `organizations[].badgeCount` is the union without double-counting; `0` when nothing is unread.
-- A3. Helpers exist with the signatures in the plan: `authz.is_platform_owner()`, `authz.is_league_admin_for_org(p_org)`, `authz.has_team_role(p_team, p_role_key)`, `authz.is_game_sideline_assistant(p_event)`. Cross-org and cross-league isolation holds in pgTAP with two organizations.
-- A4. Access rule 30: League Admin-only user, and a League Admin who also holds another role and explicitly requests League Admin, get no database rows or writes and are denied by the API, separately for finance, refunds, settings and children's records, including direct league routes, exports and workspace lists. Independent club roles the same person holds still work.
-- A5. Pilot staff roles on the list are full Org Admin, Coach and Team Mom (`team_manager`); parents keep family access. Limited admin levels, League Admin, registrar, treasurer and other non-pilot staff roles do not appear as usable roles. Treasurer gets no login from this list.
-- A6. Unauthenticated callers get 401. A caller in org A cannot read org B through this list or through a resource path. An ended team assignment grants no access. A client-selected role the caller does not hold grants nothing. No `X-Org-Id` or `X-Active-Role` header is required or read.
-- A7. Deep-link rule for this ticket: any request that names a target organization, team or resource checks membership and held role before reading target rows. Failure returns a denial with no resource names or child data. (The dedicated resolve route is out of scope unless Tech Lead pulls BE-25 in.)
+- A1. `GET /v1/me/workspaces` returns only the caller's organizations and only roles that caller holds. Payload keys match the contract below. Ended memberships are omitted. Organizations with `approval = 'declined'` are omitted. There is no suspended status in the pilot.
+- A2. Badge counts use the minimal visibility rule in the plan. `organizations[].badgeCount` is the union without double-counting; `0` when nothing is unread.
+- A3. Helpers exist with the signatures in the plan: `authz.is_platform_owner()`, `authz.is_league_admin_for_org(p_org)`, `authz.has_team_role(p_team, p_role_key)`, `authz.is_game_sideline_assistant(p_event)`. `has_team_role` requires a non-archived season. Cross-org and cross-league isolation holds in pgTAP with two organizations.
+- A4. Access rule 30: League Admin-only user, and a League Admin who also holds another role and explicitly requests League Admin, get no league-area rows or writes. Same-tenant League Admin API requests return 403 `forbidden`. Cross-tenant or unknowable access stays 404 `not_found`. Independent club roles the same person holds still work. `GET /v1/me` returns `admin.leagueCount: 0`. Workspaces `leagues` is `[]`.
+- A5. Pilot staff roles on the list are full Org Admin, Coach and Team Mom (`team_manager`); parents keep family access. Limited admin levels, League Admin, registrar and treasurer do not appear as usable roles. Treasurer gets no login from this list.
+- A6. Unauthenticated callers get 401. A caller in org A cannot read org B through this list or through a resource path (404 `not_found`). An ended team assignment grants no access. A client-selected role the caller does not hold grants nothing. No `X-Org-Id` or `X-Active-Role` header is required or read.
+- A7. Deep-link rule for this ticket: any request that names a target organization, team or resource checks membership and held role before reading target rows. Cross-tenant failure is 404 `not_found` with no resource names or child data. Same-tenant role denial is 403 `forbidden`. (The dedicated resolve route stays BE-25.)
+- A8. League invite lookup, accept and decline are closed for the pilot. Existing `league_membership` rows stay. A League Admin can still SELECT their own membership row.
 
 ## Out of scope
 
 - Building or restyling S-01 / S-02.
 - `GET /v1/public/orgs/:slug/branding` and `PATCH /v1/admin/orgs/:orgId/branding` (BE-2).
-- Family Profile, notices pagination, home/actions (BE-16, BE-20).
-- Creating `app.game_sideline_assistant` (later ticket). The helper is still named in BE-3; see FLAG.
+- Family Profile routes themselves (BE-16). This ticket only adds the `forbidden` code those same-tenant denials will use.
+- Creating `app.game_sideline_assistant` or entitlement tables.
 - Applying migrations to staging or production. Owner only.
 
 ## What changes
 
-- **Data:** one migration after 133. New and replaced `authz` functions; League Admin helpers return empty; league RLS and league command functions stop granting access; optional indexes listed in the plan. No row deletes. `app.league_membership` stays.
-- **API:** `GET /v1/me/workspaces`. League routes deny League Admin. `GET /v1/me` `admin.leagueCount` becomes 0 while rule 30 is on. Contracts: new workspaces schema; add `forbidden` only if Tech Lead accepts that code (FLAG). No header-based org or role.
+- **Data:** one migration after 133. New and replaced `authz` functions; League Admin permission helpers return empty; league RLS stops granting league-area access; league invite accept/lookup/decline refuse. Optional indexes listed in the plan. No row deletes. `app.league_membership` stays. RLS stays enabled and not FORCE.
+- **API:** `GET /v1/me/workspaces`. League routes deny League Admin with 403 `forbidden` when the caller is a League Admin of that league; unknown or other-league ids stay 404 `not_found`. `GET /v1/me` `admin.leagueCount` is 0 while rule 30 is on. Contracts: new workspaces schema; add `forbidden` (403) for same-tenant role denials that drive a UI permission-denied state. No header-based org or role.
 - **Screens:** none.
 
 ## FLAG FOR TECH LEAD
 
-Repo conflicts. Payload keys on `GET /v1/me/workspaces` stay exactly as in `02-api-contracts.md`. These items need a decision before build:
+Resolved items are in the plan. These remain open:
 
-1. **Error code `forbidden`.** Blueprint permission-denied is HTTP 403 `forbidden`. Repo `packages/contracts/src/errors.ts` has no `forbidden`. Current gates use 404 `not_found` so existence stays hidden (`apps/api/src/db/queries/authz.ts`). Rule 30 tests in the ticket ask for 403 `forbidden`. Do not change workspaces payload keys. Decide 403 `forbidden` vs keep 404 `not_found` for League Admin and unheld roles.
-2. **`authz.is_org_admin(p_org)`.** Blueprint still calls it. Migration `20261202000046_46_drop_role_checks.sql` dropped it. ADR 0015: every check names a permission. Plan uses `authz.has_permission` / `holds_permission` and does not restore `is_org_admin`.
-3. **League helper names in schema 3.17.** Rule 30 lists `authz.my_admin_area_league_ids_mfa`. Migration 82 dropped that function and added `authz.my_admin_area_league_ids()`. Plan shuts down the live names.
-4. **Own `league_membership` row.** Policy `league_membership_select` lets `adult_id = current_adult_id()` read the caller's own row even without `league_admins.read`. Rule 30 says deny every League Admin request. Plan hides league-area reads; confirm whether the caller's own membership row must also return 0 rows during the pilot.
-5. **League invite accept during the pilot.** `app.accept_league_invite` is executable by `authenticated`. Accepting writes a membership. Plan: keep the row write only if Tech Lead wants invites to accumulate for after the pilot; otherwise refuse accept/lookup for league invites until League Admin is enabled. Membership rows already stored are kept either way.
-6. **Workspaces `leagues` array.** Contract example includes `{ "role": "league_admin" }`. Rule 30 workspace lists must not offer League Admin. Plan keeps the `leagues` key and returns `[]` during the pilot.
-7. **Branding object.** Workspaces `branding` matches the public branding payload, including `derived.{light,dark}`. That cache is BE-2. BE-3 depends on BE-1 only. Confirm BE-3 waits for BE-2, or returns branding fields BE-1 can fill and BE-2 later completes, without renaming keys.
-8. **`slug`.** Workspaces returns `slug`. Column is BE-1 (spec 133). BE-3 build starts after 133 merges.
-9. **`isPlatformOwner`.** Helper needs `app.platform_staff` from 133. Later schema also requires Google allow-list and `authz.has_verified_owner_session()`. Owner Portal is deferred. Plan: `isPlatformOwner` is true only for an active `platform_staff` row; it grants no club data.
-10. **`entitlements`.** Contract lists `core.unlimited` and `addon.equipment_uniforms`. Tables `app.org_entitlement` / `app.addon_catalog` are not in the repo. Plan returns `[]` until those tables exist, keeping the key. Confirm.
-11. **`sidelineAssistantAssignments`.** Contract requires the key. Table `app.game_sideline_assistant` is not in the repo. Plan returns `[]` and, if the helper is created now, a stub that returns false until the table exists. Confirm stub vs defer the helper.
-12. **Suspended organizations.** Workspaces omit suspended orgs. `app.organization` has `approval` (`waiting`/`approved`/`declined`), not `status` `active`/`suspended`. Plan omits nothing for suspension until a status column exists; confirm whether `waiting`/`declined` orgs are listed.
-13. **Parent is not a membership.** Repo parents are guardians. Contract role key is `parent`. Plan derives `parent` from active guardianship plus an active registration in that org.
-14. **`team_manager`.** Team Mom role is seeded in BE-1. Repo roles today: `org_admin`, `coach`, `registrar`, `treasurer`, `league_admin`.
-15. **Registrar and treasurer.** BE-3 AC (packets 6–7) disables non-pilot staff roles in API and RLS. Existing tests expect registrar season reads and treasurer denials on commands they do not hold. Confirm BE-3 turns those roles off now, or BE-17 owns treasurer (rule 20) and registrar.
-16. **Deep-link endpoint.** User scope for this brief includes deep-link auto role switch with no data fetched before the role check. Ticket BE-25 owns `POST /v1/me/deep-links/resolve`. Pilot plan section 6 defers BE-25. Plan keeps the pre-fetch denial rule on BE-3 helpers and existing resource routes; the resolve route stays BE-25 unless you pull it in. Contract for that route is copied below so the rule is visible.
-17. **`has_team_role` season check.** Blueprint helper checks active assignment, active membership and non-archived team. Existing `authz.my_team_ids_with` also requires a non-archived season. Plan keeps the season check.
-18. **Existing league tests.** pgTAP `110_no_second_step.sql` and API `league-isolation.test.ts` (and others) expect a League Admin to read their league. Rule 30 will fail those tests until the tests-first agent rewrites them to expect denial. That rewrite is in scope for the test agent, not a silent skip.
-19. **`GET /v1/me` `admin.leagueCount`.** Driven by `authz.my_league_area_ids()`. After rule 30 it must be 0 for a League Admin. Confirm that `GET /v1/me` stays otherwise unchanged.
-20. **Migration number.** Next file on `main` is 102. Spec 133 may take 102. Assign the BE-3 migration number after 133 lands.
-21. **Badge visibility by role.** Contract: parent badge includes only that parent's family and teams. Org Admin vs Coach vs Team Mom unread sets are not fully specified. Confirm the visibility rule per role before the test agent pins counts.
-22. **Unauthenticated vs no profile.** `GET /v1/me` is open without a profile. Workspaces is not on that allow-list, so a signed-in user with no profile currently gets 409 `profile_required`. Confirm workspaces stays behind the profile gate.
+1. **Branding object.** Workspaces `branding` includes `derived.{light,dark}`, which BE-2 computes. BE-3 depends on BE-1 (spec 133) only. Confirm whether BE-3 waits for BE-2, or returns branding fields 133 can fill without renaming keys.
+2. **Deep-link endpoint.** Ticket BE-25 owns `POST /v1/me/deep-links/resolve`. The pilot plan defers BE-25. This brief keeps the pre-fetch denial rule on BE-3 helpers and existing resource routes. Confirm the resolve route stays out of BE-3.
+3. **Migration number.** Next file on `main` is 102. Spec 133 may take 102. Assign the BE-3 migration number after 133 lands.
+4. **Profile gate.** `GET /v1/me` is open without a profile. Workspaces is not on that allow-list, so a signed-in user with no profile currently gets 409 `profile_required`. Confirm workspaces stays behind the profile gate.
+5. **`isPlatformOwner`.** The helper needs `app.platform_staff` from 133. Later schema also requires a Google allow-list and `authz.has_verified_owner_session()`. Owner Portal is deferred. Plan: true only for an active `platform_staff` row; it grants no club data. Confirm that is enough for the pilot flag.
 
 ## Open questions
 
-Only the owner must answer these (also listed as FLAGs above):
+Only the owner must answer these:
 
-1. League Admin denial: 403 `forbidden` (blueprint / ticket) or 404 `not_found` (current API)?
-2. During the pilot, may a League Admin still accept a league invite and still read their own `league_membership` row?
-3. Does BE-3 wait for BE-2 before returning `branding.derived`?
-4. Do registrar and treasurer lose access in BE-3, or only League Admin and the four limited admin levels?
-5. Pull `POST /v1/me/deep-links/resolve` into BE-3, or leave it on BE-25 as the pilot plan says?
+1. Does BE-3 wait for BE-2 before returning `branding.derived`?
+2. Leave `POST /v1/me/deep-links/resolve` on BE-25?
+3. Keep workspaces behind the existing profile gate (409 `profile_required`)?
+
+Juder Q29 still decides treasurer after the pilot. For this ticket, treasurer login stays off.
 
 ## Plan
 
-**Approach.** One migration shuts League Admin at the helper layer so every policy and command that calls those helpers fails closed. New helpers follow ADR 0002: `STABLE SECURITY DEFINER`, `SET search_path = ''`, live reads, no JWT role cache. `GET /v1/me/workspaces` runs as the caller through `asUser()`, same as other `/v1/me` routes. Organization is never taken from a header. Existing permission helpers stay. No client writes. No PostgREST.
+**Approach.** One migration shuts League Admin at the helper layer so every policy and command that calls those helpers fails closed. New helpers follow ADR 0002: `STABLE SECURITY DEFINER`, `SET search_path = ''`, live reads, no JWT role cache. `GET /v1/me/workspaces` runs as the caller through `asUser()`, same as other `/v1/me` routes. Organization is never taken from a header. Existing permission helpers stay (`has_permission`, `holds_permission`, `my_org_ids_with`, `my_admin_area_org_ids`, `my_admin_area_league_ids`, `my_team_ids_with`). No `authz.is_org_admin`, no `_mfa` names, no `needs_mfa`. No client writes. No PostgREST. RLS stays enabled and not FORCE.
 
-**Not built:** screens, branding editor, Owner Portal, League Admin enablement, deep-link resolve route (unless question 5 says otherwise).
+**Not built:** screens, branding editor, Owner Portal, League Admin enablement, deep-link resolve route, entitlement tables, sideline-assistant table, suspended-org status.
 
 ### Migration / function outline
 
-File name: assigned after spec 133 (FLAG 20). Bodies copied from live `pg_get_functiondef` where a function is replaced.
+File name: assigned after spec 133. Bodies copied from live `pg_get_functiondef` where a function is replaced.
 
 **New helpers** (all `language sql stable security definer set search_path = ''`):
 
@@ -122,10 +111,10 @@ authz.is_league_admin_for_org(p_org uuid) returns boolean
 
 authz.has_team_role(p_team uuid, p_role_key text) returns boolean
 -- active team_assignment for current adult, matching role_key, ended_at is null, status = 'active',
--- membership active, team not archived, season not archived (FLAG 17).
+-- membership active, team not archived, season not archived.
 
 authz.is_game_sideline_assistant(p_event uuid) returns boolean
--- FLAG 11: stub select false until app.game_sideline_assistant exists.
+-- stub: select false until app.game_sideline_assistant exists.
 ```
 
 **Replace league helpers so they grant no League Admin access** (keep signatures):
@@ -135,39 +124,56 @@ authz.is_game_sideline_assistant(p_event uuid) returns boolean
 - `authz.has_league_permission(p_league uuid, p_permission app.permission_key) returns boolean` → false
 - `authz.holds_league_permission(p_league uuid, p_permission app.permission_key) returns boolean` → false
 - `authz.my_league_area_ids() returns setof uuid` → empty set
-- `authz.my_admin_area_league_ids() returns setof uuid` → only leagues of orgs in `authz.my_admin_area_org_ids()` (club admin who is not a League Admin still sees the league row the current policy already allows through org admin area). Drop the `my_league_ids_with('league.read')` union.
+- `authz.my_admin_area_league_ids() returns setof uuid` → only leagues of orgs in `authz.my_admin_area_org_ids()`. Drop the `my_league_ids_with('league.read')` union. Do not recreate `my_admin_area_league_ids_mfa`.
 
 **SECURITY DEFINER vs INVOKER, and search_path.**
 
-- Every `authz.*` helper above: `SECURITY DEFINER`, `STABLE`, `SET search_path = ''`. Same as ADR 0002 and migration 59. `REVOKE ALL` from `public`, `anon`; `GRANT EXECUTE` to `authenticated`, `api_service` only where the API or a policy must call it. `is_league_admin_for_org` may stay executable by `authenticated` and still return false.
+- Every `authz.*` helper above: `SECURITY DEFINER`, `STABLE`, `SET search_path = ''`. Same as ADR 0002 and migration 59. `REVOKE ALL` from `public`, `anon`; `GRANT EXECUTE` to `authenticated` where the API or a policy must call it.
 - Workspaces read: prefer `SECURITY INVOKER` SQL in the API transaction as `authenticated`, so RLS still applies. If branding or derived rows are not selectable by a member, add one `app.my_workspaces()` **`SECURITY DEFINER`** read with `search_path = ''` that returns only the caller's organizations and the branding columns the contract names. It must not return another adult's roles.
-- League command functions (`app.league_admins`, `app.league_member_orgs`, `app.league_activity`, `app.accept_league_invite`, lookups): remain `SECURITY DEFINER` with `search_path = ''`. After helper shutdown they return no rows or refuse, per FLAG 5.
-- No helper is `SECURITY INVOKER` if it must read `app.platform_staff` or branding tables the caller cannot select. Catalog guard: every `SECURITY DEFINER` function keeps `search_path = ''`.
+- League command functions (`app.league_admins`, `app.league_member_orgs`, `app.league_activity`, `app.accept_league_invite`, `app.lookup_league_invite`, `app.decline_league_invite`): remain `SECURITY DEFINER` with `search_path = ''`. After helper shutdown they return no league-area rows. Accept, lookup and decline refuse for the pilot.
+- Catalog guard: every `SECURITY DEFINER` function keeps `search_path = ''`.
 
 **Policies.**
 
-- Inventory every policy, view and function that reads `app.league_membership` or calls a league helper (schema 3.17). After the helper change, League Admin SELECT on `app.league`, league activity, member-org lists and any future finance/settings/children policies that OR in `is_league_admin_for_org` yield no League Admin access.
+- Inventory every policy, view and function that reads `app.league_membership` or calls a league helper. After the helper change, League Admin SELECT on `app.league`, league activity, member-org lists and any finance/settings/children path that would have used League Admin yield no League Admin access.
 - `league_select` today: `id in (select authz.my_admin_area_league_ids())`. After the change, League Admin-only users see no league row through `league.read`. Org admins still see their club's league through admin-area orgs.
-- `league_membership_select`: FLAG 4.
-- No new table in BE-3 unless Tech Lead adds entitlements here. Existing tables keep RLS on. Direct writes stay revoked.
-- FORCE ROW LEVEL SECURITY: repo does not use it today; do not add it in this ticket unless the owner asks.
+- `league_membership_select`: keep `adult_id = (select authz.current_adult_id())` so a League Admin can still read their own row. The `league_admins.read` branch grants nothing while `my_league_ids_with` is empty.
+- No new table in BE-3. Existing tables keep RLS on, not FORCE. Direct writes stay revoked.
 
-**Indexes** (add only if missing; existing ones already cover the common lookups):
+**Indexes** (add only if missing):
 
-- Keep: `membership_active_by_adult (adult_id, organization_id) where status = 'active'`; `team_assignment_active_by_adult (adult_id) where status = 'active'`; `team_assignment_active_by_team`; `league_membership_active_by_adult`; `notice_by_recipient`; `notice_by_org`; `notice_unread_urgent`.
+- Keep: `membership_active_by_adult`; `team_assignment_active_by_adult`; `team_assignment_active_by_team`; `league_membership_active_by_adult`; `notice_by_recipient`; `notice_by_org`; `notice_unread_urgent`.
 - Add if the workspaces query needs it: `team_assignment (adult_id, team_id, role_key) where status = 'active'`.
 - Badge counts: unread notices `(recipient_adult_id, organization_id) where read_at is null` if the planner needs it; chat unread already keyed by `chat_room_state (team_id, adult_id)`.
 
 **Role list rules for workspaces.**
 
-- Include org if the caller has an active membership or active team assignment, or is an active guardian of a child with an active registration in that org.
-- `roles`: held keys only. Map Team Mom to `team_manager`. Include `parent` when FLAG 13 holds. Omit `league_admin`, limited admin levels, `registrar`, `treasurer` while those roles are off (FLAG 15).
-- `teamAssignments`: active assignments only.
-- Omit ended memberships. Treasurer: no login from this list.
+- Include org if the caller has an active membership or active team assignment, or is an active guardian of a child with an active registration in that org. Omit `approval = 'declined'`. No suspended column.
+- `roles`: held keys only. Map Team Mom to `team_manager`. Include `parent` from active guardianship plus an active registration in that org. Omit `league_admin`, limited admin levels, `registrar`, `treasurer`.
+- `teamAssignments`: active assignments only, non-archived team and season.
+- `entitlements`: `[]` until entitlement tables exist. Keep the key.
+- `sidelineAssistantAssignments`: `[]`. Keep the key.
+- `leagues`: `[]`. Keep the key.
+- Treasurer: no login from this list.
+
+**Badge visibility (minimal).**
+
+- Count only unread notices and unread chat messages the caller can already read under existing RLS.
+- Parent: only that parent's family and teams in that org.
+- Coach and Team Mom: only their assigned teams in that org.
+- Org Admin: notices and chat the admin can already read in that org.
+- `organizations[].badgeCount` is the union of those items, without double-counting.
+
+**Errors.**
+
+- Cross-tenant or unknowable access: 404 `not_found`. Existence stays hidden.
+- Same-tenant role denial with a UI permission-denied state: 403 `forbidden`. Add `forbidden` to `packages/contracts` (`API_ERROR_CODES`, status 403). Use it for: Org Admin on Family Profile (BE-16 will call it), non-admins on Settings, League Admin in the pilot.
+- Unauthenticated: 401 `unauthenticated`.
+- Existing 403 codes `not_managing` and `not_admin` stay.
 
 **Org resolution.** New routes use `:orgId`. Existing routes (`/v1/teams/:teamId/...`, `/v1/children/:childId/...`, chat by team) keep their paths; the server loads the resource, then checks access. Ignore `X-Org-Id` and `X-Active-Role` if a client sends them.
 
-**Requested view role.** Where an endpoint accepts `role` or `asRole`, the caller must hold that role in the resolved organization. Check before reading the view's data.
+**Requested view role.** Where an endpoint accepts `role` or `asRole`, the caller must hold that role in the resolved organization. Check before reading the view's data. Same-tenant unheld role: 403 `forbidden`. Other org: 404 `not_found`.
 
 ### Exact endpoint contract (copied from 02-api-contracts.md; keys unchanged)
 
@@ -495,14 +501,14 @@ authz.is_game_sideline_assistant(p_event uuid) returns boolean
 
 #### Workspaces, badges and deep links (same source; behaviour for badges)
 
-`GET /v1/me/workspaces` supports the **Organizations** section of the mobile Switch Role sheet (S-01). It returns only active organizations where the signed-in user has a current membership or team assignment, and only that user's roles in each organization. Suspended organizations and ended memberships are omitted. No login is issued for a Treasurer.
+`GET /v1/me/workspaces` supports the **Organizations** section of the mobile Switch Role sheet (S-01). It returns only organizations where the signed-in user has a current membership or team assignment, and only that user's roles in each organization. Declined organizations and ended memberships are omitted. No login is issued for a Treasurer. During the pilot, `leagues` is `[]`, `entitlements` is `[]`, and `sidelineAssistantAssignments` is `[]`. Keys stay as in the example above.
 
-- `roleContexts[].badgeCount` is the number of distinct unread notices and unread chat messages visible to the user in that organization and role. A parent badge includes only that parent's family and teams.
+- `roleContexts[].badgeCount` is the number of distinct unread notices and unread chat messages visible to the user in that organization and role, using the minimal visibility rule above. A parent badge includes only that parent's family and teams.
 - `organizations[].badgeCount` counts the union of those unread items across the user's roles, without double-counting an item visible in more than one role. Return 0 when there is nothing unread. Clients may display counts above 99 as "99+".
 - Refresh after switching, reading a notice or chat message, or receiving a live chat or notice update.
 - Switching organizations clears the previous organization's in-memory screen data and opens For You for the selected role. Platform Owner is not a mobile role.
 
-`POST /v1/me/deep-links/resolve` must complete before the client loads the target screen or displays cached target data.
+`POST /v1/me/deep-links/resolve` must complete before the client loads the target screen or displays cached target data. That route stays BE-25. BE-3 still requires the role check before any target read.
 
 Request:
 ```json
@@ -529,18 +535,18 @@ Response `200`:
 - The server derives the roles allowed for `screenId` from its own screen-to-role rules and checks membership and team scope. It reads only the identifiers needed for this authorization check.
 - If the current organization and role can open the target, keep them and return `needsRoleSwitch: false` and `toast: null`. Otherwise, if the user holds an allowed role for that target, return that role with `needsRoleSwitch: true`. If several roles qualify, use a fixed order: `coach`, `team_manager`, `parent`, `org_admin`, considering only roles allowed for that screen. For an organization-wide screen, the toast uses the organization name instead of a team name.
 - Only after a successful response does the client switch context, show the toast and fetch the screen. Every subsequent target request uses the returned organization or target resource in its path, passes the returned role where that endpoint accepts a view parameter, and checks access again.
-- If the user lacks the role or access, or the organization is suspended or unknown, return 403 `forbidden` with the generic message "You don't have access to this page." Show Permission-Denied with **Back to Home**, which opens the user's own For You (or the signed-in no-organization screen). Do not fetch, prefetch or reveal target content, and do not cache this response.
+- If the user lacks the role in an organization they belong to, return 403 `forbidden` with the generic message "You don't have access to this page." Cross-tenant or unknown targets stay 404 `not_found`. Do not fetch, prefetch or reveal target content, and do not cache this response.
 - Signed-out users sign in first, then repeat the same resolution step. Owner Portal links are web-only.
 
-E001: `GET /v1/me/workspaces` — Signed in — Returns only the caller's active organizations with a badge count for each organization and role. Only the caller's roles, with `contextLabel`, branding and `sidelineAssistantAssignments: [{eventId, teamId, startsAt}]`. Sideline Assistant is a per-game assignment, not a switchable role.
+E001: `GET /v1/me/workspaces` — Signed in — Returns only the caller's organizations with a badge count for each organization and role. Only the caller's roles, with `contextLabel`, branding and `sidelineAssistantAssignments: [{eventId, teamId, startsAt}]`. Sideline Assistant is a per-game assignment, not a switchable role. Pilot values for `leagues`, `entitlements` and `sidelineAssistantAssignments` are empty arrays.
 
-E002: `POST /v1/me/deep-links/resolve` — Signed in — Auto-switch when the caller holds an allowed role; otherwise generic 403 `forbidden`. Client loads no target data before success. (BE-25 unless pulled in.)
+E002: `POST /v1/me/deep-links/resolve` — Signed in — Auto-switch when the caller holds an allowed role; otherwise denial with no target data. Client loads no target data before success. (BE-25.)
 
-**Errors for workspaces (from API section 2, pending FLAG 1 and 22):** 401 `unauthenticated`; 409 `profile_required` if the profile gate stays; denial with no org payload.
+**Errors for workspaces:** 401 `unauthenticated`; 409 `profile_required` if the profile gate stays; 404 `not_found` for cross-tenant or unknowable access; denial with no org payload.
 
 ### How each touched rule is kept
 
-- **I:** helpers + RLS; two-org fixtures; League Admin is not a cross-org grant; workspaces never lists another user's clubs.
+- **I:** permission helpers + RLS; two-org fixtures; League Admin is not a cross-org grant; workspaces never lists another user's clubs.
 - **II:** workspaces fields are org identity, branding, roles, team names, badge counts. No medical, address, document or payment fields. API logs no response bodies with personal data.
 - **IV:** no audit row is updated or deleted. League membership history stays.
 - **XII:** no background-check table is added or opened. League Admin cannot read another club's compliance rows.
@@ -549,36 +555,47 @@ E002: `POST /v1/me/deep-links/resolve` — Signed in — Auto-switch when the ca
 
 pgTAP and API. Fixtures: at least two organizations; include a standalone org (`league_id` null) and two leagues where useful. Do not pin whole lists.
 
+**Rewrite existing League Admin tests to expect denial.** The tests-first agent updates files that currently expect a League Admin to read a league, including at least: pgTAP `075_league_invites.sql`, `076_league_isolation.sql`, `077_league_scope_guards.sql`, `110_no_second_step.sql`; API `league-isolation.test.ts`, `league-admin.test.ts`, `no-second-step.test.ts`, and any other file whose League Admin assertion still expects a successful league read. Isolation files that already expect a League Admin to see nothing of club data stay as denial tests. Invite-accept tests expect league invite accept to fail.
+
 **pgTAP**
 
 - Helpers: signatures, `prosecdef`, `search_path = ''`, grants; `is_league_admin_for_org` false for member-club org, other league, independent org.
-- League helpers return empty / false for an active League Admin.
-- `has_team_role`: true for active coach on own team; false after assignment end, membership end, archived team, other org's team, wrong role key.
-- Cross-tenant: League Admin of league A, League Admin of league B, org admin A, coach A, Team Mom A (once seeded), parent A, registrar/treasurer as decided, outsider, `anon`. Each persona × league tables and a sample of club tables (season, membership, child, fees): League Admin gets 0 rows / no write.
+- League permission helpers return empty / false for an active League Admin. `my_admin_area_league_ids` still returns a club admin's league through org admin area.
+- League Admin can SELECT their own `league_membership` row and cannot SELECT another adult's league membership through `league_admins.read`.
+- `has_team_role`: true for active coach on own team; false after assignment end, membership end, archived team, archived season, other org's team, wrong role key.
+- Cross-tenant: League Admin of league A, League Admin of league B, org admin A, coach A, Team Mom A (once 133 seeds `team_manager`), parent A, registrar, treasurer, outsider, `anon`. Each persona × league tables and a sample of club tables (season, membership, child, fees): League Admin gets 0 league-area rows / no write. Registrar and treasurer get no usable staff access.
 - League Admin who is also org admin of club A: club A access remains; league routes still deny; club B still denied.
-- Catalog guards still pass.
+- League invite accept/lookup/decline refuse.
+- Catalog guards still pass. RLS remains enabled and not FORCE. No `needs_mfa` checks return.
 
 **API**
 
 - Unauthenticated `GET /v1/me/workspaces` → 401.
 - Each allowed role: parent, org_admin, coach, team_manager — list contains only held roles; badge keys present.
-- Multi-org user: two orgs, different roles; list has both; org B resource path as org A user denied; no data from the other org in the list.
-- League Admin denied: league-only user and dual-role user requesting League Admin; `/v1/admin/leagues`, `/v1/admin/leagues/:leagueId`, activity, listing; finance, refunds, settings, children's records; workspaces `leagues` is `[]`; `GET /v1/me` `leagueCount` is 0.
-- Cross-organization resource access denied.
-- Requested view role not held: denied, no target payload.
+- Multi-org user: two orgs, different roles; list has both; org B resource path as org A user → 404 `not_found`; no data from the other org in the list.
+- League Admin denied: league-only user and dual-role user requesting League Admin; `/v1/admin/leagues`, `/v1/admin/leagues/:leagueId`, activity, listing → 403 `forbidden` when the caller is a League Admin of that league; other-league or unknown id → 404 `not_found`. Finance, refunds, settings, children's records denied. Workspaces `leagues` is `[]`. `GET /v1/me` `leagueCount` is 0.
+- Registrar and treasurer: no usable staff access; treasurer cannot use this list as a login.
+- Cross-organization resource access → 404 `not_found`.
+- Same-tenant requested view role not held → 403 `forbidden`, no target payload.
 - Headers `X-Org-Id` / `X-Active-Role` ignored.
 - Ended assignment: team disappears from `teamAssignments` and coach routes deny.
+- `entitlements` and `sidelineAssistantAssignments` are `[]`.
 
 ### Security-review checklist
 
-- [ ] League helpers fail closed; no remaining policy reads `league_membership` for authorization without going through a helper that returns empty.
+- [ ] League permission helpers fail closed; league-area policies do not grant League Admin access.
+- [ ] Own `league_membership` SELECT does not open league-area reads or other members' rows.
 - [ ] `SECURITY DEFINER` functions have `search_path = ''`; `anon` cannot execute them.
+- [ ] No `authz.is_org_admin` or `_mfa` helpers reintroduced. No `needs_mfa` gates.
+- [ ] RLS enabled, not FORCE, matching the repo.
 - [ ] Workspaces definer read, if any, cannot be used to list another adult's orgs or roles.
 - [ ] No `X-Org-Id` / `X-Active-Role` trust.
-- [ ] Denial responses contain no child, team or foreign-org data.
+- [ ] 404 responses contain no child, team or foreign-org data. 403 `forbidden` is used only for same-tenant role denials.
 - [ ] Role check happens before target reads (deep-link rule).
 - [ ] Dual-role League Admin cannot escalate by requesting League Admin.
 - [ ] Independent club (`league_id` null) stays invisible to every League Admin.
+- [ ] League invite accept is closed.
+- [ ] Registrar and treasurer cannot use staff access during the pilot.
 - [ ] Logs and errors contain no tokens, emails, phones or child fields.
 - [ ] No service-role SQL. No PostgREST.
 - [ ] `platform_staff` read does not grant club data.
@@ -589,14 +606,14 @@ pgTAP and API. Fixtures: at least two organizations; include a standalone org (`
 - This brief-only pull request: `scripts/verify --quick` (docs/specs only).
 - After approval, tests first, then build: `scripts/verify --quick` during work.
 - Full lane done: one full `scripts/verify` (Docker; phone flows need a simulator). `VERIFY_E2E=0` is not green. Report which tier ran.
-- pgTAP: `supabase test db` via verify. API: new `workspaces.test.ts` and league-denial cases, `// areas:` line 1; map new files in `e2e/selection/areas.ts`.
+- pgTAP: `scripts/db test` via verify. API: new `workspaces.test.ts` and league-denial cases, `// areas:` line 1; map new files in `e2e/selection/areas.ts`.
 
 ### Rollout
 
 1. Owner approves this brief.
-2. Spec 133 (BE-1) merges first. BE-2 if FLAG 7 requires derived branding.
-3. Tests-first agent writes pgTAP + API tests; they fail.
-4. Builder adds migration, contracts, route, league denial; existing league tests updated only as the new tests require.
+2. Spec 133 (BE-1) merges first. BE-2 if remaining FLAG 1 requires derived branding.
+3. Tests-first agent writes pgTAP + API tests and rewrites existing League Admin tests to expect denial; they fail.
+4. Builder adds migration, contracts (`forbidden` + workspaces), route, league denial, registrar/treasurer off, league invite accept closed.
 5. Security review, then full `scripts/verify`.
 6. Owner merges. Owner applies the migration to staging through the normal process. This agent does not touch remote databases.
 7. League Admin membership rows remain for a later post-pilot migration. Do not auto-enable League Admin.
@@ -609,10 +626,12 @@ pgTAP and API. Fixtures: at least two organizations; include a standalone org (`
 ## Work log
 
 - [x] Brief written (brief-only pull request; no application code, no migration)
+- [x] Tech Lead resolutions written in (Dec 29, 2026); resolved flags removed
 
 ### Changed after approval
 
 ### Deferred
 
-- BE-25 deep-link resolve route, unless the owner pulls it into this ticket.
+- BE-25 deep-link resolve route.
 - Post-pilot League Admin (BE-15).
+- Treasurer after Juder Q29.
