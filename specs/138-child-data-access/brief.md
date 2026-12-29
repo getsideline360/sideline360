@@ -19,7 +19,7 @@ Hiding a control in the app does not complete a rule. A rule is done only when p
 | Principle | Why this change touches it | How the plan keeps it |
 |---|---|---|
 | **I. Tenant Isolation** | Every children's-data table needs RLS that calls shared `authz` functions. A persona × table matrix must prove org A cannot read or change org B's rows. | Checks use the existing permission helpers. The matrix uses two clubs. Child rows have no `organization_id` (ADR 0002). Club access is the recorded registration grant (ADR 0016). Cross-tenant checks go through guardianship plus that grant. |
-| **II. Data Minimization and the Sensitivity Split** | Family details, medical notes, addresses, documents, birth dates and background-check status are sensitive. Coaches and volunteers cannot read those tables unless a spec names the need. Personal data must not appear in logs. | Rule 29 keeps family details on the linked guardians. Coach emergency reads stay on the existing audited opening (048). Team Mom, League Admin and other parents get negative tests. Logs keep the existing allowlist. |
+| **II. Data Minimization and the Sensitivity Split** | Family details, medical notes, addresses, documents, birth dates and background-check status are sensitive. Coaches and volunteers cannot read those tables unless a spec names the need. Personal data must not appear in logs. | Rule 29 keeps family details on the linked guardians. Coach emergency reads stay on the existing audited opening (048). Team Manager, League Admin and other parents get negative tests. Logs keep the existing allowlist. |
 | **IV. Append-Only Audit** | Rule 21 requires each manual clearance set or revoke to be logged. | Clearance tests, once those tables exist, assert one audit row per set and per revoke, with actor and time, and no report contents. Application roles still cannot update or delete audit rows. |
 | **XII. Background Checks Stored as Status Only** | Rule 21 is the clearance rule. The product stores status, provider reference and dates, never the report. | The clearance cells read status only. No test fixture stores a report body. |
 
@@ -52,9 +52,9 @@ After approval and the later build of this foundation:
 
 - A1. The owner has approved this brief. Until then the branch contains only `specs/138-child-data-access/brief.md`.
 - A2. After approval, a separate agent writes the tests in the matrix below first. If a new test fails against today's code, stop, report it to the owner, and open a separate card for it. Do not change the test or the product to make that failure pass inside this brief.
-- A3. Rule 29: any linked guardian, managing or added, can read and edit the child's details, including emergency contacts. Anyone who is not a guardian of that child, including Coach, Team Mom, Org Admin, League Admin, an unlinked parent and a parent whose link ended, gets 404 `not_found` on the child routes. A database check shows each adult reads only their own `app.consent_event` rows. Any linked guardian who registers the child signs that child's waivers.
+- A3. Rule 29: any linked guardian, managing or added, can read and edit the child's details, including emergency contacts. Anyone who is not a guardian of that child, including Coach, Team Manager, Org Admin, League Admin, an unlinked parent and a parent whose link ended, gets 404 `not_found` on the child routes. A database check shows each adult reads only their own `app.consent_event` rows. Any linked guardian who registers the child signs that child's waivers.
 - A4. Rule 30, after spec **137**: a League Admin receives no children's-data rows. Child routes still answer 404 `not_found`. A League Admin who is also a linked parent keeps only that parent's access on a child route.
-- A5. Rule 21, once the clearance tables exist: only that club's Org Admin can set or revoke a background-check mark and a certification mark; each of the four actions writes an audit row; Coach, Team Mom, League Admin, Parent and the other club's Org Admin are denied.
+- A5. Rule 21, once the clearance tables exist: only that club's Org Admin can set or revoke a background-check mark and a certification mark; each of the four actions writes an audit row; Coach, Team Manager, League Admin, Parent and the other club's Org Admin are denied.
 - A6. Cross-tenant: for every table marked in scope, each matrix role in club A reads zero of club B's rows and cannot write them. The API answer is 404 `not_found`.
 - A7. All 30 rules appear in the status list, each marked covered now, ready for a named ticket, or waiting on an open question written in plain words.
 - A8. The security-review checklist is filled in the later implementation pull request. `scripts/verify` (full) is the pass for that build. This brief pull request changes only the brief.
@@ -99,7 +99,7 @@ A denial body contains no child field. Child routes do not look up a child's reg
 - Any linked guardian can view and edit a child's emergency contacts.
 - Any linked guardian who registers the child signs that child's waivers, consistent with `app.register_child`, `app.save_waiver_signatures` and rule V.
 - The API has no per-request role. Access is whatever the signed-in account holds.
-- Roles in migrations today: `org_admin`, `coach`, `registrar`, `treasurer`, `league_admin`. Team Mom is `team_manager`, seeded in spec **136**.
+- Roles in migrations today: `org_admin`, `coach`, `registrar`, `treasurer`, `league_admin`. Team Manager is `team_manager`, seeded in spec **136**.
 - Signed waivers live in Postgres (`app.waiver_file.bytes`). Coach emergency details are `POST /v1/emergency/details` and `POST /v1/emergency/openings`.
 - Request logs allow only `requestId`, `method`, route pattern, `status`, `durationMs`, `adultId` and `error.code`.
 
@@ -158,17 +158,17 @@ Status is for **this foundation**, not a claim that the rule is already enforced
 | Rule | Required access rule | Status |
 |---|---|---|
 | 1 | A coach sees only athletes currently on their own team, even when a sibling is on another team. | Ready for the roster ticket |
-| 2 | Team Mom never receives medical information, documents, signed waivers or coach notes. | Ready for the roster ticket. Spec **136** must seed `team_manager` without `own_team_emergency.read`, because that permission is the coach emergency read of health notes. Document tests wait on the open document question below. |
-| 3 | Team Mom's family view lists only athletes on her own team. | Ready for the roster ticket |
-| 4 | Family payments and balances are visible only to club admins and the family itself; coaches and Team Mom never receive them. | Ready for the payments ticket. Cross-tenant denial on `app.card_payment` and `app.fee_mark` is covered now. |
+| 2 | Team Manager never receives medical information, documents, signed waivers or coach notes. | Ready for the roster ticket. Spec **136** must seed `team_manager` without `own_team_emergency.read`, because that permission is the coach emergency read of health notes. Document tests wait on the open document question below. |
+| 3 | Team Manager's family view lists only athletes on her own team. | Ready for the roster ticket |
+| 4 | Family payments and balances are visible only to club admins and the family itself; coaches and Team Manager never receive them. | Ready for the payments ticket. Cross-tenant denial on `app.card_payment` and `app.fee_mark` is covered now. |
 | 5 | A parent can open only children linked to that parent. No role can open another child's medical or insurance details by changing the address. | **Covered now** on existing child and details routes. Document tests wait on the open document question below. |
 | 6 | Children's documents and staff certificates are stored privately on the server and are never bundled into web code or saved in the browser. | Ready for the documents ticket. Waiting on the open document question below. |
-| 7 | Parents and Team Mom never see play counts. | Ready for the game-day ticket |
+| 7 | Parents and Team Manager never see play counts. | Ready for the game-day ticket |
 | 8 | Only a team's coach or a club admin can assign a Sideline Assistant or open coach-only pages. | Ready for the game-day ticket |
 | 9 | A parent sees attendance only for their own children. | Ready for the attendance ticket |
 | 10 | A parent can answer RSVPs only for their own linked children. | Ready for the attendance ticket |
 | 11 | Only the designated scorekeeper changes the quarter, and only authorized game staff change the score or record check-ins. | Ready for the game-day ticket |
-| 12 | A coach or Team Mom can open a Volunteers drawer only for their own team. | Ready for the volunteers ticket |
+| 12 | A coach or Team Manager can open a Volunteers drawer only for their own team. | Ready for the volunteers ticket |
 | 13 | Coaches view volunteer spots and cannot create, edit or assign them. Parents claim or cancel only their own spots. | Ready for the volunteers ticket |
 | 14 | Only club admins can open club finances, payouts, refunds, billing and add-on purchases. | Ready for the payments ticket |
 | 15 | Only club admins can open club settings, manage users and roles, or view other staff members' background checks and compliance records. | Ready for the staff ticket. The Settings cells wait on the settings ticket. |
@@ -182,7 +182,7 @@ Status is for **this foundation**, not a claim that the rule is already enforced
 | 23 | A user can read only their own direct messages. | Ready for the direct-message ticket |
 | 24 | A notification or reminder goes only to the intended user and does not reveal a child's medical details. | Ready for the family-routes ticket. `app.notice` and `app.push_outbox` are in scope now for recipient and cross-tenant denial. |
 | 25 | Text and push notifications stay off until the person opts in. | Ready for the announcements ticket |
-| 26 | Only club admins create, edit or delete shared venues. Team Mom can create non-game events and edit only her own. | Ready for the schedule ticket |
+| 26 | Only club admins create, edit or delete shared venues. Team Manager can create non-game events and edit only her own. | Ready for the schedule ticket |
 | 27 | Child medical and physical clearance is not assumed when data is missing, and parents cannot mark their child as medically cleared. | Ready for the family-routes ticket. Physical-document tests wait on the open document question below. |
 | 28 | Only the two approved Platform Owners can use the Owner Portal, and it does not expose children's records. | Ready for the owner-portal ticket. The portal stays unused in these tests, and the tests prove it exposes no children's data. |
 | 29 | Only a linked parent can open or edit that family's Family Profile. Any linked guardian can view and edit emergency contacts. Org Admin uses separate limited admin views. Only the adult reads their own `app.consent_event` rows. | **Covered now** on existing family, child and details routes. Child routes answer 404 to Org Admin and to every other non-guardian. |
@@ -196,7 +196,7 @@ Only the owner can settle these.
 
 1. **Document uploads.** May parents upload eligibility documents, and does mobile use file picking only or also photos? Document and signed-URL tests wait on that answer.
 2. **League Admin helpers.** Spec **137** owns making league helpers return no access, and owns the `forbidden` code. This foundation's rule 30 tests call those helpers after 137 lands, and do not ship a second copy.
-3. **Team Mom medical flag, parent team directory, League Admin documents, assistant score changes, volunteer contacts, and direct-message pairs.** This brief uses the narrower reading: Team Mom gets no medical flag, parents do not get the team directory, League Admin gets no documents, an assistant who is not the scorekeeper does not change the score, volunteer replies carry no parent phone or email, and direct messages stay between the two adults. The owner can widen any of those later.
+3. **Team Manager medical flag, parent team directory, League Admin documents, assistant score changes, volunteer contacts, and direct-message pairs.** This brief uses the narrower reading: Team Manager gets no medical flag, parents do not get the team directory, League Admin gets no documents, an assistant who is not the scorekeeper does not change the score, volunteer replies carry no parent phone or email, and direct messages stay between the two adults. The owner can widen any of those later.
 
 ## Plan
 
@@ -227,7 +227,7 @@ Policy rules for the build:
 - A person who holds more than one role keeps every access those roles already grant. On a child route, a linked parent reads their own children. There is no separate "request as League Admin" switch.
 - Org Admin does not use a child route to read another family. Admin reads stay on the existing audited admin routes (`registration_details.read`, private-details opening).
 - `app.consent_event` stays self-only. `POST /v1/consent` has no field for another adult.
-- Coach emergency access stays on `app.take_emergency_details` and the opening log. It is not a family-details read. Team Mom does not receive that read.
+- Coach emergency access stays on `app.take_emergency_details` and the opening log. It is not a family-details read. Team Manager does not receive that read.
 - Any linked guardian can view and edit a child's emergency contacts. There is no `authz.can_edit_emergency_contacts` helper, and no test refuses an added guardian.
 - Any linked guardian who registers the child signs that child's waivers. This foundation does not add a waiver-signing test, and it does not refuse an added guardian.
 - Registrar and Treasurer receive no children's-data rows in these tests. Treasurer login is off.
@@ -241,7 +241,7 @@ Each club has:
 
 - one Org Admin
 - one Coach, assigned to one team
-- one Team Mom (`team_manager`), assigned to that same team, once spec **136** seeds the role
+- one Team Manager (`team_manager`), assigned to that same team, once spec **136** seeds the role
 - one League Admin of the league that contains Oakridge, with no club role
 - one adult who is both a League Admin and a linked parent in Oakridge
 - optional negative personas: a Registrar and a Treasurer
@@ -260,7 +260,7 @@ The pgTAP world may extend `tests.seed_world()`. The API harness may extend `app
 
 ### Test matrix (tests first, separate agent)
 
-Roles in every row: **linked guardian** (Pat or Lee), **other parent** (Sam, or Ended), **Org Admin** of the same club, **Coach**, **Team Mom** (`team_manager`), **League Admin**. Database denial is zero rows or a command refusal. A denial body contains no child field.
+Roles in every row: **linked guardian** (Pat or Lee), **other parent** (Sam, or Ended), **Org Admin** of the same club, **Coach**, **Team Manager** (`team_manager`), **League Admin**. Database denial is zero rows or a command refusal. A denial body contains no child field.
 
 #### Rule 29 — family details
 
@@ -272,13 +272,13 @@ Roles in every row: **linked guardian** (Pat or Lee), **other parent** (Sam, or 
 | 29 read | Other parent (Sam) | No A1 details. API 404 `not_found`. | DB and API |
 | 29 read | Ended guardian | No A1 details. API 404 `not_found`. | DB and API |
 | 29 read | Coach | No family-detail rows for A1. API 404 `not_found`. The emergency page, if used, is the separate audited opening, and still no address, doctor, insurance or birth date. | DB and API |
-| 29 read | Team Mom | No family-detail rows, no medical, no documents, no waivers. API 404 `not_found`. | DB and API |
+| 29 read | Team Manager | No family-detail rows, no medical, no documents, no waivers. API 404 `not_found`. | DB and API |
 | 29 read | League Admin | No family-detail rows. API 404 `not_found`. | DB and API |
 | 29 read | Org Admin | Child route denied with API 404 `not_found`. The separate admin view returns only fields that admin may see for an active registration in that club. | DB and API |
 | 29 consent | Each adult | Reads only their own `app.consent_event` rows. Another adult's rows are not visible. | DB |
-| 29 edit | Coach, Team Mom, other parent, League Admin, Org Admin | Edit of A1 details denied. A1 details unchanged. API 404 `not_found`. | DB and API |
+| 29 edit | Coach, Team Manager, other parent, League Admin, Org Admin | Edit of A1 details denied. A1 details unchanged. API 404 `not_found`. | DB and API |
 
-Each of Coach, Team Mom, League Admin, other parent and Org Admin is a separate negative test.
+Each of Coach, Team Manager, League Admin, other parent and Org Admin is a separate negative test.
 
 #### Rule 30 — League Admin, after spec 137
 
@@ -295,7 +295,7 @@ No Settings route is in this brief. These cells wait until that ticket lands. Sp
 
 | Rule | Role | Expected result | Layer |
 |---|---|---|---|
-| 15 | Coach, Team Mom, parent, League Admin | Waiting on the settings ticket. Not run in this foundation. | API |
+| 15 | Coach, Team Manager, parent, League Admin | Waiting on the settings ticket. Not run in this foundation. | API |
 | 15 | Org Admin of the other club | Waiting on the settings ticket. Not run in this foundation. | API |
 
 #### Rule 21 — manual clearance, ready for the clearance ticket
@@ -309,7 +309,7 @@ These cells are written with the harness and stay blocked until the clearance ta
 | 21 set certification | Org Admin of that club | Mark stored. One audit row. | DB and API |
 | 21 revoke certification | Org Admin of that club | Mark revoked. One audit row. | DB and API |
 | 21 | Coach | Cannot set or revoke either mark, cannot forge the recording admin or source, cannot write the table directly. API 404 `not_found`. | DB and API |
-| 21 | Team Mom | Same denial. API 404 `not_found`. | DB and API |
+| 21 | Team Manager | Same denial. API 404 `not_found`. | DB and API |
 | 21 | League Admin | Same denial. API 404 `not_found`. | DB and API |
 | 21 | Parent | Same denial. API 404 `not_found`. | DB and API |
 | 21 | Org Admin of the other club | Same denial. Oakridge marks unchanged. API 404 `not_found`. | DB and API |
@@ -335,13 +335,13 @@ For each in-scope table, and for each role signed in to Oakridge:
 | Rule | Role | Expected result | Layer |
 |---|---|---|---|
 | 5 | Linked guardian | Can open A1. Cannot open B1 or C1 by changing the child id. API 404 `not_found`. | DB and API |
-| 5 | Coach, Team Mom, Org Admin, League Admin | Cannot open another child's medical or insurance details by changing the id. API 404 `not_found`. | DB and API |
+| 5 | Coach, Team Manager, Org Admin, League Admin | Cannot open another child's medical or insurance details by changing the id. API 404 `not_found`. | DB and API |
 
 ### Security-review checklist
 
 The later implementation pull request is not done until a reviewer can tick each line.
 
-- **Minors' data.** No minor has a login. Fixtures use invented children only. Birth date, address, health, doctor, insurance, school, contacts, waiver signer email and payment rows stay in their own tables. Coach and Team Mom tests prove the split. A hidden address stays hidden from the named guardian.
+- **Minors' data.** No minor has a login. Fixtures use invented children only. Birth date, address, health, doctor, insurance, school, contacts, waiver signer email and payment rows stay in their own tables. Coach and Team Manager tests prove the split. A hidden address stays hidden from the named guardian.
 - **Who can read whose data.** Policies call the existing `authz` helpers. Definer functions use `search_path = ''`. RLS is enabled. The matrix uses two clubs. Child routes answer 404 to every non-guardian.
 - **Storage and signed URLs.** Waivers today are PDF bytes in Postgres, returned by the API. The review confirms no waiver or future eligibility file is bundled into web or mobile code, and no signed URL is logged or stored on the device. When document view URLs exist: private storage, API authorization first, audit row for every view, `cache-control: no-store`. Document upload stays out of this foundation until the owner answers the open question.
 - **Logging without personal data.** Request logs keep the allowlist. Tests fail if a log line, error body or audit row shown to a role that can read activity contains a child name, birth date, address, health note, phone, email, policy number or document bytes. Audit rows name the item, not its content, matching ADR 0029.
@@ -363,8 +363,8 @@ The later implementation pull request is not done until a reviewer can tick each
 ## Points this brief treats as settled for the tests
 
 - League Admin access is off for the pilot tests, after spec **137**.
-- Pilot staff roles in these tests are Org Admin, Coach and Team Mom. Parents keep family access. Registrar is off. Treasurer login is off.
-- Team Mom is `team_manager`, seeded in spec **136**, without the coach emergency permission.
+- Pilot staff roles in these tests are Org Admin, Coach and Team Manager. Parents keep family access. Registrar is off. Treasurer login is off.
+- Team Manager is `team_manager`, seeded in spec **136**, without the coach emergency permission.
 - Manual coach clearance is the pilot path.
 - The narrower readings in open question 3 stay until the owner widens them.
 - Child routes stay 404 for every non-guardian.
