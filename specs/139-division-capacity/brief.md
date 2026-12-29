@@ -6,7 +6,7 @@
 **Card:** #39  
 **This pull request:** brief only. No app code, no migration, no tests.
 
-Review on pull request 43 asked for six settlements. This brief answers them. Two product questions stay **OPEN** for the owner.
+Review on pull request 43 asked for six settlements. This brief answers them. Capacity counting follows ADR 0032.
 
 ## What and why
 
@@ -24,7 +24,7 @@ This brief splits the work. The first slice, on the current schema, refuses a li
 
 - A new `PUT .../capacity` route.
 - Checkout holds, a hold table, and an expiry job, until the checkout brief exists.
-- Changing the waitlist, or changing ADR 0032, until the owner answers the open questions.
+- Changing the waitlist, or changing ADR 0032.
 - Sibling discounts.
 - Screens. The phone and web clients keep using the season detail they already load after a division save.
 
@@ -35,7 +35,7 @@ First slice, current schema:
 - A1. An admin with `season_setup.manage` lowers `placeLimit` through the existing division `PATCH`. If the new limit is below current usage, the API returns 409 and the standard envelope `{ "error": { "code": "division_capacity_below_usage", "message": "..." } }`. The division row is unchanged.
 - A2. A limit equal to current usage is saved. A limit of null (no cap) is saved. Values outside 1–999 stay 422 `validation_failed`, as today.
 - A3. A caller without `season_setup.manage` in that club still gets the same refusal the existing `PATCH` already returns (`requirePermission` in `apps/api/src/db/queries/authz.ts` throws `not_found`). Another club's division stays `not_found`.
-- A4. The usage count used by this refusal is the count the owner confirms in the open question below. Until that answer, the implementation does not ship.
+- A4. Usage is the count in the rule below: every active registration, plus a live hold when holds exist, plus a running waitlist offer. Each child counts once. Payment method does not change the count.
 
 Later slice, after the checkout brief:
 
@@ -45,7 +45,6 @@ Later slice, after the checkout brief:
 
 - Building checkout, payments, or a hold table.
 - A dedicated capacity route.
-- Deciding cash, cheque, pay-later, unpaid registrations, or admin override. Those are open.
 - Editing `docs/adr/`.
 
 ## What changes
@@ -78,7 +77,11 @@ A second `PUT` would write that column again and would need its own access answe
 
 ### First slice: below-usage refusal
 
-`app.update_division` already locks the season and the division (`app.division_in_org` in `supabase/migrations/20261202000029_29_commands_seasons.sql` uses `FOR UPDATE`). After the version check, if the patch sets `placeLimit` to a number and that number is below current usage, raise `SM073`. A null limit skips the check. Usage for this check is whatever the owner confirms in the open question. Today's counter is `app.places_held`: active registrations plus running offers (`supabase/migrations/20261224000097_97_waitlist_commands.sql`).
+`app.update_division` already locks the season and the division (`app.division_in_org` in `supabase/migrations/20261202000029_29_commands_seasons.sql` uses `FOR UPDATE`). After the version check, if the patch sets `placeLimit` to a number and that number is below current usage, raise `SM073`. A null limit skips the check.
+
+**Count rule.** A place is taken by an active registration, a live hold, or a running waitlist offer. Every active registration counts, whether the fee is paid by card, marked cash or cheque, still unpaid, or the family chose to pay later. A live hold counts. A running offer counts. The same child counts once if more than one of those is true. Today's function `app.places_held` already counts active registrations plus running offers (`supabase/migrations/20261224000097_97_waitlist_commands.sql`). The first slice uses that function. When holds exist, the same count adds each live hold whose child is not already counted.
+
+**Admin override.** The limit binds families. An admin may register or place a child past the limit by confirming, as `app.place_registration` and `app.offer_places` already do with `p_over_limit` (`supabase/migrations/20261224000097_97_waitlist_commands.sql`). Lowering `placeLimit` below the current count is still refused: that save would hide places already taken. Raising the limit, or clearing it, stays allowed.
 
 `SM073` is the next code after `SM072` in `packages/contracts/src/errors.ts`. Map it to 409 `division_capacity_below_usage`. The body stays the existing envelope in `ApiErrorSchema`.
 
@@ -108,11 +111,7 @@ The below-usage check runs under the division lock `app.update_division` already
 
 ## Open questions
 
-These are for the owner. The first slice does not ship until the first two are answered.
-
-1. **OPEN.** Do a cash or cheque mark (`app.fee_mark`, spec 013), a pay-later registration, and an unpaid active registration each take a capacity spot? Today `app.places_held` counts every active registration, paid or not. What happens on the day a new count ships to children who are registered and unpaid right now?
-2. **OPEN.** ADR 0032 says the limit binds families, not admins, and an admin may go over the limit by confirming. Does that override stay? If it stays, the below-usage refusal applies to the family path, and an admin save that lowers the limit still needs an owner rule for places already taken.
-3. **OPEN, from the same review.** ADR 0032 counts a place as an active registration or a running offer, and the waitlist stays available. Hiding the waitlist, or counting only some registrations, changes that ADR. The owner decides before the build. The brief also needs to say what a family already waiting, or holding a running offer, sees on that day.
+None. Counting and the admin override follow ADR 0032, as stated in the count rule.
 
 ## Tests first (separate agent)
 
@@ -120,9 +119,17 @@ First slice. Two clubs.
 
 - Admin of club A sets `placeLimit` below current usage: 409 `division_capacity_below_usage`, standard envelope, row unchanged.
 - Same admin sets the limit equal to usage, and sets null: saved.
+- **Paid card registration** counts.
+- **Cash or cheque mark** counts.
+- **Pay-later registration** counts.
+- **Unpaid active registration** counts.
+- **Running waitlist offer** counts.
+- The same child with both an active registration and a running offer counts once.
+- A withdrawn or removed registration does not count.
+- A family sign-up on a full division is refused. An admin placement with the override confirmed succeeds and the count may exceed the limit.
 - Admin of club B, and a club A member without `season_setup.manage`: the same `not_found` the existing `PATCH` returns today.
 - pgTAP: `SM073`, no audit row on refusal, one audit row on a saved change.
-- The concurrent last-place test is not in this slice. When the checkout slice exists, that test is an API integration test with separate sessions, not pgTAP.
+- The concurrent last-place test is not in this slice. When the checkout slice exists, that test is an API integration test with separate sessions, not pgTAP. A live hold then counts, and the same child is still counted once.
 
 No test uses a sibling discount.
 
@@ -140,7 +147,7 @@ The first implementation slice runs the tests above, `scripts/verify --quick`, a
 
 - [x] Read the review on pull request 43 and the code it cites
 - [x] Brief rewritten to that review
-- [ ] Owner answers the open questions
+- [x] Counting rule and admin override written to follow ADR 0032
 - [ ] Owner approval
 - [ ] First slice: below-usage refusal on the existing division update
 
@@ -149,4 +156,4 @@ The first implementation slice runs the tests above, `scripts/verify --quick`, a
 ### Deferred
 
 - Holds, checkout intent, contact lookup, and the expiry job: after the checkout brief.
-- Waitlist changes: after the owner answers the ADR question.
+- Waitlist behaviour stays as it is. Running offers keep counting.
