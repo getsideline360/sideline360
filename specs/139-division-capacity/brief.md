@@ -1,12 +1,12 @@
 # 139 — Division capacity (BE-34)
 
-**Lane:** full — the limit decides who gets a scarce place, the change writes season setup data, and a later slice adds a table and a migration (rules I, IV, VIII). The owner approves this brief before any code.
+**Lane:** left to the reviewer. This brief does not choose quick or full. The reviewer approves the brief before any code.
 
 **Ticket:** BE-34.  
 **Card:** #39  
 **This pull request:** brief only. No app code, no migration, no tests.
 
-Review on pull request 43 asked for six settlements. This brief answers them. Capacity counting follows ADR 0032.
+Review on pull request 43 asked for the settlements below. This brief answers them. Capacity counting follows ADR 0032.
 
 ## What and why
 
@@ -17,24 +17,26 @@ This brief splits the work. The first slice, on the current schema, refuses a li
 ## Goal
 
 - Keep one way to set the limit: the existing division `PATCH` and `placeLimit`. Do not add a second route.
-- Refuse a `placeLimit` below current usage with 409 `division_capacity_below_usage`, inside the existing error envelope.
+- Refuse a `placeLimit` below current usage with 409 `division_capacity_below_usage`, inside the existing error envelope, only when the limit actually changes (`v_places is distinct from d.place_limit`).
+- Show that 409 next to the limit field in `DivisionForm`.
 - Leave the later hold and checkout work named, and unbuilt, until the BE-18 brief is approved.
 
 ## Non-goals
 
 - A new `PUT .../capacity` route.
 - Checkout holds, a hold table, and an expiry job, until the BE-18 brief exists.
-- Showing the existing spec-050 waitlist during the pilot. That waitlist stays hidden until BE-33 ships. Waiting families do not see the old 050 waitlist during the pilot. A reviewer may change this at review.
-- Changing ADR 0032's count: an active registration and a running offer still count, even while the waitlist screens are hidden.
+- Hiding or changing the waitlist. That work has its own card.
+- Changing ADR 0032's count: an active registration and a running offer still count.
 - Sibling discounts.
-- Screens. The phone and web clients keep using the season detail they already load after a division save.
+- The available and near-full display. That test belongs to the screen ticket.
+- Other screens. The phone and web clients keep using the season detail they already load after a division save, except `DivisionForm` shows the new 409 next to the limit field.
 
 ## Done when
 
 First slice, current schema:
 
-- A1. An admin with `season_setup.manage` lowers `placeLimit` through the existing division `PATCH`. If the new limit is below current usage, the API returns 409 and the standard envelope `{ "error": { "code": "division_capacity_below_usage", "message": "..." } }`. The division row is unchanged.
-- A2. A limit equal to current usage is saved. A limit of null (no cap) is saved. Values outside 1–999 stay 422 `validation_failed`, as today.
+- A1. An admin with `season_setup.manage` changes `placeLimit` through the existing division `PATCH`. The refusal runs only when `v_places is distinct from d.place_limit`. If the new limit is below current usage, the API returns 409 and the standard envelope `{ "error": { "code": "division_capacity_below_usage", "message": "..." } }`. The division row is unchanged. `DivisionForm` shows that 409 next to the limit field.
+- A2. A save that leaves `placeLimit` unchanged succeeds even when the division already holds more children than its limit. A limit equal to current usage is saved. A limit of null (no cap) is saved. Values outside 1–999 stay 422 `validation_failed`, as today.
 - A3. A caller without `season_setup.manage` in that club still gets the same refusal the existing `PATCH` already returns (`requirePermission` in `apps/api/src/db/queries/authz.ts` throws `not_found`). Another club's division stays `not_found`.
 - A4. Usage is the count in the rule below: every active registration, plus a live hold when holds exist, plus a running waitlist offer. Each child counts once. Payment method does not change the count.
 
@@ -52,7 +54,7 @@ Later slice, after the BE-18 brief:
 
 - **Data:** no new table in the first slice. `app.update_division` gains the below-usage refusal. SQLSTATE `SM073` maps to `division_capacity_below_usage`.
 - **API:** the existing division `PATCH` returns the new 409. No new path.
-- **Screens:** none in the first slice.
+- **Screens:** `apps/mobile/src/features/seasons/DivisionForm.tsx` shows `division_capacity_below_usage` next to the limit field. No other screen change.
 
 ## Principles touched
 
@@ -74,17 +76,17 @@ The existing route already sets the same column:
 - Handler: `PATCH .../divisions/:divisionId` calls `updateDivision` after `requirePermission(..., "season_setup.manage")` (`apps/api/src/routes/seasons.ts`).
 - Command: `app.update_division` writes `place_limit` and audits `placeLimit` (`supabase/migrations/20261224000097_97_waitlist_commands.sql`).
 
-A second `PUT` would write that column again and would need its own access answer. The first slice adds the below-usage refusal to `app.update_division` and leaves the route, the permission, and the 404 answer as they are. There is no separate place-limit endpoint. Clients compute `available` from the season detail's `placeLimit` and `placesHeld` (`packages/contracts/src/api/seasons.ts`): when `placeLimit` is null, `available` is null; otherwise `available` is `placeLimit - placesHeld`, not below zero. Near full means at least 90% of the cap, computed on the client from those two fields. The first slice does not add a new response shape.
+A second `PUT` would write that column again and would need its own access answer. The first slice adds the below-usage refusal to `app.update_division` and leaves the route, the permission, and the 404 answer as they are. There is no separate place-limit endpoint. Clients compute `available` from the season detail's `placeLimit` and `placesHeld` (`packages/contracts/src/api/seasons.ts`). The available and near-full (at least 90% of the cap) test belongs to the screen ticket, not this brief. The first slice does not add a new response shape.
 
 ### First slice: below-usage refusal
 
-`app.update_division` already locks the season and the division (`app.division_in_org` in `supabase/migrations/20261202000029_29_commands_seasons.sql` uses `FOR UPDATE`). After the version check, if the patch sets `placeLimit` to a number and that number is below current usage, raise `SM073`. A null limit skips the check.
+`app.update_division` already locks the season and the division (`app.division_in_org` in `supabase/migrations/20261202000029_29_commands_seasons.sql` uses `FOR UPDATE`). After the version check, raise `SM073` only when `v_places is distinct from d.place_limit` and the new number is below current usage. `DivisionForm` sends `placeLimit` on every save (`apps/mobile/src/features/seasons/DivisionForm.tsx`), so a rename or a grade change must not be refused just because the division is already over its limit. A null limit skips the check. `DivisionForm` shows the 409 next to the limit field, the same way it already shows a `placeLimit` validation error there.
 
 **Count rule.** A place is taken by an active registration, a live hold, or a running waitlist offer. Every active registration counts, whether the fee is paid by card, marked cash or cheque, still unpaid, or the family chose to pay later. A live hold counts. A running offer counts. The same child counts once if more than one of those is true. Today's function `app.places_held` already counts active registrations plus running offers (`supabase/migrations/20261224000097_97_waitlist_commands.sql`). The first slice uses that function. When holds exist, the same count adds each live hold whose child is not already counted.
 
 **Admin override.** The limit binds families. An admin may register or place a child past the limit by confirming, as `app.place_registration` and `app.offer_places` already do with `p_over_limit` (`supabase/migrations/20261224000097_97_waitlist_commands.sql`). Lowering `placeLimit` below the current count is still refused: that save would hide places already taken. Raising the limit, or clearing it, stays allowed.
 
-On the day the below-usage check ships, a child who is already registered and unpaid keeps the place, because every active registration already counts. The existing spec-050 waitlist stays hidden until BE-33 ships, so a waiting family does not see that waitlist during the pilot. A running offer still counts against the limit. A reviewer may change the hide at review.
+On the day the below-usage check ships, a child who is already registered and unpaid keeps the place, because every active registration already counts. A running offer still counts against the limit.
 
 `SM073` is the next code after `SM072` in `packages/contracts/src/errors.ts`. Map it to 409 `division_capacity_below_usage`. The body stays the existing envelope in `ApiErrorSchema`.
 
@@ -114,16 +116,16 @@ The below-usage check runs under the division lock `app.update_division` already
 
 ## Open questions
 
-The pilot hide of the existing spec-050 waitlist is written as the rule above. A reviewer may change it at review.
-
-Counting and the admin override follow ADR 0032, as stated in the count rule.
+None. Counting and the admin override follow ADR 0032, as stated in the count rule. The reviewer chooses the lane.
 
 ## Tests first (separate agent)
 
 First slice. Two clubs.
 
-- Admin of club A sets `placeLimit` below current usage: 409 `division_capacity_below_usage`, standard envelope, row unchanged.
+- Admin of club A changes `placeLimit` to a number below current usage: 409 `division_capacity_below_usage`, standard envelope, row unchanged.
+- A division already over its limit can be renamed, or have its grades changed, when the save sends the same `placeLimit`. No `division_capacity_below_usage`.
 - Same admin sets the limit equal to usage, and sets null: saved.
+- `DivisionForm` shows the 409 next to the limit field.
 - **Paid card registration** counts.
 - **Cash or cheque mark** counts.
 - **Pay-later registration** counts.
@@ -132,9 +134,8 @@ First slice. Two clubs.
 - The same child with both an active registration and a running offer counts once.
 - A withdrawn or removed registration does not count.
 - A family sign-up on a full division is refused. An admin placement with the override confirmed succeeds and the count may exceed the limit.
-- During the pilot, a waiting family does not see the old spec-050 waitlist.
-- A client computes `available` from season detail `placeLimit` and `placesHeld`, and treats a limited division as near full when held places are at least 90% of `placeLimit`.
 - Admin of club B, and a club A member without `season_setup.manage`: the same `not_found` the existing `PATCH` returns today.
+- The available and near-full test belongs to the screen ticket, not this brief.
 - pgTAP: `SM073`, no audit row on refusal, one audit row on a saved change.
 - The concurrent last-place test is not in this slice. When the checkout slice exists, that test is an API integration test with separate sessions, not pgTAP. A live hold then counts, and the same child is still counted once.
 
@@ -144,7 +145,7 @@ No test uses a sibling discount.
 
 This pull request changes only this brief. `scripts/verify --quick` is the check. It is not a full pass.
 
-The first implementation slice runs the tests above, `scripts/verify --quick`, and the slower tests for seasons and divisions. The full check waits for the full lane after review.
+The first implementation slice runs the tests above, `scripts/verify --quick`, and the slower tests for seasons and divisions. Any further check is the reviewer's call with the lane.
 
 ---
 
@@ -156,11 +157,13 @@ The first implementation slice runs the tests above, `scripts/verify --quick`, a
 - [x] Brief rewritten to that review
 - [x] Counting rule and admin override written to follow ADR 0032
 - [ ] Owner approval
-- [ ] First slice: below-usage refusal on the existing division update
+- [x] Second review: refuse only when the limit changes; waitlist hide removed; near-full test left to the screen ticket; DivisionForm shows the 409; lane left to the reviewer
+- [ ] First slice: below-usage refusal on the existing division update, and the 409 next to the limit field
 
 ### Changed after approval
 
 ### Deferred
 
 - Holds, checkout intent, contact lookup, and the expiry job: after the BE-18 brief.
-- The existing spec-050 waitlist stays hidden until BE-33 ships. Waiting families do not see it during the pilot. Running offers still count. A reviewer may change the hide at review.
+- Waitlist hide: its own card, not this brief.
+- Available and near-full display: the screen ticket.
