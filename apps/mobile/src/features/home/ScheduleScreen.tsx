@@ -1,4 +1,3 @@
-import { dayLabel } from "@sm/domain";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from "react";
@@ -20,16 +19,14 @@ import {
   Banner as NoticeBanner,
   Placeholder,
   Screen,
-  Text,
-  ThemeProvider,
   useFrameInsets,
   useTheme,
 } from "@/ui";
 import { AddToCalendar } from "./AddToCalendar";
 import { ChildKey } from "./ChildKey";
+import { DayHeading } from "./DayHeading";
 import type { FamilyEvent } from "./familyApi";
 import { ModeSwitch } from "./ModeSwitch";
-import { MonthBar } from "./MonthBar";
 import { MonthDay } from "./MonthDay";
 import { MonthView } from "./MonthView";
 import { addMonths, type DayContents, dayContents, lastDay, monthHeading, monthOf } from "./month";
@@ -45,7 +42,7 @@ import { HOME, isoOfDate, SCHEDULE_VIEW } from "./wording";
 type DaySection = { date: string; data: FamilyEvent[] };
 const NO_SECTIONS: DaySection[] = [];
 
-/** Each day of `month` from `today` on with events: what the grid shows for it (marks, game, all cancelled). */
+/** Each day of `month` from `today` on with events: what the grid shows for it (marks, all cancelled). */
 function contentsOf(
   events: readonly FamilyEvent[],
   month: string,
@@ -97,29 +94,9 @@ const useStyles = makeStyles((t) => ({
   days: { gap: t.space.md },
 }));
 
-/** "Today Sat, Oct 17", "Tue, Oct 20". */
-function DayHeading({ date, today }: { date: string; today: string }) {
-  const day = dayLabel(date);
-  if (date !== today)
-    return (
-      <Heading level="heading" caps>
-        {day}
-      </Heading>
-    );
-  return (
-    <Heading level="heading" caps accessibilityLabel={`${SCHEDULE_VIEW.today}, ${day}`}>
-      <Text variant="heading" caps color="onStatusInfo">
-        {SCHEDULE_VIEW.today}
-      </Text>
-      {` ${day}`}
-    </Heading>
-  );
-}
-
 /**
  * The Schedule tab (015 US2; 017 US1; look 145): the heading, a List / Month switch, the child key, then either the next 4 weeks'
- * events under day headings or a month grid with the chosen day's rows under it. The grid and its rows keep direction G until their
- * own brief (117c). One list serves both modes, so the heading, switch, key and grid stay mounted when a control changes them and focus stays on the control (017 plan D10). A row opens
+ * events under day headings or a month's card with the chosen day's rows under it (148). One list serves both modes, so the heading, switch, key and grid stay mounted when a control changes them and focus stays on the control (017 plan D10). A row opens
  * the event page over this tab; Back returns to the same list instance with the same mode, month and day, and focus goes to the row.
  */
 export function ScheduleScreen() {
@@ -277,11 +254,13 @@ function Schedule() {
       {month ? (
         <MonthDay
           day={chosenDay}
+          today={today}
           rows={dayRows}
           empty={contents.size === 0}
           loading={!loaded && !query.isError}
           filling={filling && !isFetchNextPageError}
           known={loaded && !incomplete}
+          marks={chips}
           slots={slots}
           refFor={(e) => refFor(rowId(e))}
           rowId={rowId}
@@ -334,20 +313,17 @@ function Schedule() {
               <AddToCalendar events={toAdd} complete failed={isFetchNextPageError} />
             ) : null}
             {month ? (
-              <ThemeProvider>
-                <MonthBar
-                  heading={monthHeading(view.month, thisYear)}
-                  onPrevious={view.month > thisMonth ? () => goMonth(-1) : undefined}
-                  onNext={view.month < lastMonth ? () => goMonth(1) : undefined}
-                />
-                <MonthView
-                  month={view.month}
-                  today={today}
-                  day={chosenDay}
-                  contents={contents}
-                  onDay={view.setDay}
-                />
-              </ThemeProvider>
+              <MonthView
+                month={view.month}
+                heading={monthHeading(view.month, thisYear)}
+                today={today}
+                day={chosenDay}
+                contents={contents}
+                dots={!chips}
+                onDay={view.setDay}
+                onPrevious={view.month > thisMonth ? () => goMonth(-1) : undefined}
+                onNext={view.month < lastMonth ? () => goMonth(1) : undefined}
+              />
             ) : null}
           </View>
         }

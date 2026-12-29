@@ -1,23 +1,19 @@
-import { dayLabel } from "@sm/domain";
 import { View } from "react-native";
-import { Heading, makeStyles, Placeholder, Text, ThemeProvider } from "@/ui";
+import { makeStyles, Placeholder, Text } from "@/ui";
+import { DayHeading } from "./DayHeading";
 import type { FamilyEvent } from "./familyApi";
-import { WeekRow } from "./WeekRow";
+import { ScheduleRow } from "./ScheduleRow";
 import { SCHEDULE_VIEW } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   root: { gap: t.space.md },
   day: { gap: t.space.sm },
-  block: {
-    backgroundColor: t.color.surface,
-    borderRadius: t.radius.lg,
-    overflow: "hidden" as const,
-  },
 }));
 
 type MonthDayProps = {
   /** The chosen day; null while the month has none. */
   day: string | null;
+  today: string;
   rows: readonly FamilyEvent[];
   /** The shown month has no events (so far). */
   empty: boolean;
@@ -27,28 +23,24 @@ type MonthDayProps = {
   filling: boolean;
   /** The whole month is in. */
   known: boolean;
+  /** False for a family with one child: rows show no marks. */
+  marks: boolean;
   slots: ReadonlyMap<string, number>;
   refFor: (e: FamilyEvent) => (node: unknown) => void;
   rowId: (e: FamilyEvent) => string;
   onOpen: (e: FamilyEvent) => void;
 };
 
-/** What Month shows under its grid: the chosen day's rows, or that there are none. Direction G until its own brief (117c). */
-export function MonthDay(props: MonthDayProps) {
-  return (
-    <ThemeProvider>
-      <Content {...props} />
-    </ThemeProvider>
-  );
-}
-
-function Content({
+/** What Month shows under its grid: the chosen day's heading and rows, drawn as the list draws them, or that there are none. */
+export function MonthDay({
   day,
+  today,
   rows,
   empty,
   loading,
   filling,
   known,
+  marks,
   slots,
   refFor,
   rowId,
@@ -60,24 +52,18 @@ function Content({
     <View style={styles.root}>
       {day !== null && (rows.length > 0 || nothingThisDay) ? (
         <View style={styles.day}>
-          <Heading level="heading" testID="schedule-month-day-heading">
-            {dayLabel(day)}
-          </Heading>
-          {rows.length > 0 ? (
-            <View style={styles.block}>
-              {rows.map((e, i) => (
-                <WeekRow
-                  key={e.id}
-                  event={e}
-                  last={i === rows.length - 1}
-                  slots={slots}
-                  rowRef={refFor(e)}
-                  testID={rowId(e)}
-                  onPress={() => onOpen(e)}
-                />
-              ))}
-            </View>
-          ) : null}
+          <DayHeading date={day} today={today} testID="schedule-month-day-heading" />
+          {rows.map((e) => (
+            <ScheduleRow
+              key={e.id}
+              event={e}
+              marks={marks}
+              slots={slots}
+              rowRef={refFor(e)}
+              testID={rowId(e)}
+              onPress={() => onOpen(e)}
+            />
+          ))}
         </View>
       ) : null}
       {loading || filling ? <Placeholder rows={3} /> : null}

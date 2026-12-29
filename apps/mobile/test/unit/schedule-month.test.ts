@@ -77,40 +77,46 @@ describe("[B3] a day's contents", () => {
     expect(dayContents([], SLOTS, null)).toBeNull();
   });
 
-  it("marks the children with a not-cancelled event, in colour-slot order, no game mark for a practice", () => {
+  it("marks the children with a not-cancelled event, in colour-slot order", () => {
     const c = dayContents([ev("practice", [SOFIA, LEO])], SLOTS, null);
     expect(c?.marks.map((m) => m.id)).toEqual(["leo", "sofia"]);
-    expect(c?.game).toBe(false);
     expect(c?.allCancelled).toBe(false);
   });
 
-  it("a game anywhere that day adds the game mark", () => {
-    const c = dayContents([ev("practice", [LEO]), ev("game", [SOFIA])], SLOTS, null);
-    expect(c?.game).toBe(true);
-    expect(c?.marks.map((m) => m.id)).toEqual(["leo", "sofia"]);
-  });
-
-  it("leaves cancelled events out: a cancelled game gives no game mark and no child mark", () => {
+  it("leaves cancelled events out: a cancelled game gives no child mark", () => {
     const c = dayContents([ev("game", [SOFIA], true), ev("practice", [LEO])], SLOTS, null);
-    expect(c?.game).toBe(false);
     expect(c?.marks.map((m) => m.id)).toEqual(["leo"]);
   });
 
   it("every event cancelled: all cancelled, no marks", () => {
     const c = dayContents([ev("game", [LEO], true), ev("practice", [SOFIA], true)], SLOTS, null);
-    expect(c).toMatchObject({ allCancelled: true, marks: [], game: false });
+    expect(c).toMatchObject({ allCancelled: true, marks: [], more: 0 });
   });
 
   it("the child filter keeps only that child's mark", () => {
     const c = dayContents([ev("practice", [LEO, SOFIA])], SLOTS, "sofia");
     expect(c?.marks.map((m) => m.id)).toEqual(["sofia"]);
+    expect(c?.more).toBe(0);
   });
 
-  it("at most two marks, the rest as a count", () => {
-    const c = dayContents([ev("practice", [MAYA, SOFIA, LEO])], SLOTS, null);
-    expect(c?.marks.map((m) => m.id)).toEqual(["leo", "sofia"]);
-    expect(c?.more).toBe(1);
-    expect(dayContents([ev("practice", [LEO, SOFIA])], SLOTS, null)?.more).toBe(0);
+  it("[148 A2] one or two children show their marks; three or more, the first one's and a count", () => {
+    const shown = (...kids: (typeof LEO)[]) => {
+      const c = dayContents([ev("practice", kids)], SLOTS, null);
+      return [c?.marks.map((m) => m.id), c?.more];
+    };
+    expect(shown(LEO)).toEqual([["leo"], 0]);
+    expect(shown(SOFIA, LEO)).toEqual([["leo", "sofia"], 0]);
+    expect(shown(MAYA, SOFIA, LEO)).toEqual([["leo"], 2]);
+    expect(shown(MAYA, SOFIA, LEO, { id: "zoe", name: "Zoe" })).toEqual([["leo"], 3]);
+  });
+
+  it("[148 A2] three children over several events count once each", () => {
+    const c = dayContents(
+      [ev("practice", [LEO, SOFIA]), ev("game", [LEO]), ev("practice", [MAYA])],
+      SLOTS,
+      null,
+    );
+    expect([c?.marks.map((m) => m.id), c?.more]).toEqual([["leo"], 2]);
   });
 
   it("children without a colour slot yet (Kids list loading or failed) still count, so the day isn't blank", () => {
