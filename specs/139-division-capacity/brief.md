@@ -6,7 +6,9 @@
 **Card:** #39  
 **This pull request:** brief only. No app code, no migration, no tests.
 
-Tech Lead decisions (2026-12-29): the repo wins where the attached blueprint is stale. Those calls are written into this brief. No flags remain.
+Tech Lead decisions (2026-12-29): the repo wins where the attached blueprint is stale. Those calls are written into this brief.
+
+Owner decisions approved 9:04 AM CT (2026-12-29): near-full is a client computation from `available`; checkout preview and create take a per-child intent of `register` or `waitlist`; missing club contact falls back to the primary Org Admin's email; BE-33 decline removes the child from the waitlist; sibling discounts are out. Per-child intent contract details are **pending Tech Lead contract** from the blueprint.
 
 ## What and why
 
@@ -14,7 +16,9 @@ A club can cap how many children a division takes. When the cap is reached, sign
 
 Today `app.division.place_limit` already exists (migration 96, spec 050). Sign-up and waitlist commands already lock the division and return 409 `division_full` with `{divisionId:"full"}`. What does not exist: E126, refusing a cap below current usage, hiding the live 050 waitlist, and the checkout hook. BE-18 creates `app.registration_checkout` and `app.division_capacity_hold` (with its checkout FK). BE-18 does not use the hold table. BE-34 builds on that table, so BE-34's implementation lands after BE-18.
 
-The parent copy **This division is full, contact the club** uses the club contact email and phone that BE-17 adds. That UX is a dependency, not BE-34 scope.
+The parent copy **This division is full, contact the club** uses the club contact email and phone from Settings (BE-17). If those fields are missing, the client falls back to the primary Org Admin's email. That UX is a dependency, not BE-34 scope.
+
+A family can register one child and waitlist a sibling in the same checkout. Only children with intent `register` take holds, count toward capacity, or get charged. Until BE-33 ships, a `waitlist` intent returns `waitlistAvailable: false` for that child.
 
 ## Goal
 
@@ -22,14 +26,19 @@ The parent copy **This division is full, contact the club** uses the club contac
 - Deliver E126 so an Org Admin of that club can set it. When the division is unlimited, `available` is `null`.
 - Add one reusable capacity service that counts, once per child, what takes a spot: a registration with a successful payment (full, or installment 1), a completed $0 registration, and an unexpired hold. An unpaid registration with no live hold does not take a spot after BE-18.
 - Check and reserve atomically under `SELECT ... FOR NO KEY UPDATE` on the division. A full division returns 409 with body `{error:"division_full", divisionId, waitlistAvailable:false}`.
+- Checkout preview and create accept a per-child intent of `register` or `waitlist`. Only `register` children take holds, count toward capacity, or get charged. Full request and response keys are **pending Tech Lead contract**.
+- Near full means at least 90% of the cap. The client computes that from E126 `available` and `placeLimit`. No new server field.
 - Hide the live 050 waitlist for the pilot. BE-33 evaluates whether to reuse those records.
 - No admin overbooking override in the pilot.
+- No sibling discount.
 
 ## Non-goals
 
 - Waitlist join, offers, expiry, emails, E117–E125, E127 (BE-33 / WEB-26 / MOB-28). BE-33 decides reuse of the hidden 050 waitlist.
 - Admin capacity screens and parent checkout screens (WEB-15, WEB-5, MOB-3), except updating existing mobile clients that read today's `division_full` body.
-- Club contact email and phone. BE-17 adds them to E083 Settings; public branding, join-link lookup, and checkout preview return them. WEB-5 and MOB-3 use those fields for **This division is full, contact the club**. BE-34 does not add or return those fields.
+- Club contact email and phone. BE-17 adds them to E083 Settings; public branding, join-link lookup, and checkout preview return them. If Settings has no club contact, the client falls back to the primary Org Admin's email. WEB-5 and MOB-3 use those fields for **This division is full, contact the club**. BE-34 does not add or return those fields.
+- Near-full UI. The client treats a limited division as near full when used places are at least 90% of `placeLimit`, computed from `available` (`used = placeLimit - available`). Unlimited (`available` null) is never near full. No server `nearFull` field.
+- Sibling discounts, including any `SIBLING25` code, in examples, tests, or checkout.
 - Changing E126 payload keys (`divisionId`, `placeLimit`, `available`, `version`).
 - Admin overbooking of a full division.
 - Holding a database transaction across a Stripe call.
@@ -45,19 +54,22 @@ The parent copy **This division is full, contact the club** uses the club contac
 - A6. Lowering the cap below current usage is refused and removes nobody. A division already over its limit keeps existing registrations and refuses new holds until usage falls below the limit. Raising the cap, or setting null, makes the new places available to ordinary checkout while the waitlist is hidden.
 - A7. After BE-18, checkout create calls this service before Stripe; checkout preview does not reserve. Existing sign-up and placement routes that today return `division_full` use the new body, and existing mobile clients are updated in the same implementation PR.
 - A8. Live 050 waitlist join, leave, offer, and related screens are hidden for the pilot. Existing waitlist rows stay in the database. An admin cannot place or offer over the limit.
+- A9. Preview and create take a per-child intent of `register` or `waitlist`. A mixed checkout can register one child and waitlist a sibling. Only `register` children take holds, count toward capacity, or get charged. A waitlist-only child takes no hold and no charge. Until BE-33 ships, a `waitlist` intent returns `waitlistAvailable: false` for that child. A `register` child on a full division gets `division_full`; the sibling's `waitlist` intent is unaffected. Exact payload keys are **pending Tech Lead contract**.
+- A10. Near full is at least 90% of the cap, computed by the client from `available`. The API adds no near-full field.
 
 ## Out of scope
 
 - Creating `app.registration_checkout` or `app.division_capacity_hold`. BE-18 creates both, including the hold table's FK to checkout. BE-34 waits for that table and then writes holds.
 - Building BE-18's checkout flow, Stripe checkout, installments, or Idempotency-Key storage.
-- BE-17 club contact email and phone on E083, public branding, join-link lookup, and checkout preview.
+- BE-17 club contact email and phone on E083, public branding, join-link lookup, and checkout preview, including the fallback to the primary Org Admin's email when Settings has no club contact.
 - ADR edits (`docs/adr/` is owner-only). The implementation PR records the capacity change to ADR 0032 for the owner to accept.
-- Re-enabling the waitlist (BE-33).
+- Re-enabling the waitlist (BE-33). Declining an offer, when BE-33 ships, removes that child from the waitlist; they can rejoin at the end of the line. That behaviour is BE-33, not BE-34.
+- Sibling discounts.
 
 ## What changes (after approval, and after BE-18)
 
 - **Data:** reuse `app.division.place_limit`. Use the `app.division_capacity_hold` table BE-18 created. New command functions. BE-34 does not create the hold table.
-- **API:** E126. `division_full` body change on every route that returns it. `forbidden` and `division_capacity_below_usage` added to `packages/contracts`. Waitlist routes refuse while the pilot hide is on.
+- **API:** E126. `division_full` body change on every route that returns it. Checkout preview and create gain a per-child intent of `register` or `waitlist` (**pending Tech Lead contract** for the exact keys). `forbidden` and `division_capacity_below_usage` added to `packages/contracts`. Waitlist routes refuse while the pilot hide is on. No near-full field. No sibling-discount field.
 - **Screens:** existing mobile waitlist and placement clients updated for the new `division_full` body; waitlist entry points hidden. No new capacity screen in this ticket.
 
 ## Principles touched (from `docs/rules.md`)
@@ -76,7 +88,7 @@ Also kept: V (any active guardian of every child on a checkout), XI/XIII (client
 
 ### Sequence
 
-1. BE-17 adds club contact email and phone (E083 Settings; public branding, join-link lookup, and checkout preview return them). Needed for the **contact the club** UX, not for BE-34's API.
+1. BE-17 adds club contact email and phone (E083 Settings; public branding, join-link lookup, and checkout preview return them). If Settings has no club contact, clients fall back to the primary Org Admin's email. Needed for the **contact the club** UX, not for BE-34's API.
 2. BE-18 creates `app.registration_checkout` and `app.division_capacity_hold`, including the hold FK to checkout. BE-18 does not write holds.
 3. BE-34 implementation starts only after that hold table exists. BE-34 builds reserve, count, convert, release, and E126 on it.
 
@@ -103,7 +115,11 @@ The reusable service is three database functions, all `security definer`, `searc
 
 An unpaid registration with no live hold does **not** take a spot. An expired hold does not take a spot, unless payment reconciliation finds a successful or still-unresolved payment, in which case the place stays counted until convert or confirmed cancel. Legacy running offers do not take a spot while the waitlist is hidden. BE-33 later extends the count to waitlist offers.
 
-**Same implementation PR:** the three functions, E126, cap-below-usage on E126 and on `update_division`, new `division_full` body, client updates, hide 050 waitlist, disable 050 `overLimit`, checkout create/preview hook, convert/release holds, 30-minute expiry with payment reconciliation. No `CREATE TABLE` for holds.
+**Per-child intent.** One checkout can register one child and waitlist a sibling. Preview and create take a per-child intent of `register` or `waitlist`. Only `register` children take holds, count toward capacity, or get charged. A `waitlist` child takes no hold and no charge. Until BE-33 ships, a `waitlist` intent returns `waitlistAvailable: false` for that child and does not create a waitlist entry. A `register` child on a full division gets `division_full` for that child; the sibling's `waitlist` intent is unaffected. Full request and response keys, including how a mixed result is returned, are **pending Tech Lead contract** from the blueprint. Do not invent those keys in the implementation PR before that contract lands.
+
+**Near full.** At least 90% of the cap. The client computes it from `available`: for a limited division, near full when `(placeLimit - available) / placeLimit >= 0.9`. Unlimited (`available` null) is never near full. The server adds no field.
+
+**Same implementation PR:** the three functions, E126, cap-below-usage on E126 and on `update_division`, new `division_full` body, per-child intent once the Tech Lead contract is published, client updates, hide 050 waitlist, disable 050 `overLimit`, checkout create/preview hook, convert/release holds, 30-minute expiry with payment reconciliation. No `CREATE TABLE` for holds. No sibling discount.
 
 ### Migration outline (implementation PR, after BE-18)
 
@@ -198,18 +214,19 @@ Unknown body fields → 422 `validation_failed`. `Cache-Control: no-store`.
 {"error":"division_full","divisionId":"div_1","waitlistAvailable":false}
 ```
 
-HTTP status remains 409. `waitlistAvailable` is false for the whole pilot hide. Clients show **This division is full, contact the club** and read the club contact email and phone from BE-17 (public branding, join-link lookup, or checkout preview). BE-34 does not put those contact fields on the `division_full` body. The implementation PR updates:
+HTTP status remains 409. `waitlistAvailable` is false for the whole pilot hide. Clients show **This division is full, contact the club** and read the club contact email and phone from Settings (BE-17: public branding, join-link lookup, or checkout preview). If those fields are missing, the client falls back to the primary Org Admin's email. BE-34 does not put those contact fields on the `division_full` body. The implementation PR updates:
 
 - `apps/api/src/db/errors.ts` (today SM064 → `{divisionId:"full"}`)
 - `packages/contracts` error envelope if the new shape cannot pass `ApiErrorSchema` as it stands
 - existing mobile readers (`isApiError(..., "division_full")` and screens in registration, place sheet, sign-up, waitlist admin)
 - API integration tests that assert `division_full`
 
-Preview does not reserve. Create reserves before Stripe. If any item in a multi-child checkout is full, create no checkout, payment, or discount redemption.
+Preview does not reserve. Create reserves before Stripe, and only for children whose intent is `register`. A `waitlist` child does not reserve and is not charged. If a `register` child is on a full division, that child gets `division_full`; a sibling with intent `waitlist` is unaffected. Until BE-33 ships, the waitlist child's result carries `waitlistAvailable: false`. Mixed-result payload keys are **pending Tech Lead contract**.
 
 ### Pilot hide and overbooking
 
 - Hide 050 waitlist join, leave, offer, take-back, remove, and parent/admin waitlist reads for the pilot. Keep the tables and rows. BE-33 evaluates reuse.
+- BE-33 note (not built here): declining an offer removes that child from the waitlist; they can rejoin at the end.
 - Remove or refuse the 050 `overLimit` / `p_over_limit` path on placement and offers. A full division stays full for admins too.
 - Existing 050 tests that expect over-limit placement or a live waitlist change in the same implementation PR.
 
@@ -252,6 +269,11 @@ The test agent writes these before the builder. Fixtures: org A and org B, each 
 - 20 concurrent HTTP checkouts, one place left: one success, nineteen 409.
 - Existing mobile `division_full` handlers still recognise the refusal after the body change.
 - Hidden waitlist routes create no entries; a freed place can be taken by ordinary checkout.
+- **Near full:** with `placeLimit` 20 and `available` 2, the client treats the division as near full (18/20 = 90%). With `available` 3, it does not (17/20). Unlimited (`available` null) is never near full. No server near-full field is asserted.
+- **Mixed register + waitlist checkout:** one child `register`, sibling `waitlist`. The register child takes a hold and is charged; the waitlist child takes no hold and no charge. Exact keys **pending Tech Lead contract**.
+- **Waitlist-only child:** intent `waitlist` takes no hold and no charge; until BE-33, that child gets `waitlistAvailable: false`.
+- **Register on a full division, sibling waitlists:** the register child gets `division_full`; the sibling's `waitlist` intent is unaffected (no hold, no charge, `waitlistAvailable: false` until BE-33).
+- No test or fixture uses a sibling discount or `SIBLING25`.
 
 pgTAP owns RLS, grants, catalog, lock/count, and command errors. API integration owns E126 authz and the 409 bodies.
 
@@ -268,6 +290,7 @@ pgTAP owns RLS, grants, catalog, lock/count, and command errors. API integration
 - [ ] Cap-below-usage cannot drop a paid or held place.
 - [ ] Concurrent last-spot test is in CI, not only a manual race.
 - [ ] `division_full` body has `waitlistAvailable: false` and no queue length.
+- [ ] Only `register` children take holds or charges; a `waitlist` child cannot reserve a place or be charged.
 - [ ] Hidden waitlist routes cannot create entries or bypass the cap.
 - [ ] No admin overbooking path remains reachable.
 - [ ] No new outbound service. No secrets in the diff.
@@ -285,7 +308,7 @@ Implementation PR (after approval and after BE-18 has created the hold table), f
 
 ## Open questions
 
-None. Tech Lead closed the remaining flags on 2026-12-29.
+Per-child intent request and response keys are **pending Tech Lead contract** from the blueprint. Implementation waits for that contract before adding those keys.
 
 ---
 
@@ -297,6 +320,8 @@ None. Tech Lead closed the remaining flags on 2026-12-29.
 - [x] Brief written; no code
 - [x] Tech Lead resolutions worked in (2026-12-29)
 - [x] Remaining flags closed: counting, over-limit divisions, E126 role gate, SM073 (2026-12-29)
+- [x] Spec renumbered to 139 for card #39
+- [x] Owner decisions of 9:04 AM CT worked in (near full, per-child intent, contact fallback, BE-33 decline, no sibling discounts)
 - [ ] Owner approval
 - [ ] BE-17 merged (club contact email and phone; needed for contact-the-club UX, not for BE-34 API)
 - [ ] BE-18 merged (`app.registration_checkout` and `app.division_capacity_hold` with checkout FK)
@@ -307,6 +332,7 @@ None. Tech Lead closed the remaining flags on 2026-12-29.
 
 ### Deferred
 
-- BE-33 waitlist reuse evaluation and offer counting.
+- BE-33 waitlist reuse evaluation and offer counting. Declining an offer removes that child from the waitlist; they can rejoin at the end.
 - ADR 0032 capacity amendment: owner-only file, implementation PR.
-- WEB-15 capacity control, WEB-5 / MOB-3 full-division copy (those screens read BE-17 contact email and phone).
+- WEB-15 capacity control, WEB-5 / MOB-3 full-division copy (those screens read Settings contact email and phone, or the primary Org Admin's email if Settings has none). Near-full display is a client computation from `available`.
+- Per-child intent contract keys: pending Tech Lead contract from the blueprint.
