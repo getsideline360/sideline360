@@ -75,7 +75,9 @@ None remaining. Earlier flags are resolved in the plan.
 
 ## Open questions
 
-None for this brief. Juder Q29 still decides treasurer after the pilot. For this ticket, treasurer login stays off.
+1. **Conditional, not in scope yet:** if Juder confirms Next.js for the web app (blueprint Q3), BE-3 would allow the web app's domains to call the API (CORS), limited to web origins set in configuration. Do not plan or build CORS unless that framework decision is Next.js.
+
+Juder Q29 still decides treasurer after the pilot. For this ticket, treasurer login stays off.
 
 ## Plan
 
@@ -623,6 +625,7 @@ pgTAP and API. Fixtures: at least two organizations; include a standalone org (`
 - [x] Brief written (brief-only pull request; no application code, no migration)
 - [x] Tech Lead resolutions written in (Dec 29, 2026); resolved flags removed
 - [x] Remaining flags resolved (Dec 29, 2026): no BE-2 wait (`derived: null`), BE-25 deferred, migration number at implementation, profile gate kept, `isPlatformOwner` from active `platform_staff` owner row
+- [x] CORS for Next.js web origins noted as a conditional open question, not in scope
 
 ### Changed after approval
 
@@ -631,3 +634,4 @@ pgTAP and API. Fixtures: at least two organizations; include a standalone org (`
 - BE-25 deep-link resolve route.
 - Post-pilot League Admin (BE-15).
 - Treasurer after Juder Q29.
+- CORS for web origins, only if Juder confirms Next.js.
