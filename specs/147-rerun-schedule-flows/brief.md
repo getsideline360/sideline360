@@ -1,0 +1,59 @@
+# 147 — Rerun the four Schedule phone flows
+
+**Lane:** quick
+
+Follow-up to `specs/145-schedule-list-look` (board card #17).
+
+## What and why
+
+The four phone flows that cover Schedule last passed on 2026-12-29 between 13:53 and 13:59. The last change
+of 145 (`320d523`, child marks grow with large text) landed at 14:12, so its final code has never been through
+them. This runs them on that code and fixes whatever fails. If all pass, no app code changes.
+
+## Done when
+
+- A1. All four pass on the iPhone 15 simulator, in one run, on this branch (its code is the same as `320d523`):
+  - `home-015-02-full-schedule`: Home to Schedule, open an event, Back
+  - `home-017-01-month-day-event`: List to Month, open an event, Back, List again
+  - `sched-011-us4-head-coach`: a coach's team page: add and cancel a practice
+  - `sched-011-us5-guardian`: a parent's team schedule, then the Schedule tab
+- A2. Any failure is explained as an app fault, an out-of-date flow, or a machine problem. App faults and
+  out-of-date flows are fixed, and all four are run again after the last fix.
+- A3. The work log records the commit, the time and each flow's result.
+
+## Out of scope
+
+- The other phone flows. 145 changed shared code, so the full check would pick every one; that stays with
+  the full check.
+- Home's marks at large text (a separate follow-up).
+- New flows, and any change to how Schedule looks.
+
+## What changes
+
+- **Data / API:** none.
+- **Screens:** none, unless a flow finds a fault. A fix keeps the look approved in 145.
+
+## What this does not prove
+
+The flows run at normal text size, and the parent flows have one child, so no child marks or child key show on
+Schedule. They prove 145's last change broke nothing around it. The marks at large text were looked at on a
+simulator in 145.
+
+---
+
+<!-- Below this line is the builder's working space. The user doesn't need to review it. -->
+
+## Work log
+
+- [ ] `scripts/verify --flows home-015-02,home-017-01,sched-011-us4,sched-011-us5` (needs Docker, Xcode,
+      Maestro; resets the local database; no retry). Results: `.e2e/results/summary.md`, logs in `.e2e/logs/`
+- [ ] For a failure: read its log and screenshot, and rerun that flow alone once to tell a slow machine from a
+      real fault. Don't loosen an assertion just to get a pass
+- [ ] If a fix touches the app: a component test when it is logic, `scripts/verify --quick`, then all four again
+- [ ] `home-015-02`'s "Covers" comment still says "week blocks"; 145 made them day headings. Correct the comment
+- [ ] Record commit, time and results here
+- [ ] Review (only if app or flow code changed beyond that comment)
+
+### Changed after approval
+
+### Deferred
