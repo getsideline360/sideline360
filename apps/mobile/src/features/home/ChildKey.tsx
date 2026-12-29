@@ -201,7 +201,16 @@ export function ChildKey({
       </View>
       <View style={styles.row}>
         {shown.map((k) => (
-          <KeyButton key={k.id} kid={k} chosen={chosen === k.id} onPress={() => toggle(k.id)} />
+          <KeyButton
+            key={k.id}
+            kid={k}
+            chosen={chosen === k.id}
+            onPress={() => {
+              toggle(k.id);
+              // Folded, the button goes with the choice it clears: focus moves to the one beside it.
+              if (folded) focusNode(namesRef.current);
+            }}
+          />
         ))}
         {folded ? (
           <Tappable

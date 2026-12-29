@@ -348,6 +348,16 @@ describe("[A5] the key folds into Names", () => {
     expect(rowIds(r)).toHaveLength(7);
   });
 
+  it("clearing the chosen child beside Names moves focus to Names", async () => {
+    const r = await measured(200);
+    await press(r, "schedule-names");
+    await press(r, `schedule-names-${FAM.ben}`);
+    await press(r, `schedule-chip-${FAM.ben}`);
+    expect(r.queryByTestId(`schedule-chip-${FAM.ben}`)).toBeNull();
+    expect(rowIds(r)).toHaveLength(7);
+    expect(r.focus.testID()).toBe("schedule-names");
+  });
+
   it("unfolds when the names fit again (a smaller text size)", async () => {
     const r = await measured(200);
     for (const id of [FAM.ava, FAM.ben, third]) await layout(r, `schedule-key-measure-${id}`, 60);
