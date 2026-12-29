@@ -52,7 +52,7 @@ After approval and the later build of this foundation:
 
 - A1. The owner has approved this brief. Until then the branch contains only `specs/138-child-data-access/brief.md`.
 - A2. After approval, a separate agent writes the tests in the matrix below first. If a new test fails against today's code, stop, report it to the owner, and open a separate card for it. Do not change the test or the product to make that failure pass inside this brief.
-- A3. Rule 29: any linked guardian, managing or added, can read and edit the child's details, including emergency contacts. Anyone who is not a guardian of that child, including Coach, Team Mom, Org Admin, League Admin, an unlinked parent and a parent whose link ended, gets 404 `not_found` on the child routes. A database check shows each adult reads only their own `app.consent_event` rows. Waiver-signing tests wait on the open question of who may sign a waiver.
+- A3. Rule 29: any linked guardian, managing or added, can read and edit the child's details, including emergency contacts. Anyone who is not a guardian of that child, including Coach, Team Mom, Org Admin, League Admin, an unlinked parent and a parent whose link ended, gets 404 `not_found` on the child routes. A database check shows each adult reads only their own `app.consent_event` rows. Any linked guardian who registers the child signs that child's waivers.
 - A4. Rule 30, after spec **137**: a League Admin receives no children's-data rows. Child routes still answer 404 `not_found`. A League Admin who is also a linked parent keeps only that parent's access on a child route.
 - A5. Rule 21, once the clearance tables exist: only that club's Org Admin can set or revoke a background-check mark and a certification mark; each of the four actions writes an audit row; Coach, Team Mom, League Admin, Parent and the other club's Org Admin are denied.
 - A6. Cross-tenant: for every table marked in scope, each matrix role in club A reads zero of club B's rows and cannot write them. The API answer is 404 `not_found`.
@@ -96,7 +96,8 @@ A denial body contains no child field. Child routes do not look up a child's reg
 - Family routes that exist: `GET /v1/children`, `GET|PATCH /v1/children/:childId`, `GET|PUT /v1/children/:childId/details`, `GET /v1/family/events`, `GET /v1/family/needs-you`, guardian invite and removal routes, `POST /v1/consent`, `GET /v1/notices`.
 - `POST /v1/consent` takes an installation id, a purpose and yes or no. It writes the caller's own `app.consent_event` row. `consent_event_select` lets an adult read only their own rows.
 - `app.save_child_details` lets any active guardian save the child's details, including emergency contacts.
-- Any linked guardian can view and edit a child's emergency contacts. Who may sign a waiver is an open question.
+- Any linked guardian can view and edit a child's emergency contacts.
+- Any linked guardian who registers the child signs that child's waivers, consistent with `app.register_child`, `app.save_waiver_signatures` and rule V.
 - The API has no per-request role. Access is whatever the signed-in account holds.
 - Roles in migrations today: `org_admin`, `coach`, `registrar`, `treasurer`, `league_admin`. Team Mom is `team_manager`, seeded in spec **136**.
 - Signed waivers live in Postgres (`app.waiver_file.bytes`). Coach emergency details are `POST /v1/emergency/details` and `POST /v1/emergency/openings`.
@@ -187,16 +188,15 @@ Status is for **this foundation**, not a claim that the rule is already enforced
 | 29 | Only a linked parent can open or edit that family's Family Profile. Any linked guardian can view and edit emergency contacts. Org Admin uses separate limited admin views. Only the adult reads their own `app.consent_event` rows. | **Covered now** on existing family, child and details routes. Child routes answer 404 to Org Admin and to every other non-guardian. |
 | 30 | League Admin is off until after the pilot; the server and database deny every League Admin request. | **Depends on spec 137.** Not covered until that brief lands. Child routes still answer 404. |
 
-No rule is skipped in full. Document and physical-clearance tests wait on the document question below. Waiver-signing tests wait on the waiver question below.
+No rule is skipped in full. Document and physical-clearance tests wait on the document question below.
 
 ## Open questions
 
 Only the owner can settle these.
 
-1. **Who may sign a waiver.** May only the managing guardian sign, or may any linked guardian sign? The waiver rows in the matrix stay on hold until the product owner answers. This brief does not set that rule.
-2. **Document uploads.** May parents upload eligibility documents, and does mobile use file picking only or also photos? Document and signed-URL tests wait on that answer.
-3. **League Admin helpers.** Spec **137** owns making league helpers return no access, and owns the `forbidden` code. This foundation's rule 30 tests call those helpers after 137 lands, and do not ship a second copy.
-4. **Team Mom medical flag, parent team directory, League Admin documents, assistant score changes, volunteer contacts, and direct-message pairs.** This brief uses the narrower reading: Team Mom gets no medical flag, parents do not get the team directory, League Admin gets no documents, an assistant who is not the scorekeeper does not change the score, volunteer replies carry no parent phone or email, and direct messages stay between the two adults. The owner can widen any of those later.
+1. **Document uploads.** May parents upload eligibility documents, and does mobile use file picking only or also photos? Document and signed-URL tests wait on that answer.
+2. **League Admin helpers.** Spec **137** owns making league helpers return no access, and owns the `forbidden` code. This foundation's rule 30 tests call those helpers after 137 lands, and do not ship a second copy.
+3. **Team Mom medical flag, parent team directory, League Admin documents, assistant score changes, volunteer contacts, and direct-message pairs.** This brief uses the narrower reading: Team Mom gets no medical flag, parents do not get the team directory, League Admin gets no documents, an assistant who is not the scorekeeper does not change the score, volunteer replies carry no parent phone or email, and direct messages stay between the two adults. The owner can widen any of those later.
 
 ## Plan
 
@@ -229,7 +229,7 @@ Policy rules for the build:
 - `app.consent_event` stays self-only. `POST /v1/consent` has no field for another adult.
 - Coach emergency access stays on `app.take_emergency_details` and the opening log. It is not a family-details read. Team Mom does not receive that read.
 - Any linked guardian can view and edit a child's emergency contacts. There is no `authz.can_edit_emergency_contacts` helper, and no test refuses an added guardian.
-- Waiver-signing tests stay on hold until the product owner answers who may sign a waiver.
+- Any linked guardian who registers the child signs that child's waivers. This foundation does not add a waiver-signing test, and it does not refuse an added guardian.
 - Registrar and Treasurer receive no children's-data rows in these tests. Treasurer login is off.
 - Replacing a policy must remove any broader permissive policy on the same table. Postgres combines permissive policies with OR.
 
@@ -269,8 +269,6 @@ Roles in every row: **linked guardian** (Pat or Lee), **other parent** (Sam, or 
 | 29 read | Linked guardian (Pat, Lee) | Reads A1 details: address, contacts, health, school. Reads only their own `app.consent_event` rows. | DB |
 | 29 read | Linked guardian | `GET /v1/children/:id/details` succeeds for A1. | API |
 | 29 edit | Linked guardian (Pat and Lee) | Each can save permitted detail fields on A1, including emergency contacts. | DB and API |
-| 29 waiver | Managing guardian (Pat) | On hold. Waiting on the product owner's answer of who may sign a waiver. | DB and API |
-| 29 waiver | Added guardian (Lee) | On hold. Waiting on the same answer. Do not write a refusal test until that answer is in. | DB and API |
 | 29 read | Other parent (Sam) | No A1 details. API 404 `not_found`. | DB and API |
 | 29 read | Ended guardian | No A1 details. API 404 `not_found`. | DB and API |
 | 29 read | Coach | No family-detail rows for A1. API 404 `not_found`. The emergency page, if used, is the separate audited opening, and still no address, doctor, insurance or birth date. | DB and API |
@@ -368,10 +366,10 @@ The later implementation pull request is not done until a reviewer can tick each
 - Pilot staff roles in these tests are Org Admin, Coach and Team Mom. Parents keep family access. Registrar is off. Treasurer login is off.
 - Team Mom is `team_manager`, seeded in spec **136**, without the coach emergency permission.
 - Manual coach clearance is the pilot path.
-- The narrower readings in open question 4 stay until the owner widens them.
+- The narrower readings in open question 3 stay until the owner widens them.
 - Child routes stay 404 for every non-guardian.
 - Any linked guardian can view and edit a child's emergency contacts.
-- Who may sign a waiver stays open until the product owner answers.
+- Any linked guardian who registers the child signs that child's waivers.
 
 ---
 
@@ -382,7 +380,8 @@ The later implementation pull request is not done until a reviewer can tick each
 - [x] Brief written (2026-12-29). No helpers, migrations or tests. Card #38.
 - [x] Brief updated (2026-12-29) for the review on pull request 42: child routes stay 404, duplicate helpers and the consent API cell removed, table scope named, rule 30 waits on spec 137.
 - [x] Emergency contacts: any linked guardian can view and edit them.
-- [x] Second review: waiver rows on hold, Settings cells waiting on the settings ticket, `forbidden` left to spec 137, and a failing new test stops for the owner and its own card.
+- [x] Second review: Settings cells waiting on the settings ticket, `forbidden` left to spec 137, and a failing new test stops for the owner and its own card.
+- [x] Waivers: any linked guardian who registers the child signs that child's waivers. The two waiver matrix rows are removed.
 
 ### Changed after approval
 
@@ -390,5 +389,4 @@ The later implementation pull request is not done until a reviewer can tick each
 
 - Close-out of rules marked ready for a later ticket.
 - Document and signed-URL tests, until the owner answers the document-upload question.
-- Waiver-signing tests, until the product owner answers who may sign a waiver.
-- Settings 403 cells, until the settings ticket lands.
+- Settings cells, until the settings ticket lands.
