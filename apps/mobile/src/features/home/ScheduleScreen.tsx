@@ -319,7 +319,8 @@ function Schedule() {
                 today={today}
                 day={chosenDay}
                 contents={contents}
-                dots={!chips}
+                // Children not read (yet): how many is unknown, so days say "+N".
+                dots={kids !== undefined && !chips}
                 onDay={view.setDay}
                 onPrevious={view.month > thisMonth ? () => goMonth(-1) : undefined}
                 onNext={view.month < lastMonth ? () => goMonth(1) : undefined}

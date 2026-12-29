@@ -284,6 +284,15 @@ describe("[148] marks on a day", () => {
     expect(marksOf(r, "2027-09-16")).toBe("B");
   });
 
+  it("the children can't be read: a day counts them, never the one-child dot", async () => {
+    const api = famApi({ events: famEvents017() });
+    api.fail("GET", /^\/v1\/children$/, { status: 500, code: "internal" }, 10);
+    const r = await open(api);
+    await toMonth(r);
+    expect(dotOf(r, "2027-09-11")).toBeNull();
+    expect(marksOf(r, "2027-09-11")).toBe("+2");
+  });
+
   it("[A7] one child: a dot and no letter on the day, and no mark on its row", async () => {
     const events = famEvents017().filter((e) => e.children.every((c) => c.id === FAM.ava));
     const r = await open(famApi({ events, kids: famChildren017One() }));
