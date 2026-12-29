@@ -6,6 +6,17 @@ import { contrastRatio, parseHex, REQUIRED_RATIO } from "./contrast";
 import { onboarding } from "./onboarding";
 
 export { onboarding } from "./onboarding";
+export {
+  applyWebTheme,
+  buildOrgTheme,
+  clearWebOrgTheme,
+  getTokenTheme,
+  type Mode,
+  type OrgTheme,
+  resolvePreferredMode,
+  type ThemeName,
+  type TokenTheme,
+} from "./tokens15";
 
 export type ColorRole =
   | "background"

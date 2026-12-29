@@ -44,6 +44,12 @@ jobs:
           jq --version || { sudo apt-get update -q && sudo apt-get install -y -q jq; }
       - run: pnpm install --frozen-lockfile
       - run: scripts/verify --quick
+      - name: Web production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example_placeholder_value
+          NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8787
+        run: pnpm --filter @sm/web build
 
   brief:
     name: Brief required

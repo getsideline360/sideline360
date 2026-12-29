@@ -133,6 +133,8 @@ export const RULES: Rule[] = [
     "apps/*/vitest.config.*",
     "apps/*/.env.example",
     "apps/mobile/expo-env.d.ts",
+    "apps/web/**",
+    "packages/api-client/**",
   ),
 
   // ---- 2. plans ----
