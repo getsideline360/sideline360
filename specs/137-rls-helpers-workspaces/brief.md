@@ -16,7 +16,7 @@ A signed-in person can belong to more than one club and hold more than one role.
 - A2. Badge counts follow the minimal rule in the plan. An organization count is the union across that person's roles, with no double count. Zero when nothing is unread.
 - A3. Cross-organization isolation holds with two organizations. Team access stays on `authz.my_team_ids_with`, which already requires an active assignment, an active membership, and a non-archived team and season.
 - A4. A League Admin, including one who also holds a club role, gets no league-area rows or writes. A league-area API call returns 403 `forbidden` only when the caller holds a membership in that league. Another league, an unknown id, or a caller with no membership in that league returns 404 `not_found`. `POST /v1/admin/leagues` has no league id and returns 403 `forbidden` for every caller. Club roles the same person holds still work. `GET /v1/me` returns `admin.leagueCount: 0`. Workspaces `leagues` is `[]`.
-- A5. Workspaces lists Org Admin, Coach, Team Mom (`team_manager`) and parent family access. Registrar and Treasurer do not appear and grant no access.
+- A5. Workspaces lists Org Admin, Coach, Team Manager (`team_manager`) and parent family access. Registrar and Treasurer do not appear and grant no access.
 - A6. Unauthenticated callers get 401. No profile gets 409 `profile_required`. Org A cannot read org B (404). An ended assignment grants nothing.
 - A7. League invite lookup, accept and decline refuse for every caller. Starting a league, adding a league club, inviting a club admin from a league, changing a league listing, and league `approval_of` refuse for every caller. A League Admin may still read their own `league_membership` row.
 - A8. `isPlatformOwner` is always `false`. Until derived branding exists, `branding.derived` is null. If the club has no branding row, `branding` is null.
@@ -77,7 +77,7 @@ API, same 403-vs-404 rule as A4:
 - `teamAssignments[]`: `teamId`, `teamName`, `role`, `position`.
 - `roles` values: `org_admin`, `coach`, `team_manager`, `parent`. Parent comes from an active guardianship and an active registration in that club.
 
-**Badges.** Count only unread notices and unread chat the caller can already read. Parent: own family and teams. Coach and Team Mom: assigned teams. Org Admin: what that admin can already read in the club.
+**Badges.** Count only unread notices and unread chat the caller can already read. Parent: own family and teams. Coach and Team Manager: assigned teams. Org Admin: what that admin can already read in the club.
 
 **Errors.** Use the A4 rule everywhere in this ticket. A league-area call returns 403 `forbidden` only when the caller holds a membership in that league; otherwise 404 `not_found`. `POST /v1/admin/leagues` returns 403 `forbidden` for every caller. Other cross-tenant or unknown access stays 404 `not_found`. This spec owns adding `forbidden` to contracts. Keep `not_admin` and `not_managing`.
 
