@@ -3,8 +3,10 @@
 // docs/design/2026-12-connected-feel/HANDOFF.md "Design tokens"). Dark mode is a later feature.
 import { contrastRatio, parseHex, REQUIRED_RATIO } from "./contrast";
 
+import { home } from "./home";
 import { onboarding } from "./onboarding";
 
+export { home } from "./home";
 export { onboarding } from "./onboarding";
 
 export type ColorRole =
@@ -36,7 +38,9 @@ export type ColorRole =
   | "emphasis"
   | "onEmphasis"
   | "onEmphasisMuted"
-  | "emphasisTime";
+  | "emphasisTime"
+  // 060: "New time · was …" on the emphasised block.
+  | "emphasisWarning";
 export type SpaceStep = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl"; // none = 0
 /** `card` 22, `sheet` 28 (top corners), `bar` 34 (the floating tab bar). */
 export type RadiusStep = "none" | "sm" | "md" | "lg" | "card" | "sheet" | "bar" | "full";
@@ -138,6 +142,7 @@ const contrastPairs: Theme["contrastPairs"] = [
   { fg: "onEmphasis", bg: "emphasis", use: "text" },
   { fg: "onEmphasisMuted", bg: "emphasis", use: "text" },
   { fg: "emphasisTime", bg: "emphasis", use: "text" },
+  { fg: "emphasisWarning", bg: "emphasis", use: "text" },
 ];
 
 // Platform default sans ("System" resolves to the OS font in React Native).
@@ -206,6 +211,7 @@ export const light: Theme = {
     onEmphasis: "#FFFFFF",
     onEmphasisMuted: "#C9CCD4",
     emphasisTime: "#FFFFFF",
+    emphasisWarning: "#FFD078",
   },
   font,
   type,
@@ -289,6 +295,62 @@ export const onboardingTheme: Theme = {
     },
   },
   radius: { ...light.radius, md: onboarding.radius.buttonIos, lg: onboarding.radius.fieldIos },
+};
+
+/**
+ * Parent Home (060): the sign-in look carried into the app. Same Theme shape as `light`, so the shared controls on
+ * Home draw it without a second set. Section headings and big numbers are Anton, everything else Inter; Anton's line
+ * boxes stay tall (see onboarding.type).
+ */
+export const homeTheme: Theme = {
+  ...light,
+  color: {
+    ...light.color,
+    background: onboarding.color.background,
+    surface: onboarding.color.surface,
+    surfaceRaised: onboarding.color.surface,
+    text: onboarding.color.text,
+    textMuted: onboarding.color.muted,
+    border: home.color.control,
+    accent: onboarding.color.primary,
+    onAccent: onboarding.color.onPrimary,
+    danger: home.color.cancelledOnSurface,
+    focusRing: onboarding.color.primary,
+    overlay: onboarding.color.dim,
+    placeholder: onboarding.color.line,
+    onStatusWarning: home.color.changedOnSurface,
+    onStatusDanger: home.color.cancelledOnSurface,
+    statusInfo: home.color.tile,
+    onStatusInfo: home.color.link,
+    emphasis: home.color.navyTop,
+    onEmphasis: home.color.onNavy,
+    onEmphasisMuted: home.color.onNavySoft,
+    emphasisTime: home.color.time,
+    emphasisWarning: home.color.changedOnNavy,
+  },
+  font: {
+    named: true,
+    family: {
+      regular: onboarding.font.regular,
+      semiBold: onboarding.font.semiBold,
+      bold: onboarding.font.bold,
+      extraBold: onboarding.font.heading,
+    },
+  },
+  type: {
+    // Anton: "Cancelled" where the time was.
+    display: { fontSize: 44, lineHeight: 76, fontWeight: "400", family: "extraBold" },
+    // Anton: the "AM" beside the big time.
+    title: { fontSize: 25, lineHeight: 44, fontWeight: "400", family: "extraBold" },
+    // Anton: section headings, the date tile's number.
+    heading: { fontSize: 19, lineHeight: 33, fontWeight: "400", family: "extraBold" },
+    body: { fontSize: 15, lineHeight: 20, fontWeight: "400", family: "regular" },
+    label: { fontSize: 15, lineHeight: 20, fontWeight: "700", family: "bold" },
+    caption: { fontSize: 13, lineHeight: 18, fontWeight: "400", family: "regular" },
+    // Anton: the big time.
+    time: { fontSize: 53, lineHeight: 92, fontWeight: "400", family: "extraBold" },
+  },
+  radius: { ...light.radius, md: 11, lg: home.radius.hero },
 };
 
 /**

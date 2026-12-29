@@ -18,14 +18,24 @@ export type IconProps = {
   color?: ColorRole;
   /** 16 pt: beside caption text (039). */
   small?: boolean;
+  /** A theme size other than the two above (the mark beside "Cancelled", 060). */
+  size?: number;
   testID?: string;
 };
 
 /** A line icon at the theme's icon size, in a theme text colour. */
-export function Icon({ name, label, tone = "default", color, small = false, testID }: IconProps) {
+export function Icon({
+  name,
+  label,
+  tone = "default",
+  color,
+  small = false,
+  size: own,
+  testID,
+}: IconProps) {
   const t = useTheme();
   const colour = t.color[color ?? TONE_COLOR[tone]];
-  const size = small ? t.space.lg : t.size.icon;
+  const size = own ?? (small ? t.space.lg : t.size.icon);
   const common = {
     stroke: colour,
     strokeWidth: STROKE_WIDTH,

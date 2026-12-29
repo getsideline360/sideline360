@@ -1,4 +1,4 @@
-import { light, onboardingTheme, type Theme, withSystemFont } from "@sm/theme";
+import { homeTheme, light, onboardingTheme, type Theme, withSystemFont } from "@sm/theme";
 import { createContext, type ReactNode, useContext } from "react";
 import { useWindowDimensions } from "react-native";
 
@@ -12,6 +12,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 /** Sign-in, create account and verify: the shared controls read this theme instead of direction G. */
 export function OnboardingThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={onboardingTheme}>{children}</ThemeContext.Provider>;
+}
+
+/** Parent Home (060): the sign-in look carried into the app; other screens keep direction G until brief 063. */
+export function HomeThemeProvider({ children }: { children: ReactNode }) {
+  return <ThemeContext.Provider value={homeTheme}>{children}</ThemeContext.Provider>;
 }
 
 /**

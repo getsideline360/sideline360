@@ -1,0 +1,95 @@
+// Parent Home in the sign-in look (brief 060, docs/design.md). Only Home reads these; the rest of the app keeps
+// direction G. Colours that a text role needs are mapped into `homeTheme` (index.ts); the rest are read from here.
+import { contrastRatio, REQUIRED_RATIO } from "./contrast";
+import { onboarding } from "./onboarding";
+
+export const home = {
+  color: {
+    navy: onboarding.color.navy,
+    navyTop: "#0E2042",
+    navyBottom: "#061020",
+    onNavy: "#FFFFFF",
+    onNavySoft: "#C3CFE0",
+    /** The big time on navy, nothing else. */
+    time: onboarding.color.accent,
+    /** "New time · was …" on navy, and the changed card's edge. */
+    changedOnNavy: "#FFD078",
+    changedEdge: "#C99335",
+    changedOnSurface: "#7A4B00",
+    cancelledOnSurface: "#A81B1B",
+    cancelledCard: "#45536B",
+    onCancelledSoft: "#E3E9F2",
+    /** The card's bottom row: a light wash over the navy, and a solid navy on the grey-blue card. */
+    placeRow: "#FFFFFF12",
+    placeRowLine: "#FFFFFF26",
+    placeRowSolid: "#0E2042",
+    placeIcon: "#9CC8FF",
+    headerButton: "#1E2939",
+    link: "#0053CC",
+    tile: "#EFF4FA",
+    count: "#EAF2FF",
+    countText: "#0050C8",
+    cardLine: onboarding.color.line,
+    rowLine: "#E8EDF3",
+    control: onboarding.color.subtle,
+    shadow: "#0F172A",
+  },
+  size: {
+    emblem: 31,
+    /** The emblem is the left square of the wide logo file. */
+    logoAspect: onboarding.size.logoAspect,
+    headerCircle: 31,
+    adminChip: 34,
+    dateTile: 39,
+    mark: 26,
+    edge: 1.5,
+    cancelIcon: 33,
+    /** A row's text keeps at least this width; the date and mark move to another line first (large text). */
+    rowText: 160,
+  },
+  radius: { card: 15, hero: 16, tile: 9 },
+  shadow: { opacity: 0.07, radius: 3, offsetY: 1, elevation: 1 },
+  /** Under the Next up card. */
+  heroShadow: { opacity: 0.24, radius: 7, offsetY: 5, elevation: 4 },
+} as const;
+
+const c = home.color;
+/** Every text or icon colour on the ground it is drawn on. The washes are checked on the colour under them. */
+export const HOME_PAIRS: ReadonlyArray<{
+  fg: string;
+  bg: string;
+  use: keyof typeof REQUIRED_RATIO;
+}> = [
+  { fg: c.onNavy, bg: c.navy, use: "text" },
+  { fg: c.onNavy, bg: c.headerButton, use: "text" },
+  { fg: c.onNavy, bg: c.navyTop, use: "text" },
+  { fg: c.onNavy, bg: c.navyBottom, use: "text" },
+  { fg: c.onNavySoft, bg: c.navyTop, use: "text" },
+  { fg: c.onNavySoft, bg: c.navyBottom, use: "text" },
+  { fg: c.time, bg: c.navyTop, use: "largeText" },
+  { fg: c.time, bg: c.navyBottom, use: "largeText" },
+  { fg: c.changedOnNavy, bg: c.navyTop, use: "text" },
+  { fg: c.placeIcon, bg: c.navyTop, use: "ui" },
+  { fg: c.onNavy, bg: c.cancelledCard, use: "text" },
+  { fg: c.onCancelledSoft, bg: c.cancelledCard, use: "text" },
+  { fg: c.onNavySoft, bg: c.cancelledCard, use: "text" },
+  { fg: c.onNavy, bg: c.placeRowSolid, use: "text" },
+  { fg: onboarding.color.text, bg: onboarding.color.surface, use: "text" },
+  { fg: onboarding.color.muted, bg: onboarding.color.surface, use: "text" },
+  { fg: c.changedOnSurface, bg: onboarding.color.surface, use: "text" },
+  { fg: c.cancelledOnSurface, bg: onboarding.color.surface, use: "text" },
+  { fg: c.link, bg: onboarding.color.background, use: "text" },
+  { fg: c.link, bg: c.tile, use: "text" },
+  { fg: onboarding.color.text, bg: c.tile, use: "text" },
+  { fg: c.countText, bg: c.count, use: "text" },
+  { fg: c.control, bg: onboarding.color.surface, use: "ui" },
+];
+
+for (const { fg, bg, use } of HOME_PAIRS) {
+  const ratio = contrastRatio(fg, bg);
+  if (ratio < REQUIRED_RATIO[use]) {
+    throw new Error(
+      `Home contrast ${fg}/${bg} (${use}) is ${ratio.toFixed(2)}, needs ${REQUIRED_RATIO[use]}`,
+    );
+  }
+}

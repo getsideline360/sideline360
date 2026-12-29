@@ -67,6 +67,8 @@ export type ScreenProps = {
   footerFloats?: boolean;
   /** Drawn above the scroll view, inside the top safe area. Used by the sign-in flow's own app bar. */
   header?: ReactNode;
+  /** The colour of the strip behind the clock, to join a coloured `header` (Home's navy bar, 060). */
+  topColor?: string;
 };
 
 /**
@@ -86,6 +88,7 @@ export function Screen({
   footer,
   footerFloats = true,
   header,
+  topColor,
 }: ScreenProps) {
   const styles = useStyles();
   const insets = useFrameInsets(headerless);
@@ -115,9 +118,10 @@ export function Screen({
       testID={testID}
       style={[
         styles.root,
-        { paddingBottom: hasFooter ? 0 : insets.bottom, paddingTop: insets.top },
+        { paddingBottom: hasFooter ? 0 : insets.bottom, paddingTop: topColor ? 0 : insets.top },
       ]}
     >
+      {topColor ? <View style={{ height: insets.top, backgroundColor: topColor }} /> : null}
       {header}
       {scroll ? (
         <ScrollView

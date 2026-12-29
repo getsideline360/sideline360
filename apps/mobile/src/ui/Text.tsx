@@ -38,6 +38,10 @@ export type TextProps = Omit<ComponentProps<typeof RNText>, "style" | "allowFont
   align?: "left" | "center";
   /** Underlined: a link inside running text, so colour is not its only cue (023: `accent` is the ink). */
   underline?: boolean;
+  /** Set in capitals (Home's section headings, 060); a screen reader still gets the words as written. */
+  caps?: boolean;
+  /** Struck through in its own colour: the time or title that no longer holds (060). Words beside it say why. */
+  struck?: boolean;
   /** In the label's face and weight at this variant's size: a mention inside running text (023, same reason). */
   strong?: boolean;
 };
@@ -49,6 +53,8 @@ export function Text({
   align,
   underline,
   strong,
+  caps,
+  struck,
   ...rest
 }: TextProps) {
   const t = useTheme();
@@ -63,8 +69,10 @@ export function Text({
       color: t.color[color ?? TONE_COLOR[tone]],
       ...(align ? { textAlign: align } : null),
       ...(underline ? { textDecorationLine: "underline" as const } : null),
+      ...(caps ? { textTransform: "uppercase" as const } : null),
+      ...(struck ? { textDecorationLine: "line-through" as const } : null),
     }),
-    [spec, t, variant, tone, color, align, underline, strong],
+    [spec, t, variant, tone, color, align, underline, strong, caps, struck],
   );
   return <RNText maxFontSizeMultiplier={Math.min(cap ?? own, own)} {...rest} style={style} />;
 }

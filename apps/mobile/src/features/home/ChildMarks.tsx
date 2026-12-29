@@ -4,6 +4,7 @@ import type { FamilyEvent } from "./familyApi";
 
 const useStyles = makeStyles((t) => ({
   row: { flexDirection: "row" as const, alignItems: "center" as const },
+  shaped: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
   ring: { borderRadius: t.radius.full, borderWidth: t.size.hairline * 2 },
 }));
 
@@ -16,14 +17,39 @@ export function ChildMarks({
   slots,
   size,
   ringColor,
+  shaped = false,
+  ring = false,
 }: {
   event: FamilyEvent;
   slots: ReadonlyMap<string, number>;
   size: number;
-  ringColor: string;
+  /** Unused when `shaped`. */
+  ringColor?: string;
+  /** Home's marks (060): a shape per child, drawn without the overlap ring. */
+  shaped?: boolean;
+  ring?: boolean;
 }) {
   const styles = useStyles();
   const known = event.children.filter((c) => slots.has(c.id));
+  if (shaped)
+    return (
+      <View
+        style={styles.shaped}
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        {known.map((c) => (
+          <ChildMark
+            key={c.id}
+            name={c.name}
+            colorSlot={slots.get(c.id) ?? 0}
+            size={size}
+            shaped
+            ring={ring}
+          />
+        ))}
+      </View>
+    );
   return (
     <View style={styles.row} accessible={false} importantForAccessibility="no-hide-descendants">
       {known.map((c, i) => (

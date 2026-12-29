@@ -7,6 +7,11 @@ export type IconShape =
 const path = (d: string): IconShape => ({ kind: "path", d });
 
 export const ICONS = {
+  // A map pin: the place (060).
+  pin: [
+    path("M12 21c4.5-5 7-8.5 7-11.5a7 7 0 0 0-14 0C5 12.500 7.500 16 12 21z"),
+    { kind: "circle", cx: 12, cy: 9.5, r: 2.5 },
+  ],
   chevron: [path("M9 6l6 6-6 6")],
   // A handset (call a guardian or contact, 048).
   phone: [
