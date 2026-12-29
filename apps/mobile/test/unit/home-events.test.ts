@@ -1,16 +1,19 @@
-/** 029 [A7] Home's choices: which event is Next up (ended, cancelled, child filter), the 7-day cut of This week, the day label, and the chat line. */
+/** 029, 060: which event is Next up, the 7-day cut, what lands in Changes and Coming up, all caught up, and the day label. */
 import { describe, expect, it } from "@jest/globals";
 import type { FamilyEvent } from "@sm/contracts";
 import {
-  chatLineFor,
+  allCaughtUp,
+  changesOf,
+  comingUpOf,
   fillTarget,
+  followingOf,
   forChild,
   nextUpDay,
   nextUpOf,
   thisWeekOf,
   weekEnd,
 } from "@/features/home/homeEvents";
-import { CH, roomRow } from "../fake-api/chat";
+import { changeNotice, HOME } from "@/features/home/wording";
 import { FAM, famEvent } from "../schedules-support";
 
 const day = (n: number) => {
@@ -101,47 +104,66 @@ describe("Next up's day", () => {
   });
 });
 
-describe("the chat line", () => {
-  const post = {
-    senderName: "Tanya Brooks",
-    removed: false,
-    preview: "Do they need cleats",
-    at: "2027-09-11T16:12:00Z",
-    localDate: "2027-09-11",
-    localTime: "16:12",
-  };
-  it("is the latest post of the room of the event's team", () => {
-    const rooms = [
-      roomRow({ teamId: CH.gold, lastPost: { ...post, senderName: "Other", preview: "x" } }),
-      roomRow({ teamId: CH.navy, lastPost: post }),
-    ];
-    expect(chatLineFor(rooms, CH.navy)).toBe("Tanya Brooks: Do they need cleats");
+describe("how far the pages must load", () => {
+  const off = { cancelled: { reason: "heat" as const, reasonText: null } };
+  it("stops at the end of the week", () => {
+    expect(fillTarget([ev(1, "hawks", day(0))])).toBe(day(7));
+    expect(fillTarget([])).toBeNull();
   });
-
-  it("says the removed wording for a removed post", () => {
-    const rooms = [
-      roomRow({ teamId: CH.navy, lastPost: { ...post, removed: true, preview: null } }),
-    ];
-    expect(chatLineFor(rooms, CH.navy)).toBe("Tanya Brooks: Message removed");
-  });
-
-  it("is nothing without a room for the team, or without a post", () => {
-    expect(chatLineFor([roomRow({ teamId: CH.gold })], CH.navy)).toBeNull();
-    expect(chatLineFor(undefined, CH.navy)).toBeNull();
-    expect(chatLineFor([roomRow({ teamId: CH.navy, lastPost: null })], CH.navy)).toBeNull();
+  it("reads on while a cancelled Next up has no later event that is on", () => {
+    expect(fillTarget([ev(1, "hawks", day(0), off), ev(2, "hawks", day(9), off)])).toBe(day(9));
+    expect(fillTarget([ev(1, "hawks", day(0), off), ev(2, "hawks", day(1))])).toBe(day(7));
   });
 });
 
-describe("how far the pages must load", () => {
-  const events = [ev(1, "hawks", day(0)), ev(2, "hawks", day(1))]; // Ava only
-  it("reads on while a picked child has nothing yet", () => {
-    expect(fillTarget(events, FAM.ben)).toBe(day(1));
+describe("Changes, Coming up and the cancelled card's next event", () => {
+  const off = { cancelled: { reason: "heat" as const, reasonText: null } };
+  const moved = { changed: { was: { startTime: "10:00" } } };
+  const events = [
+    ev(1, "hawks", day(0), off), // Next up
+    ev(2, "hawks", day(1), moved),
+    ev(3, "hawks", day(2), off),
+    ev(4, "hawks", day(3)),
+    ev(5, "hawks", day(4)),
+    ev(6, "hawks", day(9), moved), // past the week
+  ];
+  const ids = (list: FamilyEvent[]) => list.map((e) => e.id);
+  const next = nextUpOf(events);
+
+  it("Changes holds the week's changed and cancelled events, not Next up", () => {
+    expect(ids(changesOf(events, next))).toEqual(ids([events[1], events[2]] as FamilyEvent[]));
   });
-  it("stops at the end of the week once the picked child has an event, or with Everyone", () => {
-    expect(fillTarget(events, FAM.ava)).toBe(day(7));
-    expect(fillTarget(events, null)).toBe(day(7));
+
+  it("the next event for a cancelled card is the first still on; none when the card is on", () => {
+    expect(followingOf(events, next)?.id).toBe(events[1]?.id);
+    expect(followingOf(events.slice(3), events[3])).toBeUndefined();
   });
-  it("is nothing before any page is loaded", () => {
-    expect(fillTarget([], FAM.ben)).toBeNull();
+
+  it("Coming up leaves out Changes and the card's next event", () => {
+    expect(ids(comingUpOf(events, next))).toEqual(ids([events[3], events[4]] as FamilyEvent[]));
+    const calm = [ev(1, "hawks", day(0), off), ev(2, "hawks", day(1)), ev(3, "hawks", day(2))];
+    expect(ids(comingUpOf(calm, calm[0]))).toEqual([calm[2]?.id]);
+  });
+
+  it("all caught up needs a Next up as planned, no changes and a To do known to be empty", () => {
+    const plain = ev(7, "hawks", day(0));
+    expect(allCaughtUp(plain, [], 0)).toBe(true);
+    expect(allCaughtUp(plain, [], 1)).toBe(false);
+    expect(allCaughtUp(plain, [], undefined)).toBe(false);
+    expect(allCaughtUp(plain, [events[1] as FamilyEvent], 0)).toBe(false);
+    expect(allCaughtUp(events[0], [], 0)).toBe(false);
+    expect(allCaughtUp(undefined, [], 0)).toBe(false);
+  });
+});
+
+describe("what a change is called", () => {
+  const changed = (was: NonNullable<FamilyEvent["changed"]>["was"]) =>
+    changeNotice({ changed: { was } });
+  it("a moved start or day leads; a place or arrive change is named for itself", () => {
+    expect(changed({ startTime: "10:00", location: "Field 2" })?.headline).toBe(HOME.newTime);
+    expect(changed({ date: day(1) })?.headline).toBe(HOME.newDay);
+    expect(changed({ location: "Field 2" })?.headline).toBe(HOME.newPlace);
+    expect(changed({ arriveTime: null })).toEqual({ headline: HOME.newArrive, was: null });
+    expect(changeNotice({ changed: null })).toBeNull();
   });
 });

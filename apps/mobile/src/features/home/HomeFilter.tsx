@@ -54,7 +54,7 @@ function Choice({
 }
 
 /**
- * Home's own "Show" choice (029): Everyone, then each child with their mark and name. The chosen one is filled and spoken "selected",
+ * The "Show" choice (029; on Schedule only since 060 took it off Home): Everyone, then each child with their mark and name. The chosen one is filled and spoken "selected",
  * so the state is not colour alone. Shown for two or more children; Schedule keeps its own choice.
  */
 export function HomeFilter({

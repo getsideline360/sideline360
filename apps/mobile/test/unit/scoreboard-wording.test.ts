@@ -1,23 +1,27 @@
 /** 023 T002 [FR-003] [FR-004] [US2-1] The cards' team line and the child card's when-line split (plan D6). */
 import { describe, expect, it } from "@jest/globals";
 import { nextTeamLine, whenLine, whenParts } from "@/features/children/wording";
-import { cardTeamLine } from "@/features/home/wording";
+import { cardName, eventName } from "@/features/home/wording";
 import { ev, game } from "../fake-api/schedules";
 import { famEvent } from "../schedules-support";
 
-describe("cardTeamLine (Home)", () => {
-  it("a practice is the team's name", () => {
-    expect(cardTeamLine(famEvent(1, "hawks"))).toBe("Hawks 10U");
+describe("eventName (Home)", () => {
+  it("a game away reads 'at', otherwise 'vs', with TBD for no opponent; a practice names itself", () => {
+    const away = famEvent(2, "hawks", { kind: "game", opponent: "Riverside", homeAway: "away" });
+    expect(eventName(away)).toContain(" at Riverside");
+    const open = famEvent(3, "comets", { kind: "game", opponent: null, homeAway: "home" });
+    expect(eventName(open)).toContain(" vs TBD");
+    expect(eventName(famEvent(1, "hawks"))).toContain("Practice");
   });
-  it("a game is '<team> vs <opponent>'", () => {
-    expect(cardTeamLine(famEvent(2, "hawks", { kind: "game", opponent: "Riverside" }))).toBe(
-      "Hawks 10U vs Riverside",
-    );
-  });
-  it("a game with no opponent yet is '<team> vs TBD'", () => {
-    expect(cardTeamLine(famEvent(3, "comets", { kind: "game", opponent: null }))).toBe(
-      "Comets K–2 vs TBD",
-    );
+});
+
+describe("cardName (Home's Next up card)", () => {
+  it("marks a home game; an away game reads 'at' and is not marked", () => {
+    const over = { kind: "game" as const, opponent: "Riverside" };
+    const atHome = famEvent(2, "hawks", { ...over, homeAway: "home" });
+    const away = famEvent(3, "hawks", { ...over, homeAway: "away" });
+    expect(cardName(atHome)).toBe(`${eventName(atHome)} · Home`);
+    expect(cardName(away)).toBe(eventName(away));
   });
 });
 

@@ -5,6 +5,7 @@
  */
 import {
   changedText,
+  dayLabel,
   eventLine,
   eventTitle,
   formatShortDate,
@@ -16,8 +17,10 @@ import type { FamilyEvent } from "./familyApi";
 
 export const HOME = {
   nextUp: "Next up",
-  thisWeek: "This week",
-  nothingElse: "Nothing else this week",
+  changes: "Changes",
+  comingUp: "Coming up",
+  caughtUp: "You're all caught up",
+  next: "Next:",
   everyone: "Everyone",
   fullSchedule: "Full schedule",
   admin: "Admin",
@@ -27,6 +30,12 @@ export const HOME = {
   scheduleHeading: "Schedule",
   nothingScheduled: "Nothing scheduled",
   changed: "Changed",
+  newTime: "New time",
+  newDay: "New day",
+  newPlace: "New place",
+  newArrive: "New arrive time",
+  newEnd: "New end time",
+  home: "Home",
 } as const;
 
 /** "2027-09-11" from a phone's date (its own zone). */
@@ -41,10 +50,69 @@ export const kindWord = (e: Pick<FamilyEvent, "kind">): string =>
 /** "Hawks 10U · Game vs Riverside". */
 export const cardTitle = (e: FamilyEvent): string => `${e.team.name} · ${eventTitle(e)}`;
 
-/** The Next up card's team line (023 US2-1): "3rd–4th Navy" for a practice, "Hawks 10U vs Riverside" for a game; the card's
- * top line already says the kind. `cardTitle` stays for the spoken label's sources and the phone calendar. */
-export const cardTeamLine = (e: Pick<FamilyEvent, "kind" | "opponent" | "team">): string =>
-  e.kind === "game" ? `${e.team.name} vs ${e.opponent ?? "TBD"}` : e.team.name;
+/** Home's name for an event: "Comets K–2 Practice", "Hawks 10U vs Riverside", "Hawks 10U at Eastview" (away). */
+export const eventName = (
+  e: Pick<FamilyEvent, "kind" | "opponent" | "homeAway" | "team">,
+): string =>
+  e.kind === "game"
+    ? `${e.team.name} ${e.homeAway === "away" ? "at" : "vs"} ${e.opponent ?? "TBD"}`
+    : `${e.team.name} ${kindWord(e)}`;
+
+/** The Next up card's name: `eventName`, and a home game says so ("away" already reads "at"). */
+export const cardName = (e: Parameters<typeof eventName>[0]): string =>
+  e.kind === "game" && e.homeAway === "home" ? `${eventName(e)} · ${HOME.home}` : eventName(e);
+
+/** "Tue 6:00 PM · Arrive 5:45 PM": the line under a Home row. */
+export const whenLine = (e: Pick<FamilyEvent, "date" | "startTime" | "arriveTime">): string =>
+  [
+    `${weekdayName(e.date).slice(0, 3)} ${timeLabel(e.startTime)}`,
+    e.arriveTime ? arriveLine(e.arriveTime) : null,
+  ]
+    .filter((x): x is string => x !== null)
+    .join(" · ");
+
+/**
+ * What Home says about a changed event: a short headline for what moved and what it was before ("New time", "10:00 AM").
+ * A moved start or day leads; a place, arrive or end time change on its own is named for itself.
+ */
+export function changeNotice(
+  e: Pick<FamilyEvent, "changed">,
+): { headline: string; was: string | null } | null {
+  if (!e.changed) return null;
+  const { date, startTime, endTime, arriveTime, location } = e.changed.was;
+  const time = (t: string | null | undefined) => (t ? timeLabel(t) : null);
+  const say = (headline: string, ...parts: (string | null | undefined)[]) => ({
+    headline,
+    was: parts.filter((x): x is string => !!x).join(", ") || null,
+  });
+  if (date !== undefined || startTime !== undefined)
+    return say(
+      startTime !== undefined ? HOME.newTime : HOME.newDay,
+      date === undefined ? null : dayLabel(date),
+      time(startTime),
+      location,
+    );
+  if (location !== undefined) return say(HOME.newPlace, location);
+  if (arriveTime !== undefined) return say(HOME.newArrive, time(arriveTime));
+  if (endTime !== undefined) return say(HOME.newEnd, time(endTime));
+  return say(HOME.changed);
+}
+
+/** The change in one spoken piece: "New time, was 10:00 AM". */
+export const spokenChange = (e: Pick<FamilyEvent, "changed">): string | null => {
+  const n = changeNotice(e);
+  if (!n) return null;
+  return n.was === null ? n.headline : `${n.headline}, was ${n.was}`;
+};
+
+/** Holds "5:30 PM" together when a line wraps at large text. */
+export const unbroken = (s: string): string => s.replace(/ (AM|PM)\b/g, "\u00a0$1");
+
+/** A Home row's date tile: "SEP" and "9". */
+export const dateTile = (date: string): { month: string; day: string } => ({
+  month: dayLabel(date).split(" ")[1]?.toUpperCase() ?? "",
+  day: String(Number(date.slice(8, 10))),
+});
 
 /** "Arrive 8:30 AM". */
 export const arriveLine = (time: string): string => `Arrive ${timeLabel(time)}`;
@@ -67,7 +135,7 @@ export const rowTitle = (e: FamilyEvent): string => `${e.team.name} · ${eventLi
 
 /** Needs you (specs/016-needs-you contracts/api.md "Wording"). `children` is `listAnd` of the names, in the server's order. */
 export const NEEDS = {
-  heading: "Needs you",
+  heading: "To do",
   signUp: (children: string, season: string, closeDate: string | null): string =>
     closeDate === null
       ? `${children} · ${season} sign-up is open`

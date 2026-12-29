@@ -2,7 +2,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { childColor, childColors } from "@sm/theme";
 import { ChildMark } from "@/ui";
-import { childLetter } from "@/ui/ChildMark";
+import { childLetter, childShape } from "@/ui/ChildMark";
 import { styleOf } from "../_support";
 import { renderApp } from "../render";
 
@@ -29,5 +29,12 @@ describe("[027 A3] child colour and letter", () => {
     expect(props.accessible).not.toBe(true);
     expect(props.accessibilityElementsHidden).toBe(true);
     expect(props.importantForAccessibility).toBe("no-hide-descendants");
+  });
+});
+
+describe("[060 A6] child shape", () => {
+  it("differs for each of the six colour slots and repeats with them", () => {
+    expect(new Set([0, 1, 2, 3, 4, 5].map(childShape)).size).toBe(6);
+    expect(childShape(7)).toBe(childShape(1));
   });
 });

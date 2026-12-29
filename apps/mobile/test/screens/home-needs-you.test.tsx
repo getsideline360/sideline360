@@ -13,7 +13,7 @@ import { userEvent, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import Home from "@/app/(tabs)/home/index";
 import { consumeOrigin } from "@/features/notices/origin";
-import { allText, freezeToday, itIsAccessibleLargest, press, textOf } from "../_support";
+import { freezeToday, itIsAccessibleLargest, press, textOf } from "../_support";
 import { expectAccessible } from "../a11y";
 import { type NeedsYouFakeItem, NY, signUpItem } from "../fake-api/needs-you";
 import { renderApp } from "../render";
@@ -130,16 +130,16 @@ describe("[US1 AS-7] the server's order is kept", () => {
   });
 });
 
-describe("[FR-001] the parts come in order: header, Next up, This week, Needs you", () => {
-  it("Needs you sits below This week", async () => {
+describe("[FR-001] the parts come in order: header, Next up, To do, Coming up", () => {
+  it("To do sits above Coming up", async () => {
     const r = await open(needsApi([signUpItem()]));
     const ids = testIdsIn(r.view.container);
     const at = (id: string) => ids.indexOf(id);
     for (const id of ["home-title", "home-next", "home-week", "home-needs"])
       expect(at(id)).toBeGreaterThan(-1);
     expect(at("home-title")).toBeLessThan(at("home-next"));
-    expect(at("home-next")).toBeLessThan(at("home-week"));
-    expect(at("home-week")).toBeLessThan(at("home-needs"));
+    expect(at("home-next")).toBeLessThan(at("home-needs"));
+    expect(at("home-needs")).toBeLessThan(at("home-week"));
     expect(at("home-needs-heading")).toBeLessThan(at(SIGNUP_ROW));
   });
 });
@@ -149,7 +149,6 @@ describe("[US1 AS-6] [FR-004] nothing needs me, and the read is out or failed", 
     const r = await open(needsApi([]));
     expect(r.queryByTestId("home-needs")).toBeNull();
     expect(r.queryByTestId("home-needs-heading")).toBeNull();
-    expect(allText(r)).not.toContain("Needs you");
     expect(r.view.queryAllByTestId(/^home-needs/)).toHaveLength(0);
   });
 
@@ -163,7 +162,6 @@ describe("[US1 AS-6] [FR-004] nothing needs me, and the read is out or failed", 
     const held = holdGets(api, /^\/v1\/family\/needs-you$/);
     const r = await open(api);
     expect(r.view.queryAllByTestId(/^home-needs/)).toHaveLength(0);
-    expect(allText(r)).not.toContain("Needs you");
     expect(r.queryByTestId("home-title")).not.toBeNull();
     held.release();
     await r.settle();
@@ -175,7 +173,7 @@ describe("[US1 AS-6] [FR-004] nothing needs me, and the read is out or failed", 
     api.fail("GET", PATH, { status: 500, code: "internal" }, Infinity);
     const r = await open(api);
     const section = within(r.byTestId("home-needs"));
-    expect(textOf(r.byTestId("home-needs-heading"))).toBe("Needs you");
+    expect(r.queryByTestId("home-needs-heading")).not.toBeNull();
     expect(section.queryByTestId("banner")).not.toBeNull();
     expect(section.queryByTestId("banner-retry")).not.toBeNull();
     expect(r.queryByTestId(SIGNUP_ROW)).toBeNull();

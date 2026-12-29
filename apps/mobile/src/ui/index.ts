@@ -59,6 +59,7 @@ export {
 export { TextField, type TextFieldProps } from "./TextField";
 export { TimeField, type TimeFieldProps } from "./TimeField";
 export {
+  HomeThemeProvider,
   makeStyles,
   OnboardingThemeProvider,
   SystemFontAbove,

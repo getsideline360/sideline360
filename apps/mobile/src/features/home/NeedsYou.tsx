@@ -1,5 +1,6 @@
 import type { NeedsYouItem } from "@sm/contracts";
 import { listAnd } from "@sm/domain";
+import { home } from "@sm/theme";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ComponentRef, useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
@@ -10,26 +11,24 @@ import { queryKeys } from "@/api/keys";
 import { describeError, LoadError } from "@/features/common/errors";
 import { waitlistApi } from "@/features/waitlist/waitlistApi";
 import { ENTRY, JOIN } from "@/features/waitlist/wording";
-import { Button, ConfirmDialog, Heading, makeStyles, Text } from "@/ui";
+import { Button, ConfirmDialog, type Heading, makeStyles, Text } from "@/ui";
 import { ROW_MAX_FONT_SCALE, TRAILING_BELOW_FONT_SCALE } from "@/ui/Row";
 import { MaxFontScaleContext } from "@/ui/Text";
-import { useNeedsYou } from "./useNeedsYou";
+import { HomeSection, useHomeCardStyles } from "./HomeSection";
+import type { useNeedsYou } from "./useNeedsYou";
 import { NEEDS } from "./wording";
 
 const useStyles = makeStyles((t) => ({
-  section: { gap: t.space.sm },
   row: {
+    flexWrap: "wrap" as const,
     minHeight: t.size.minTapTarget,
     paddingVertical: t.space.md,
     paddingHorizontal: t.space.lg,
     gap: t.space.md,
-    backgroundColor: t.color.surface,
-    borderRadius: t.radius.md,
-    borderWidth: t.size.hairline,
-    borderColor: t.color.border,
   },
   beside: { flexDirection: "row" as const, alignItems: "center" as const },
-  text: { flex: 1, gap: t.space.xs },
+  text: { flexGrow: 1, flexShrink: 1, flexBasis: home.size.rowText, gap: t.space.xs },
+  stacked: { flexBasis: "auto" as const },
 }));
 
 type Offer = Extract<NeedsYouItem, { kind: "place_offer" }>;
@@ -62,7 +61,9 @@ function NeedsRow({
   buttonRef,
   onDecline,
   declineRef,
+  first,
 }: {
+  first: boolean;
   item: NeedsYouItem;
   onAct: () => void;
   buttonRef: (node: unknown) => void;
@@ -70,22 +71,24 @@ function NeedsRow({
   declineRef: (node: unknown) => void;
 }) {
   const styles = useStyles();
+  const card = useHomeCardStyles();
   const { fontScale } = useWindowDimensions();
+  const beside = fontScale < TRAILING_BELOW_FONT_SCALE;
   const v = itemView(item);
   const label = v.detail ? `${v.sentence}, ${v.detail}` : v.sentence;
   return (
     <View
       testID={`home-needs-row-${v.key}`}
-      style={[styles.row, fontScale < TRAILING_BELOW_FONT_SCALE && styles.beside]}
+      style={[styles.row, !first && card.divider, beside && styles.beside]}
     >
       <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
         <View
           accessible
           accessibilityLabel={label}
           testID={`home-needs-text-${v.key}`}
-          style={styles.text}
+          style={[styles.text, !beside && styles.stacked]}
         >
-          <Text variant="body">{v.sentence}</Text>
+          <Text variant="label">{v.sentence}</Text>
           {v.detail ? (
             <Text variant="caption" tone="muted">
               {v.detail}
@@ -94,7 +97,7 @@ function NeedsRow({
         </View>
         <Button
           ref={buttonRef}
-          variant="secondary"
+          variant="primary"
           label={v.button}
           accessibilityLabel={v.spoken}
           onPress={onAct}
@@ -116,25 +119,27 @@ function NeedsRow({
 }
 
 /**
- * Home's Needs you (spec 016): what waits on this adult (a place offered to a child, 050; an open sign-up), one row each with one outline
+ * Home's To do (spec 016's Needs you, 060): what waits on this adult (a place offered to a child, 050; an open sign-up), one row each with one
  * button opening today's page; an offer also has "No thanks", which asks first. Absent while the first read is out and when there is nothing (FR-004); a failed read shows the
  * heading and the error box. Read again when Home comes back into view (FR-006).
  */
 export function NeedsYou({
+  query,
   onAct,
   refFor,
 }: {
+  /** Home's own read (`useNeedsYou`): it also decides "all caught up". */
+  query: ReturnType<typeof useNeedsYou>;
   onAct: (item: NeedsYouItem, openerId: string) => void;
   refFor: (id: string) => (node: unknown) => void;
 }) {
-  const styles = useStyles();
-  const query = useNeedsYou();
+  const card = useHomeCardStyles();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<Offer | null>(null);
   const declineId = (o: Offer) => `home-needs-decline-offer-${o.entryId}`;
   const nodes = useRef(new Map<string, unknown>()).current;
   /** The offer is gone: read what depends on it again; focus goes to the heading, if any row is left. */
-  const headingRef = useRef<ComponentRef<typeof Text>>(null);
+  const headingRef = useRef<ComponentRef<typeof Heading>>(null);
   const done = async (o: Offer) => {
     setAsking(null);
     await Promise.all(
@@ -162,30 +167,38 @@ export function NeedsYou({
   const failed = query.isError;
   if (!failed && items.length === 0) return null;
   return (
-    <View testID="home-needs" style={styles.section}>
-      <Heading ref={headingRef} level="heading" testID="home-needs-heading">
-        {NEEDS.heading}
-      </Heading>
+    <HomeSection
+      testID="home-needs"
+      title={NEEDS.heading}
+      count={items.length}
+      headingRef={headingRef}
+      headingTestID="home-needs-heading"
+    >
       {failed ? <LoadError error={query.error} onRetry={() => void query.refetch()} /> : null}
-      {items.map((item) => {
-        const id = `home-needs-action-${itemView(item).key}`;
-        return (
-          <NeedsRow
-            key={id}
-            item={item}
-            buttonRef={refFor(id)}
-            onAct={() => onAct(item, id)}
-            declineRef={(node) => {
-              if (item.kind === "place_offer") nodes.set(declineId(item), node);
-            }}
-            onDecline={() => {
-              if (item.kind !== "place_offer") return;
-              decline.reset();
-              setAsking(item);
-            }}
-          />
-        );
-      })}
+      {items.length === 0 ? null : (
+        <View style={card.card}>
+          {items.map((item, i) => {
+            const id = `home-needs-action-${itemView(item).key}`;
+            return (
+              <NeedsRow
+                key={id}
+                first={i === 0}
+                item={item}
+                buttonRef={refFor(id)}
+                onAct={() => onAct(item, id)}
+                declineRef={(node) => {
+                  if (item.kind === "place_offer") nodes.set(declineId(item), node);
+                }}
+                onDecline={() => {
+                  if (item.kind !== "place_offer") return;
+                  decline.reset();
+                  setAsking(item);
+                }}
+              />
+            );
+          })}
+        </View>
+      )}
       <ConfirmDialog
         visible={asking !== null}
         testIDPrefix="waitlist-leave-ask"
@@ -203,6 +216,6 @@ export function NeedsYou({
           if (id) focusNode(nodes.get(id) as never);
         }}
       />
-    </View>
+    </HomeSection>
   );
 }
