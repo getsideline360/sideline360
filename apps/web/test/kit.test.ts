@@ -2,14 +2,15 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { isDevSessionAllowed } from "../src/lib/dev-session";
+import { isKitAllowed } from "../src/lib/dev-session";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("dev kit and primitives", () => {
   it("hides the kit page in production", () => {
-    expect(isDevSessionAllowed("production")).toBe(false);
+    expect(isKitAllowed("production")).toBe(false);
     expect(readFileSync(join(root, "src/app/dev/kit/page.tsx"), "utf8")).toMatch(/notFound/);
+    expect(readFileSync(join(root, "src/app/dev/kit/page.tsx"), "utf8")).toMatch(/isKitAllowed/);
   });
 
   it("maps button hover to the token hover colour", () => {

@@ -1,17 +1,11 @@
-"use client";
+import { notFound } from "next/navigation";
+import { isDevSessionAllowed } from "@/lib/dev-session";
+import { DevSessionClient } from "./DevSessionClient";
 
-import { useEffect } from "react";
-import { isDevSessionAllowed, startDevSession } from "@/lib/dev-session";
+export const dynamic = "force-dynamic";
 
-/** Local-only session for screenshots. Production builds refuse this page. */
+/** Local-only screenshot session. Production builds return 404 and never read localStorage. */
 export default function DevSessionPage() {
-  useEffect(() => {
-    if (!isDevSessionAllowed()) {
-      window.location.replace("/sign-in");
-      return;
-    }
-    startDevSession();
-    window.location.replace("/");
-  }, []);
-  return <p>Starting a local dev-only session.</p>;
+  if (!isDevSessionAllowed()) notFound();
+  return <DevSessionClient />;
 }
