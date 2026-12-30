@@ -28,6 +28,7 @@ Leagues and clubs need a browser client for admin-heavy work (registration setup
 - A4. Client data fetching uses TanStack Query; tables will use TanStack Table. Styling uses Tailwind and token CSS from `packages/theme`, growing toward shadcn/ui primitives aligned with `docs/design.md`.
 - A5. Vitest covers web logic; Playwright covers at least one browser flow. With `apps/web` present, `web-guardrails` must pass.
 - A6. Web holds only public env (`EXPO_PUBLIC_*` pattern: Supabase URL, publishable key, API base URL). No database URL, service-role key or Stripe secret in web env or bundles.
+- A7. **Security pass (PR #63, retargeted to `main`):** Light/Dark redirect stays on this site; Referer paths `//`, `/\`, and encoded `/%2F/` and `/%5C/` variants return `/`. Response security headers are present on every reply. Production returns 404 for `/dev/kit` and `/dev/session`. The dev session is env-gated. `web-guardrails` covers all of `apps/web`. Full `scripts/verify` is still pending a machine with Docker.
 
 ## Out of scope
 
@@ -87,7 +88,7 @@ The web app is a client of `apps/api` only (ADR 0001). Sign-in uses `supabase-js
 - [x] Tokens 1.5 beside mobile theme
 - [x] `web-guardrails` + verify / CI wiring
 - [x] `e2e/selection/areas.ts` for api-client and apps/web
-- [ ] `apps/web` scaffold, sign-in, shell, Playwright — **PR #63 `144-web-app`**
+- [x] `apps/web` scaffold, sign-in, shell, Playwright — **PR #63 `144-web-app`** (security pass in A7)
 
 ### Changed after approval
 
