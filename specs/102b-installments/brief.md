@@ -6,17 +6,17 @@
 
 **This branch:** brief only. No application code, no migration, no tests. This brief is approved before any build.
 
-**Depends on:** `specs/102a-pay-in-full/brief.md`, and a separate owner-approved ADR 0024 change that allows the agreed application fee, a saved card and Customer on the club's account, and the updated rule IX list of what Stripe receives. This brief does not edit `docs/adr/`.
+**Depends on:** `specs/102a-pay-in-full/brief.md`, and the ADR 0024 amendment in this pull request, which allows the agreed application fee, a saved card and Customer on the club's account, and the updated rule IX list of what Stripe receives.
 
 ## What and why
 
-A family may pay a registration in two equal installments 30 days apart. Each installment is its own direct charge and carries the agreed application fee. Installment 1 saves the card on the club's connected account after stored consent. Automatic off-session charges for installment 2 are waiting on counsel and stay behind a server gate, off by default.
+A family may pay a registration in two equal installments 30 days apart. Each installment is its own direct charge and carries the agreed application fee. The rate is in ADR 0024. The agreed application fee covers the whole charge, including club extras and the Sponsor a kid contribution, applies per installment, and is never refunded. The processing fee and the application fee are different things. Installment 1 saves the card on the club's connected account after stored consent. Automatic off-session charges for installment 2 are waiting on counsel and stay behind a server gate, off by default.
 
 ## Done when
 
 These are the later implementation checks. This brief does not do them.
 
-- A1. A family may pay in two equal installments **30 days** apart. Each installment is its own direct charge, and each carries the agreed application fee. Any leftover cent from the split sits on the first installment. The two installment amounts add back to the registration total. The client never sends a total. Clients display the server amounts and do not recompute them.
+- A1. A family may pay in two equal installments **30 days** apart. Each installment is its own direct charge, and each carries the agreed application fee. The rate is in ADR 0024. The agreed application fee covers the whole charge, including club extras and the Sponsor a kid contribution, applies per installment, and is never refunded. The processing fee and the application fee are different things. Any leftover cent from the split sits on the first installment. The two installment amounts add back to the registration total. The client never sends a total. Clients display the server amounts and do not recompute them.
 - A2. These writes require a valid `Idempotency-Key`. A missing or invalid key returns 422 `validation_failed` and makes no Stripe call:
   - `POST /v1/orgs/:orgId/checkouts` when the plan is two installments
   - `POST /v1/orgs/:orgId/registrations/:registrationId/pay-balance`
@@ -60,7 +60,7 @@ Set 31 rev 1.4.1. Placeholders fill from server-provided values. Mockup text aft
 
 ## Recorded rules
 
-1. **Recorded before Dec 29, 2026. Decision: product owner (via the business manager), before Dec 29, 2026.** Each installment is its own direct charge, and each carries the agreed application fee. ADR 0024 is amended accordingly in a separate owner-approved ADR change. The gateway unit test that asserts no application fee, and the admin wording that says the app takes nothing, change with that amendment.
+1. **Recorded before Dec 29, 2026. Decision: product owner (via the business manager), before Dec 29, 2026.** Each installment is its own direct charge, and each carries the agreed application fee. The rate is in ADR 0024. The agreed application fee covers the whole charge, including club extras and the Sponsor a kid contribution, applies per installment, and is never refunded. The processing fee and the application fee are different things. ADR 0024 is amended in this pull request. The gateway unit test that asserts no application fee, and the admin wording that says the app takes nothing, change with that amendment.
 2. **Recorded Dec 29, 2026. Decision: product owner (via the business manager), 2026-12-29.** Installment 2 is charged automatically at day 30, then retried on days +1, +3, and +5. After the last failure, only the Org Admin is alerted and the child stays on the roster. **Decision: product owner, 2026-12-29, confirmed by the CTO.** Automatic off-session charges stay behind the counsel gate in A6 until that gate is cleared.
 
 ## Plan
@@ -87,7 +87,7 @@ Set 31 rev 1.4.1. Placeholders fill from server-provided values. Mockup text aft
 
 A separate agent writes these before any payment code or migration. Two clubs, two families, two guardians. Tests assert behaviour, not wording or layout.
 
-1. **Split.** Two equal installments; leftover cent on the first; the two parts add back to the registration total. Each installment is its own direct charge and carries the agreed application fee.
+1. **Split.** Two equal installments; leftover cent on the first; the two parts add back to the registration total. Each installment is its own direct charge and carries the agreed application fee. The rate is in ADR 0024. The agreed application fee covers the whole charge, including club extras and the Sponsor a kid contribution, applies per installment, and is never refunded. The processing fee and the application fee are different things.
 2. **Idempotency.** Missing `Idempotency-Key` on checkout create and on `POST /v1/orgs/:orgId/registrations/:registrationId/pay-balance`: 422, no Stripe call. The existing pay route without the header still accepts `attemptId` during rollout.
 3. **Consent.** Missing consent creates no installment checkout. Preview and checkout responses carry the server values that fill `{club_name}`, `{installment_2_amount}`, `{installment_2_date}`, and `{fee_rate}`.
 4. **Counsel gate off.** Default is off. An installment checkout is refused. No card is saved for a later charge. Turning the gate on is refused.

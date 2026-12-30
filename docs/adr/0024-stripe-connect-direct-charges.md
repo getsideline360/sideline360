@@ -106,3 +106,34 @@ Not reached without the app on a device (release blocker 37(e)): the in-app brow
 - Two webhook endpoints and two signing secrets to configure per environment (release blocker).
 - The mobile app gains a native SDK and a config plugin: a native rebuild, and the PR check runs every phone test once.
 - Revisit when: adding the platform's own subscription billing (Accounts v2 customer configuration); in-season charges or instalments; disputes in the app; a web portal (Stripe's web Payment Element would reuse the same PaymentIntent flow).
+
+## Amendment (Proposed, 2026-12-30, specs/102a-pay-in-full, specs/102b-installments, specs/102c-refunds; takes effect when PR #65 is approved)
+
+This amendment changes the charge rules above. The rest of this ADR stands. The original decision said no `application_fee_amount` and no Customer. Those two lines no longer hold once this amendment takes effect.
+
+**Decision: product owner, 2026-12-30.** The agreed application fee is 0.4% + $1.20 per charge. Each installment is its own charge, so the fixed $1.20 applies to each installment. The 0.4% applies to the whole charge, including club extras and the Sponsor a kid contribution, which are both paid with installment 1. A pay-in-full charge is one charge, and the same fee applies to that whole charge. The application fee is never refunded.
+
+The processing fee and the application fee are different things. The processing fee is what Stripe bills the club's connected account. The application fee is the platform's fee on the charge.
+
+### Saved cards
+
+A Customer and a saved card on the club's connected account are allowed only after the stored consent, and only for installment 2. That is allowed once the counsel switch for automatic off-session charges is cleared. Until then, no card is saved for a later charge.
+
+### What Stripe receives (Principle IX)
+
+In addition to the list above, Stripe receives:
+- the application fee on each charge;
+- the ConfirmationToken or PaymentMethod id used for the US-card check;
+- later, once the counsel switch for automatic off-session charges is cleared, the Customer and saved-card fields needed for installment 2.
+
+Still no child data.
+
+### Rule VIII facts
+
+Charges stay direct on the club's connected account. The club stays merchant of record. The platform's only revenue from a charge is the application fee.
+
+### Consequences
+
+- When 102a is built, `apps/mobile/src/features/fees/adminWording.ts` changes. It currently tells admins the app takes nothing.
+- When 102a is built, `apps/api/test/unit/stripe-gateway-requests.test.ts` changes. It currently asserts that no application fee is sent.
+- The platform's revenue from a charge is the application fee above.

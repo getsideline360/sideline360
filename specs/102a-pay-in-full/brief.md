@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. This brief is approved before any build.
 
-**Depends on:** a separate owner-approved ADR 0024 change that allows the agreed application fee and updates the rule IX list of what Stripe receives. This brief does not edit `docs/adr/`.
+**Depends on:** the ADR 0024 amendment in this pull request, which allows the agreed application fee and updates the rule IX list of what Stripe receives.
 
 ## What and why
 
@@ -18,7 +18,7 @@ A guardian pays a club's registration fee in full. Today that path is one child,
 
 These are the later implementation checks. This brief does not do them.
 
-- A1. Every card charge is a Stripe Connect **direct charge** on the club's connected account. Each charge carries the agreed application fee, after the ADR 0024 amendment. The club is the merchant of record. Families' money does not pass through the platform (rule VIII). Hosted onboarding stays `POST /v1/admin/orgs/:orgId/stripe/connect` and `POST /v1/admin/orgs/:orgId/stripe/sync`. A full payment saves no card. Stripe stays in test mode.
+- A1. Every card charge is a Stripe Connect **direct charge** on the club's connected account. Each charge carries the agreed application fee, after the ADR 0024 amendment. The rate is in ADR 0024. The agreed application fee covers the whole charge, including club extras and the Sponsor a kid contribution, applies per installment, and is never refunded. The processing fee and the application fee are different things. The club is the merchant of record. Families' money does not pass through the platform (rule VIII). Hosted onboarding stays `POST /v1/admin/orgs/:orgId/stripe/connect` and `POST /v1/admin/orgs/:orgId/stripe/sync`. A full payment saves no card. Stripe stays in test mode.
 - A2. These writes require a valid `Idempotency-Key`. A missing or invalid key returns 422 `validation_failed` and makes no Stripe call:
   - `POST /v1/orgs/:orgId/checkouts`
   - `POST /v1/children/:childId/registrations/:registrationId/payments` when the `Idempotency-Key` header is present
@@ -136,7 +136,7 @@ A separate agent writes these before any payment code or migration. Two clubs, t
 
 ### Security review
 
-The implementation review checks: direct charges only; the agreed application fee only after the ADR 0024 amendment; server confirmation only after a US-country check; a non-US or unknown card is refused before confirmation; a PaymentMethod from another account is refused; no card data on our servers; no family funds on the platform; webhook signatures; idempotency and one open intent; the hold cannot be released while a payment is successful or unresolved; status polling is read-only and scoped; the client never sends a total; confirmation and receipt are two separate messages with the A11 recipients; custody restrictions limit a restricted guardian; no child data sent to Stripe; logs omit secrets; RLS and the persona matrix on every new table; two-club denial. Stripe stays in test mode.
+The implementation review checks: direct charges only; the agreed application fee only after the ADR 0024 amendment, covering the whole charge, including club extras and the Sponsor a kid contribution, applied per installment, and never refunded; the processing fee and the application fee are different things; server confirmation only after a US-country check; a non-US or unknown card is refused before confirmation; a PaymentMethod from another account is refused; no card data on our servers; no family funds on the platform; webhook signatures; idempotency and one open intent; the hold cannot be released while a payment is successful or unresolved; status polling is read-only and scoped; the client never sends a total; confirmation and receipt are two separate messages with the A11 recipients; custody restrictions limit a restricted guardian; no child data sent to Stripe; logs omit secrets; RLS and the persona matrix on every new table; two-club denial. Stripe stays in test mode.
 
 ### `scripts/verify` plan
 

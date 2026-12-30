@@ -15,7 +15,7 @@
 | 102c | `specs/102c-refunds/brief.md` | Org-admin refunds, including one child on a shared charge. Not ready to build until counsel answers. |
 | 102d | `specs/102d-discount-code-setup/brief.md` | An admin creates and stores discount codes: table and admin API |
 
-Each lettered brief has its own test list, security review, and full `scripts/verify`. Build order: ADR 0024 amendment first, then 102a, then 102b and 102d. 102c waits until counsel answers. 102d can be reviewed on its own. Spec 164 redeems a stored code at checkout.
+Each lettered brief has its own test list, security review, and full `scripts/verify`. The ADR 0024 amendment is in this pull request. Build order: that amendment, then 102a, then 102b and 102d. 102c waits until counsel answers. 102d can be reviewed on its own. Spec 164 redeems a stored code at checkout. The agreed application fee covers the whole charge, including club extras and the Sponsor a kid contribution, applies per installment, and is never refunded. The rate is in ADR 0024. The processing fee and the application fee are different things.
 
 ## Shared rules
 
