@@ -27,7 +27,7 @@ These are the implementation checks. This brief branch does not do them.
 - A3. The Sponsor a kid contribution has **its own switch**, not the extras switch. A club can take contributions without selling extras, and sell extras without taking contributions. Sponsorship codes ride discount codes and work with either switch off.
 - A4. The server prices every extra, any custom-name price, and the contribution. The client sends extra ids, quantities, whether custom name is on, the custom-name text, and a contribution choice (preset or custom). A client-supplied price, line total, subtotal or grand total is 422 `validation_failed`.
 - A5. When custom name is on for a chosen extra, the text is required. The server trims it. Allowed characters are letters, numbers, spaces and basic punctuation (`.`, `,`, `-`, `'`, `&`). Empty text, text longer than that extra's max (default 15), or any other character is 422 `validation_failed` naming the field. The text is untrusted and escaped on every output. The custom name is its own order line directly under its item. It shows under that item in the Sign-ups Club extras column, in the CSV `custom_name` column, and on the receipt. A refund of that extra also refunds its custom-name line.
-- A6. A quantity limit is taken in the checkout-create transaction with `UPDATE ... WHERE (quantity_limit IS NULL OR sold_count + qty <= quantity_limit) RETURNING`, the same pattern as discount-code redemption. A retry with the same Idempotency-Key does not take the quantity twice. An unpaid checkout that expires or is cancelled releases the quantity once. The ordinary checkout hold is 30 minutes.
+- A6. A quantity limit is taken in the checkout-create transaction with `UPDATE ... WHERE (quantity_limit IS NULL OR sold_count + qty <= quantity_limit) RETURNING`, the same pattern as discount-code redemption. A retry with the same Idempotency-Key does not take the quantity twice. An unpaid checkout that expires or is cancelled releases the quantity once. The ordinary checkout hold is 30 minutes. If that UPDATE returns no row at Pay, checkout create returns 409 `club_extra_sold_out` with the extra's id and refreshed totals, and makes no charge.
 - A7. With the two-installment plan, extras, each custom-name line, and the Sponsor a kid contribution are paid in full with installment 1. Only the registration fee splits. Each extra, each custom-name line, and the contribution is its own ledger line.
 - A8. A sponsorship code reduces the registration fee only. It never reduces extras or a custom-name price. Helper text under the code field says a sponsorship code cannot reduce Club extras.
 - A9. A refund returns what was paid on that charge, minus that charge's processing fee, minus the non-refundable Sponsor a kid contribution. That hold applies to a full refund and to a partial refund. An amount above the remaining refundable figure is 422 `refund_exceeds_refundable`. On a partial refund the admin picks the lines; the contribution line is never refundable. A refunded extra also refunds its custom-name line. After installment 1 of a two-installment plan, a full refund cancels installment 2.
@@ -39,8 +39,12 @@ These are the implementation checks. This brief branch does not do them.
 - A15. If installment 2 fails, retries run on day 30, then +1, +3 and +5 days. After the last retry fails, only the Org Admin is alerted. The child stays on the roster and eligibility does not change.
 - A16. Team Manager sees no medical information, not even a completion flag. A parent sees only their own children, with no team directory. Families see only their own waitlist position. A reminder goes 12 hours before a waitlist offer expires.
 - A17. Fully refunded orders are left out of the bag-order CSV (the extras fulfilment export).
-- A18. A club extra that has orders can only be deactivated, never deleted. Deactivating hides it from new sign-ups; existing orders keep it; it can be reactivated. Hard delete is allowed only when the item has no orders. The server refuses delete with 409 `club_extra_has_orders`, and order lines use FK RESTRICT. In admin setup, an active extra shows Deactivate; a deactivated extra shows Reactivate. No contract change.
-- A19. If a parent turns on a custom name and types it, then moves between registration steps and comes back, the toggle and the typed name are still there for the rest of that sign-up session.
+- A18. Deactivate and Reactivate apply only to an extra that already has orders. Deactivating hides it from new sign-ups; existing orders, CSV, receipts and refunds keep it; the admin list shows an Inactive badge and Reactivate. An extra with no orders is removed, not deactivated. Remove offers Undo. Hard delete of an extra that has orders is 409 `club_extra_has_orders`; order lines use FK RESTRICT. No contract change beyond the codes named here.
+- A19. If a parent turns on a custom name and types it, then moves between registration steps and comes back, the toggle and the typed name are still there for the rest of that sign-up session. Turning the custom name off and on again keeps the typed text for the session. While off, the name and its price are left out of the summary.
+- A20. After Pay, the payment check polls every 2 seconds for 20 seconds, then every 5 seconds up to 2 minutes, on the same attempt and with no new key. After 2 minutes the payment stays `processing`; the webhook and the 15-minute reconciliation settle it. Pay stays disabled while checking, including after 2 minutes. Check status remains, and tapping it shows Checking.
+- A21. A refund that returns 409 `payment_processing` rechecks eligibility every 5 seconds for up to 2 minutes and never auto-retries the refund.
+- A22. Undo after removing an extra with no orders restores that same extra. If Undo fails, the control is replaced with the failure and Retry. Retry is a client call of the same restore. A second failure tells the Org Admin to add the item again or contact support. Restore is idempotent: the same extra id restored twice returns the restored row.
+- A23. Sign-ups CSV and bag-order CSV: Org Admin of that club only. Success is 200 with the file. Unauthenticated is 401. Cross-tenant or a caller who must not see the export is 404 `not_found`. Bad filters are 422 `validation_failed`. A failed export is 500 `internal`. The client keeps the filters, and fully refunded orders stay out of the bag-order CSV.
 
 ## Out of scope
 
@@ -58,7 +62,7 @@ The later implementation, after approval:
 
 - **Data:** migrations numbered at build time, after the then-current last migration (`101_terms_acceptance` on `main` today). Proposed tables and columns are in the Plan. Every new table joins the persona × table matrix. RLS on, writes only through `app.*` commands.
 - **API:** Org Admin setup for extras (including custom name), the contribution, and the two switches. Preview and create accept extra ids, quantities, custom-name flags and text, and a contribution choice. Sign-ups list, CSV and Finances gain the fields in A13. New error codes only where named below.
-- **Screens:** the screens and states in the Plan, on phone first and on web (`docs/design.md`, `apps/mobile/src/ui`, `packages/theme`). No new component unless this brief is amended to name it.
+- **Screens:** the screens and states in the Plan, from the rev 1.4 approved screen set, on phone first and on web (`docs/design.md`, `apps/mobile/src/ui`, `packages/theme`). No new component unless this brief is amended to name it.
 
 ## Open questions
 
@@ -80,18 +84,18 @@ The later implementation, after approval:
 - `app.sponsorship_contribution_setting` (`season_id` pk, `organization_id`, `preset_cents integer[]`, `allow_custom boolean`, `version`, …).
 - `app.discount_code` gains `is_sponsorship boolean not null default false`. A sponsorship code uses the same club, season, dates, stack and redemption rules as any other discount code. It applies only to registration-fee lines.
 - `app.checkout_line` (`id`, `checkout_id`, `organization_id`, `kind` in `registration_fee` | `club_extra` | `club_extra_custom_name` | `sponsorship_contribution`, `club_extra_id` null, `parent_line_id` null, `quantity`, `custom_name_text` null, `amount_cents`, `refunded_cents`). One line per extra, one custom-name line directly under that extra when the parent turned it on, and one line for the contribution. `club_extra_id` references `app.club_extra` with ON DELETE RESTRICT.
-- Quantity take, in the create transaction: `UPDATE app.club_extra SET sold_count = sold_count + $qty WHERE id = $id AND organization_id = $org AND (quantity_limit IS NULL OR sold_count + $qty <= quantity_limit) RETURNING id`. No row: 409, name the extra. Release on unpaid expiry or cancel, once.
+- Quantity take, in the create transaction: `UPDATE app.club_extra SET sold_count = sold_count + $qty WHERE id = $id AND organization_id = $org AND active AND (quantity_limit IS NULL OR sold_count + $qty <= quantity_limit) RETURNING id`. No row because the extra is inactive or sold out: 409 `club_extra_sold_out` with `clubExtraId` and refreshed totals, no charge. Release on unpaid expiry or cancel, once.
 - Checkout hold: 30 minutes, same hold the checkout slice uses. Preview takes no hold and does not increment `sold_count`.
 
 **API (proposed).** Exact paths follow the checkout routes that exist at build time. Until then:
 
-- Org Admin, `fees.manage`: list/create/update extras for a season, including Allow custom name (off by default), added price and max characters; deactivate and reactivate; delete only when the extra has no orders; set contribution presets and custom; set the two switches. Stale `expectedVersion` is 409 `edit_conflict` (ADR 0014). Delete of an extra that has orders: 409 `club_extra_has_orders`.
+- Org Admin, `fees.manage`: list/create/update extras for a season, including Allow custom name (off by default), added price and max characters; deactivate and reactivate only when the extra has orders; remove only when it has no orders; restore after remove; set contribution presets and custom; set the two switches. Stale `expectedVersion` is 409 `edit_conflict` (ADR 0014). Delete of an extra that has orders: 409 `club_extra_has_orders`. Restore of a removed extra uses the same id and is idempotent.
 - Family preview and create: `clubExtras: [{ id, quantity, customNameOn, customNameText }]`, `sponsorshipContribution: { presetCents } | { customCents } | null`. Unknown extra, inactive extra, extra from another club or season, quantity below 1, custom name on when that extra does not offer it, missing or over-long or disallowed custom-name text, contribution while its switch is off, extras while their switch is off, custom contribution when custom is not allowed, or any client price field: 422 `validation_failed` naming the field.
 - Sponsorship code: entered in the existing discount-code field. It reduces registration-fee lines only. Invalid or expired: the checkout slice's discount error, and the family can continue without it.
 - Zero total: create records registration and waivers, redeems the sponsorship code, counts capacity, returns no PaymentIntent, and makes no Stripe call. Card input and the refund-fee disclosure are not required.
 - Sign-ups list (`GET /v1/admin/orgs/:orgId/seasons/:seasonId/registrations`, today `registrations.read`) adds extras, the custom name under its item, and the contribution for that registration, plus a Has club extras filter.
-- CSV export, Org Admin only, same filters as the list, adds those columns including `custom_name`.
-- Bag-order CSV (extras fulfilment export), Org Admin only: fully refunded orders are left out.
+- CSV export, Org Admin only, same filters as the list, adds those columns including `custom_name`. Errors: A23.
+- Bag-order CSV (extras fulfilment export), Org Admin only: fully refunded orders are left out. Same error responses as A23.
 - Finances, Org Admin only: `sponsorshipFund` with contributions collected and sponsorship codes redeemed, plus a Club extras summary. Coach, Team Manager and Parent: 404 `not_found`.
 - Refunds: full and partial refunds keep the contribution line. Partial refund body names line ids. Contribution line id in that list: 422 `validation_failed`. Remaining refundable excludes the contribution and that charge's processing fee. Over remaining refundable: 422 `refund_exceeds_refundable`.
 - Cross-tenant and unknown ids: 404 `not_found`. Unauthenticated: 401.
@@ -104,19 +108,19 @@ The later implementation, after approval:
 
 ### Screens and states
 
-Plain-word picture of the approved look. No demo names or amounts.
+Plain-word picture of the rev 1.4 approved screen set. No demo names or amounts.
 
-**Admin Club extras setup.** Org Admin only. A Club extras section on the season sign-up setup: list of extras with name, price, optional quantity limit, and Allow custom name (off by default) with its added price and max character count. An extra with orders can be deactivated or reactivated, not deleted. An active extra shows Deactivate. After deactivate, the extra is marked inactive and shows Reactivate. Reactivate returns it to the active list for new sign-ups. Separate controls for the two club switches, the contribution presets, and whether a custom contribution is allowed. Sponsorship codes are created with the existing discount-code list, marked as sponsorship codes, and the list says they cover registration fees only. Empty: no extras yet, with Add. Loading. Error with Retry. A caller who is not that club's Org Admin sees permission denied.
+**Admin Club extras setup.** Org Admin only. A Club extras section on the season sign-up setup: list of extras with name, price, optional quantity limit, and Allow custom name (off by default) with its added price and max character count. Add is an inline form. Edit opens a drawer with the same fields, prefilled. An extra with orders shows Deactivate; after deactivate it shows an Inactive badge and Reactivate. An extra with no orders shows Remove, then Undo. Separate controls for the two club switches, the contribution presets, and whether a custom contribution is allowed. Sponsorship codes are created with the existing discount-code list, marked as sponsorship codes, and the list says they cover registration fees only. Empty: no extras yet, with Add. Loading. Error with Retry. A caller who is not that club's Org Admin sees permission denied.
 
-**Family checkout, step 5.** After waivers, an optional Club extras block: each extra with quantity stepper, and, when that extra offers it, an Add custom name toggle next to the extra. Turning it on shows a required, visibly labeled name field with a character counter. Errors show an icon and the word Error; payment stays blocked until the name is fixed or the toggle is turned off. Parent toggle and text field are large enough to tap; keyboard focus is visible. Below that, if the contribution switch is on: preset chips, Custom, and No contribution. Skip leaves both blocks empty. Discount-code field with helper text that a sponsorship code goes here and cannot reduce Club extras. States: toggle off; toggle on with empty field; name filled; empty-name error; too-long error; invalid-character error; none selected; some extras and a contribution selected; custom contribution rejected; loading while preview runs. If the parent leaves step 5 and comes back in the same sign-up session, the custom-name toggle and typed name are still filled in.
+**Family checkout, step 5.** After waivers, an optional Club extras block: each extra with quantity stepper, and, when that extra offers it, an Add custom name toggle next to the extra. Turning it on shows a required, visibly labeled name field with a character counter ("used/max · left", "limit reached", or "too many"). Errors show an icon and the word Error; payment stays blocked until the name is fixed or the toggle is turned off. Parent toggle and text field are large enough to tap; keyboard focus is visible. Below that, if the contribution switch is on: preset chips, Custom, and No contribution. A custom contribution error shows on blur or on Pay and clears when the amount is valid. Skip leaves both blocks empty. Discount-code field with helper text that a sponsorship code goes here and cannot reduce Club extras. States: toggle off; toggle on with empty field; name filled; empty-name error; too-long error; invalid-character error; near limit; at limit; name turned off with text kept; name turned on again with text restored; quantity at maximum; extra sold out; extra sells out at Pay; none selected; some extras and a contribution selected; custom contribution typing, blur error, Pay error, and corrected; loading while preview runs. If the parent leaves step 5 and comes back in the same sign-up session, the custom-name toggle and typed name are still filled in.
 
-**Sponsorship code on checkout.** Partial: the registration fee drops; extras and custom-name prices stay; the total updates. Zero total, no extras and no contribution: card fields hide, the screen says no payment is needed, the button completes registration, and no processing-fee line is shown. Invalid or expired: a clear error, the family can correct the code or continue without it, and the total stays unchanged.
+**Sponsorship code on checkout.** Applying: the field shows the code being checked. Partial: the registration fee drops; extras and custom-name prices stay; the total updates. Zero total, no extras and no contribution: card fields hide, the screen says no payment is needed, the button completes registration, and no processing-fee line is shown. Invalid or expired: a clear error, the family can correct the code or continue without it, and the total stays unchanged. Removing a code restores the totals and announces that the code was removed. Removing a code from a zero-total order restores the card fields.
 
 **Zero-total confirmation.** Registration summary, sponsorship code applied, payment method shown as sponsorship code with no card charged, amount paid zero. No card receipt details.
 
 **Pay in full and installments.** Order summary lists registration, each extra, the custom-name line directly under its item, and the contribution. Pay in full charges the whole total now. Installments: installment 1 is the first half of the registration fee plus extras, custom-name lines and the contribution, paid in full now; installment 2 is the registration balance only. Consent starts unchecked and names the second amount and date.
 
-**Sign-ups.** Club extras column showing extra names and quantities, with the custom name under its item. Has club extras filter. CSV preview includes a `custom_name` column. Row menu and registration drawer include Issue refund for Org Admin.
+**Sign-ups.** Club extras column showing extra names and quantities, with the custom name under its item. Has club extras filter. CSV preview includes a `custom_name` column. Export shows downloading, download started, and download error with Retry; filters stay. Row menu and registration drawer include Issue refund for Org Admin.
 
 **Refund drawer, full.** Lists each paid charge, amount paid, processing fee kept, refundable remainder, extras lines, custom-name lines, and the Sponsor a kid contribution as kept by the club. Confirm step repeats that processing fees are not refunded, that a full refund cancels any unpaid second installment, and that the child will be removed and the place freed. Completed state shows the amount returned and who issued it. The same drawer, confirm and completed states exist for a paid-in-full order and for installment 1 of 2.
 
@@ -155,8 +159,55 @@ Plain-word picture of the approved look. No demo names or amounts.
 11. Access matrix: Org Admin of that club can manage and can read the fund; Coach, Team Manager, Parent, and the other club's Org Admin cannot; cross-tenant 404 `not_found`. Team Manager responses still omit medical fields and completion flags. A parent cannot read another family's extras, custom-name text or contribution.
 12. Sign-ups list, Has club extras filter, and CSV include extras, custom name under its item, `custom_name`, and the contribution for that club only. The bag-order CSV leaves out fully refunded orders.
 13. Confirmation and receipt go only to the guardian who registered and paid. Full-refund email names the kept contribution. Zero-total email names the sponsorship code and no card charge.
-14. Deactivate hides an extra from new sign-ups; existing orders keep it; reactivate restores it. Admin setup shows Deactivate on an active extra and Reactivate on a deactivated extra. Delete of an extra with orders is 409 `club_extra_has_orders`. Delete of an extra with no orders succeeds. Direct delete is blocked by FK RESTRICT. A custom name typed on step 5 is still there after the parent moves to another step and returns in the same session.
+14. Deactivate hides an extra with orders from new sign-ups; existing orders keep it; reactivate restores it. An extra with no orders is removed, not deactivated. Restore after remove is idempotent. Delete of an extra with orders is 409 `club_extra_has_orders`. Direct delete is blocked by FK RESTRICT. Sold out at Pay is 409 `club_extra_sold_out` with the extra id and refreshed totals, and no charge. CSV export errors match A23. A custom name typed on step 5 is still there after the parent moves to another step and returns, and after the toggle is turned off and on, in the same session.
 15. pgTAP: RLS, grants, audit rows, quantity check constraint, custom-name checks, FK RESTRICT, matrix cells for every new table.
+
+### Edge states (rev 1.4)
+
+d-numbers are row labels only. States that belong to another brief are marked there.
+
+| Id | State | This brief |
+|---|---|---|
+| d01 | Checking a payment | Other brief: checkout payments. Rule kept in A20. |
+| d02 | Still checking after 30 seconds | Other brief: checkout payments. Rule kept in A20. |
+| d03 | Offline while checking payment | Other brief: checkout payments. Rule kept in A20. |
+| d04 | Unresolved after 2 minutes | Other brief: checkout payments. Rule kept in A20. |
+| d05 | Checking status after 2 minutes | Other brief: checkout payments. Rule kept in A20. |
+| d06 | Waiver PDF viewer | Other brief: registration, not yet written. |
+| d07 | Waiver PDF viewer, end reached | Other brief: registration, not yet written. |
+| d08 | Waiver PDF viewer, loading | Other brief: registration, not yet written. |
+| d09 | Waiver PDF viewer, error | Other brief: registration, not yet written. |
+| d10 | Waiver PDF viewer, narrow screen | Other brief: registration, not yet written. |
+| d11 | Applying a sponsorship code | A8, A11 |
+| d12 | Sponsorship code removed | A8 |
+| d13 | Code removed from a zero-total order | A11 |
+| d14 | Refunding, full refund | Other brief: checkout refunds. Rule kept in A9, A10. |
+| d15 | Refunding, partial refund | Other brief: checkout refunds. Rule kept in A9. |
+| d16 | Refund error, payment still processing | Other brief: checkout refunds. 409 `payment_processing`; A21. |
+| d17 | Refund timeout, pending | Other brief: checkout refunds. A21. |
+| d18 | Remove an item with no orders | A18, A22 |
+| d19 | Item with existing orders, Deactivate | A18 |
+| d20 | Item deactivated, Reactivate available | A18 |
+| d21 | Item reactivated | A18 |
+| d22 | Undo removal failed | A22 |
+| d23 | Undo removal failed a second time | A22 |
+| d24 | Edit club extra, prefilled drawer | A1 |
+| d25 | Edit club extra, save error | A1; 409 `edit_conflict` or 422 `validation_failed` |
+| d26 | Club extra toggle error | A2; 409 `edit_conflict` or 422 `validation_failed` |
+| d27 | Club extra at quantity maximum | A6 |
+| d28 | Club extra sold out | A6 |
+| d29 | Club extra sells out at Pay | A6; 409 `club_extra_sold_out` |
+| d30 | Custom Sponsor a kid amount, typing | A1, A4 |
+| d31 | Custom Sponsor a kid amount, error on blur | A4; 422 `validation_failed` |
+| d32 | Custom Sponsor a kid amount, error on Pay | A4; 422 `validation_failed` |
+| d33 | Custom Sponsor a kid amount, error cleared | A4 |
+| d34 | CSV export, downloading | A13, A23 |
+| d35 | CSV export, download started | A13, A23; 200 |
+| d36 | CSV export, error | A23; 401, 404 `not_found`, 422 `validation_failed`, or 500 `internal` |
+| d37 | Custom name, near character limit | A5 |
+| d38 | Custom name, character limit reached | A5 |
+| d39 | Custom name turned off, text kept for session | A19 |
+| d40 | Custom name turned on again, text restored | A19 |
 
 **Security review.** Checks: server-only prices; quantity take is atomic; custom-name text trimmed, length-checked, character-checked, escaped on output, not logged; extras with orders cannot be deleted; sponsorship code cannot reduce extras; zero total makes no Stripe call; contribution never refunded on full or partial; fund hidden from Coach, Team Manager and Parent; cross-tenant 404; no card data; no child data or custom-name text added to Stripe; switches default off; names use `club_extra_*` and `sponsorship_*`; no tax-receipt path; audit on money and switch changes; logs omit personal data.
 
@@ -176,6 +227,7 @@ Plain-word picture of the approved look. No demo names or amounts.
 - [x] Bag-order CSV leaves out refunded orders, with a test.
 - [x] Rev 1.3 custom-name line, character rules, deactivate-not-delete, and fully refunded bag-order exclusion.
 - [x] Admin Deactivate/Reactivate states, and custom name kept for the sign-up session. No contract change.
+- [x] Rev 1.4 edge states d01–d40 mapped; sold-out, Undo restore, and CSV error responses named.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation
