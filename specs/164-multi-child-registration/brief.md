@@ -6,27 +6,39 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** card #2; spec 102 (#65) on branch `102-registration-checkout`, split as 102a (pay in full and the checkout hold), 102b (installments), 102c (refunds), and `specs/102d-discount-code-setup/` (discount-code setup); 146a, the pilot hide on branch `146-old-waitlist-cutover`; pull requests #62 and #63 for the web shell; and **card #85 / spec 185** (`185-club-contact-email`) for `app.organization.contact_email` used as `{club_email}` below. This brief does not repeat checkout, payment, hold, installment, or refund rules.
+**Depends on:** spec 102a (pull request #65) merged; spec 185 (card #85, pull request #87) merged; and spec 146a (pull request #70) merged. Discount codes also need `specs/102d-discount-code-setup/` from pull request #65. Web screens also need pull requests #62 and #63. This brief does not repeat checkout, payment, hold, installment, or refund rules.
+
+**Build gate:** Building starts only when this brief is approved and every dependency above is merged.
 
 ## What and why
 
-A guardian can register more than one child in one sign-up. Today `POST /v1/registrations` and `app.register_child` take one child (`apps/api/src/routes/registrations.ts`, `supabase/migrations/20261224000097_97_waitlist_commands.sql`). The phone flow in `apps/mobile/src/features/registration/SignUpFlow.tsx` is one child at a time. Contacts is not yet its own screen on the phone. `apps/web` is not on `main`.
+A guardian can register more than one child in one sign-up. Today `POST /v1/registrations` and `app.register_child` take one child (`apps/api/src/routes/registrations.ts`, `supabase/migrations/20261224000097_97_waitlist_commands.sql`). The phone flow in `apps/mobile/src/features/registration/SignUpFlow.tsx` is one child at a time. Contacts is not yet its own screen on the phone. Web screens wait on the registration flow in `apps/web`.
 
-Phone and web share five steps: Programs & Athletes, Contacts, Athlete Details, Waivers & E-Sign, Payment & Checkout. On the phone, Contacts is its own screen. Any active linked guardian can register, pay, sign the waivers, and edit emergency contacts. Discount codes are redeemed from codes stored per `specs/102d-discount-code-setup/`, and they are checked only on the server. Each child gets a registered or waitlisted result. Whether a full division can join the new waitlist depends on a server setting that says whether the new waitlist is switched on. The target date for that switch is Feb 20, 2027. Until the setting is on, a full division shows that it is full and asks the family to contact the club.
+Phone and web share five steps: Programs & Athletes, Contacts, Athlete Details, Waivers & E-Sign, Payment & Checkout. On the phone, Contacts is its own screen. Any active linked guardian can register, pay, sign the waivers, and edit emergency contacts. Discount codes are redeemed from codes stored per `specs/102d-discount-code-setup/`, and they are checked only on the server. Each child gets their own result. Whether a full division can join the new waitlist depends on that club's switch. The switch is per club and defaults off. Code and tests read the club's switch. While that club's switch is off, a full child has status `full` and the apps ask the family to contact the club.
 
 ## Rules dated Dec 29, 2026
 
-- A full division never blocks a sibling. The response is a 200 with a per-child result: each full child carries the message `This division is full, please contact the club at {club_email}` (the club's contact email from the organization record once that field exists), and the same Pay goes ahead for the others. Product owner (via the business manager), 2026-12-29.
-- Waitlist behaviour depends on a server setting that says whether the new waitlist is switched on. Code and tests read that setting. They do not hard-code a date. Feb 20, 2027 is the target date only. Product owner (via the business manager), 2026-12-29.
-- If every selected child's division is full, the response is still 200, no Stripe call is made, and nothing is charged; each child's result carries `This division is full, please contact the club at {club_email}`. **Decision: product owner, 2026-12-30.** This supersedes the earlier "not yet confirmed" note, card #64's open question on this case, and the CTO's 2026-12-30 request to keep it in open questions (05:54Z and 06:03Z on PR #69).
+- A full division never blocks a sibling. The response is a 200 with a per-child result. Each full child has status `full` and a `clubEmail` field. The phone and web apps word the contact message. The same Pay goes ahead for the others. Product owner (via the business manager), 2026-12-29.
+- Waitlist behaviour depends on that club's switch. The switch is per club and defaults off. Code and tests read the club's switch. They do not hard-code a date. Product owner (via the business manager), 2026-12-29.
+- If every selected child's division is full, the response is still 200, no Stripe call is made, and nothing is charged. Each child has status `full` and a `clubEmail` field. **Decision: product owner, 2026-12-30.**
 - The "your child is registered" confirmation goes to all linked guardians of that child. The payment receipt goes only to the guardian who paid. These are two separate messages, not one combined message. Custody restrictions still limit what a restricted guardian receives. Product owner, 2026-12-29, confirmed by the CTO.
+
+## All children full
+
+These answers match 102a A17. They cover card #64.
+
+- **Screen.** The parent sees the checkout result screen, not a paid confirmation. The screen says none of the children could be registered. Each child is marked full. The apps word the contact message from `clubEmail`.
+- **Draft.** The sign-up draft from the earlier steps stays saved. The parent can come back to it. No registration is created for a full child, and no place is held.
+- **Club.** The club is not sent a notice. The parent is asked to contact the club.
+- **Waitlist.** When that club's switch is off, no child is offered a waitlist. When the switch is on, each full child is offered that division's waitlist. The child joins only after the parent confirms. Joining charges no card. A sibling whose division has a place still checks out.
+- **No email.** `clubEmail` is the club's contact email from spec 185, or null. Spec 185 requires a contact email before a season opens. A season that is already open may still have a null email until an admin sets one. When `clubEmail` is null, the apps show a generic contact-the-club message and no address. The API returns the status and the field. It does not return a built English sentence.
 
 ## Done when
 
 These are the later implementation checks. This brief does not do them.
 
 - A1. Phone and web use the five shared steps, in that order. Contacts is one of those five steps on both. On the phone, Contacts is its own screen. A season with no waivers skips the waiver step. Saving an earlier step does not require payment.
-- A2. One sign-up may include more than one child the caller is an active linked guardian of. Each child has a register or waitlist intent. A full division never blocks a sibling. The response is a 200 with a per-child result: each full child carries `This division is full, please contact the club at {club_email}`, and the same Pay goes ahead for the others. A waitlisted child creates no charge. While the new-waitlist setting is off, a full division does not join a waitlist. If every selected child's division is full, the response is still 200, no Stripe call is made, and nothing is charged; each child's result carries that message with the club's contact email from the organization record. **Decision: product owner, 2026-12-30.**
+- A2. One sign-up may include more than one child the caller is an active linked guardian of. Each child has a register or waitlist intent. A full division never blocks a sibling. The response is a 200 with a per-child result. Each full child has status `full` and a `clubEmail` field. The apps word the contact message. The same Pay goes ahead for the others. A waitlisted child creates no charge. While that club's switch is off, a full division does not join a waitlist. When the switch is on, each full child is offered the waitlist and joins only after the parent confirms. If every selected child's division is full, the response is still 200, no Stripe call is made, and nothing is charged. Each child has status `full` and `clubEmail`. The parent sees the result screen in "All children full". **Decision: product owner, 2026-12-30.**
 - A3. Any active linked guardian of the child may start the draft, register, pay, sign the waivers, and view or edit emergency contacts. Access is not routed through another guardian. An unlinked, pending, or ended guardian, a caller from another club, and a guessed child or registration id get 404 `not_found`. The response carries no child data.
 - A4. Discount codes are redeemed from codes stored per `specs/102d-discount-code-setup/` (card #2). This brief checks those codes on the server. Clients send only discount code strings. The server recomputes on preview, checkout create, pay-balance, and receipt. A client-supplied amount or per-line discount returns 422 `validation_failed`. Preview never changes a redemption count. Checkout create redeems in the same transaction as the checkout write. A retry with the same `Idempotency-Key` does not redeem again. An unknown, wrong-club, wrong-season, wrong-form, or out-of-date code returns 422 `discount_code_invalid` and names the code. A sponsorship code reduces the registration amount only. There is no sibling discount. Two children with no entered code pay the listed registration amounts.
 - A5. Capacity follows ADR 0032. A place is counted once per child. An org admin of that club may go over the limit only after confirming. Checkout holds each covered register place for 30 minutes, as 102a. Preview creates no hold.
@@ -42,7 +54,7 @@ These are the later implementation checks. This brief does not do them.
 - Checkout charges, installments, card checks, refunds, and payment polling. Those stay in 102a, 102b, and 102c.
 - Club extras and sponsor amounts (card #60).
 - Creating and storing discount codes. That is `specs/102d-discount-code-setup/`.
-- Shipping the new waitlist, waitlist offers, or waitlist emails. 146a covers the pilot hide. Card #46 covers families already on the current waitlist.
+- Shipping the new waitlist, waitlist offers, or waitlist emails. That is spec 184. 146a hides the old waitlist for the pilot. The new waitlist starts empty.
 - Building `apps/web` or the shared web pieces. Those are pull requests #62 and #63.
 - Changing `docs/adr/`, `docs/rules.md`, or ADR 0031 in this brief.
 - Applying anything to a hosted database.
@@ -53,8 +65,8 @@ This branch adds only this file.
 
 The later implementation, after approval:
 
-- **Data:** draft and per-child intent rows as needed for more than one child; a Mark as read record per guardian, waiver file, and sign-up; a server setting for whether the new waitlist is switched on, if 146a or the waitlist brief has not already added it. Discount-code tables belong to `specs/102d-discount-code-setup/`. New tables join the persona × table matrix. RLS on. Writes only through `app.*` commands. Exact columns are fixed in the implementation plan after approval.
-- **API:** extend registration so one request can carry several children. Add Mark as read. Preview, create, pay-balance, and receipt redeem discount codes from codes stored per `specs/102d-discount-code-setup/`. Existing child routes keep `/v1/children/:childId/...`. New club-scoped routes use `:orgId`. The API does not read organization or role headers. Reuse `GET/PUT /v1/children/:childId/details` for emergency contacts. No new error code for Mark as read or for a retryable waiver load failure. A full child is not returned as 409 `division_full`.
+- **Data:** draft and per-child intent rows as needed for more than one child; a Mark as read record per guardian, waiver file, and sign-up. The per-club waitlist switch belongs to spec 184. Discount-code tables belong to `specs/102d-discount-code-setup/`. New tables join the persona × table matrix. RLS on. Writes only through `app.*` commands. Exact columns are fixed in the implementation plan after approval.
+- **API:** extend registration so one request can carry several children. Add Mark as read. Preview, create, pay-balance, and receipt redeem discount codes from codes stored per `specs/102d-discount-code-setup/`. Existing child routes keep `/v1/children/:childId/...`. New club-scoped routes use `:orgId`. The API does not read organization or role headers. Reuse `GET/PUT /v1/children/:childId/details` for emergency contacts. No new error code for Mark as read or for a retryable waiver load failure. A full child is returned as status `full` with `clubEmail` (string or null). A full child is not returned as 409 `division_full`.
 - **Screens:** phone sign-up gains the five steps, with Contacts as its own screen, multi-child selection, and the waiver viewer states below. The native app marks a waiver read automatically at the end (A10). Web keeps an explicit Mark as read button, including when the viewer is full-screen under 768 px. Web screens use the same states after #62 and #63 land. Look follows `docs/design.md`. Reuse `apps/mobile/src/ui` and `packages/theme`. No new shared component unless a later approved brief names it. Today's `PdfViewer` is a full-screen phone viewer (`apps/mobile/src/features/waivers/PdfViewer.tsx`); automatic Mark as read on the phone is new behaviour.
 - **Reuse:** `app.register_child` guardianship check (`authz.my_active_child_ids()`), `app.save_waiver_signatures`, waiver open routes in `apps/api/src/routes/waivers.ts`, details routes, ADR 0032 capacity, 102a checkout and hold, and discount codes redeemed from codes stored per `specs/102d-discount-code-setup/`.
 
@@ -76,7 +88,7 @@ Shared viewer rules: web dialog is centred; under 768 px it is full-screen. Focu
 
 **Approach.** Build the API first. Keep one registration command path and extend it to several children, each with its own result. Reuse guardianship, waiver files, and child details. Do not rebuild checkout. 102a owns pay-in-full checkout and the hold. 102b owns installments. 102c owns refunds. discount codes are redeemed from codes stored per `specs/102d-discount-code-setup/`. Do not add a sibling discount. Do not let the client compute a total.
 
-**Multi-child.** The caller must be an active linked guardian of every child in the request. Each item is `register` or `waitlist`. A full division never blocks a sibling. The response is a 200 with a per-child result: each full child carries `This division is full, please contact the club at {club_email}` (from the organization record's club contact email field), and the same Pay goes ahead for the others. The full child is not returned as 409 `division_full`. While the new-waitlist setting is off, a full division does not join a waitlist. When the setting is on, a waitlist intent creates a waitlist result and no charge. If every selected child's division is full, the response is still 200, no Stripe call and no PaymentIntent are created, and nothing is charged; each child's result carries that message with `{club_email}` substituted from the club record. **Decision: product owner, 2026-12-30.**
+**Multi-child.** The caller must be an active linked guardian of every child in the request. Each item is `register` or `waitlist`. A full division never blocks a sibling. The response is a 200 with a per-child result. Each full child has status `full` and `clubEmail`. The apps word the message. The same Pay goes ahead for the others. The full child is not returned as 409 `division_full`. While that club's switch is off, a full division does not join a waitlist. When the switch is on, each full child is offered the waitlist and joins only after the parent confirms. A waitlist join creates no charge. If every selected child's division is full, the response is still 200, no Stripe call and no PaymentIntent are created, and nothing is charged. The result screen, draft, club notice, and waitlist offer follow "All children full". **Decision: product owner, 2026-12-30.**
 
 **Capacity and hold.** Count places as ADR 0032: an active registration, and a running offer when offers exist. Checkout create locks the divisions and writes the 30-minute hold in the same transaction, before payment, as 102a. An admin override stays a confirmed admin action and writes an audit entry. Families cannot override.
 
@@ -86,7 +98,7 @@ Shared viewer rules: web dialog is centred; under 768 px it is full-screen. Focu
 
 **Receipts.** The "your child is registered" confirmation goes to all linked guardians of that child. The payment receipt goes only to the guardian who paid. These are two separate messages, not one combined message. Custody restrictions still limit what a restricted guardian receives. In a multi-child sign-up, this applies per child. Mail carries no medical details.
 
-**Order of work.** API and database first, with tests. Phone screens next, with Contacts as its own screen. Web screens only after #62 and #63 land. 146a lands before this brief relies on the pilot hide.
+**Order of work.** API and database first, with tests. Phone screens next, with Contacts as its own screen. Web screens only after #62 and #63 land. Build order for this group: 185, then 102a, then 146a, then this brief.
 
 ### Rules kept
 
@@ -100,13 +112,13 @@ Shared viewer rules: web dialog is centred; under 768 px it is full-screen. Focu
 
 ### Tests first
 
-A separate agent writes these before any registration code or migration. Two clubs, two families, two guardians. Tests assert behaviour, not wording or layout. Tests do not hard-code Feb 20, 2027. Waitlist cases set the server setting on or off.
+A separate agent writes these before any registration code or migration. Two clubs, two families, two guardians. Tests assert behaviour, not wording or layout. Tests do not hard-code a date. Waitlist cases set that club's switch on or off.
 
 1. **Several children.** One request registers two children of the same guardian. Each child has its own result. A retry does not register twice.
 2. **Guardians.** The second active linked guardian can register, pay, sign, and edit emergency contacts. An unlinked, pending, or ended guardian gets 404 `not_found`. Club B cannot read club A's draft, waiver, or registration.
 3. **Parents see their own children.** A guardian's sign-up list does not include another family's child.
 4. **Discounts.** Codes are redeemed from codes stored per `specs/102d-discount-code-setup/`. Preview does not change the redemption count. Create redeems once. Replay of the same `Idempotency-Key` does not redeem again. An invalid code returns 422 `discount_code_invalid`. A client-supplied total returns 422 `validation_failed`. A sponsorship code reduces the registration amount only. Two children with no code get no sibling discount.
-5. **Full division.** With the new-waitlist setting off, a full division never blocks a sibling. The response is a 200 with a per-child result: each full child carries `This division is full, please contact the club at {club_email}`, and checkout create still charges only the children who got places. The full child is not returned as 409 `division_full`. That child is not registered and no waitlist row is created. If every selected child's division is full, the response is 200, no Stripe call and no PaymentIntent are created, and nothing is charged; each child's result carries that message with the club's contact email from the organization record. **Decision: product owner, 2026-12-30.** With the setting on, a waitlist intent creates a waitlist result and no charge.
+5. **Full division.** With that club's switch off, a full division never blocks a sibling. The response is a 200 with a per-child result: each full child has status `full` and `clubEmail`, and checkout create still charges only the children who got places. The response contains no built English contact sentence. The full child is not returned as 409 `division_full`. That child is not registered and no waitlist row is created. If every selected child's division is full, the response is 200, no Stripe call and no PaymentIntent are created, nothing is charged, no hold is created, the draft stays saved, and no club notice is sent. Each child has status `full` and `clubEmail`. A null `clubEmail` is returned as null. **Decision: product owner, 2026-12-30.** With the switch on, each full child is offered the waitlist. A confirmed join creates a waitlist result and no charge.
 6. **Capacity.** ADR 0032 counting, including a confirmed admin override and a refused family override. Checkout create holds the place for 30 minutes, as 102a. Preview creates no hold.
 7. **Waivers d06–d10.** Mark as read without an opened record returns 409 `waiver_not_opened`. Mark as read after open records Read. Close does not mark read. Loading and a failed load do not mark read. A damaged file returns 409 `waiver_damaged`. A retryable load failure returns 500 `internal`. A non-guardian open, mark, or download returns 404 `not_found`. Sign before the waiver has been read is refused. Web keeps Mark as read disabled until the end. The mobile app calls the same endpoint automatically at the end. The server does not test scroll position.
 8. **Signing (A11).** Each required waiver needs its own typed name after that waiver is marked read.
@@ -123,6 +135,11 @@ The implementation review checks: guardianship on every child in a multi-child r
 - This brief: `scripts/verify --quick`. That is not a full pass.
 - After approval: tests first, then the build, `scripts/verify --quick` during the work, the slower API files for registration, waivers, and fees, a security review, and one full `scripts/verify`. `VERIFY_E2E=0` is not a pass. Phone flows run when a simulator is available; otherwise the report says they were not run.
 
+## Open questions
+
+- Owner to confirm: when a club's waitlist switch is on, a full child joins only after the parent confirms. The child is not added to the line automatically.
+- Owner to confirm: an all-full checkout keeps the draft, shows that none of the children could be registered, and sends the club no notice.
+
 ---
 
 <!-- Below this line is the builder's working space. The user doesn't need to review it. -->
@@ -133,9 +150,10 @@ The implementation review checks: guardianship on every child in a multi-child r
 - [x] Brief written for card #64. No application code, no migration, no tests.
 - [x] Batched brief update: Mark as read uses `waiver_not_opened`; retryable load failure uses `500 internal`; d10 is a MOB rule; full-division sibling rule and waitlist date written as Dec 29, 2026 rules; both signing options have acceptance criteria; screens named rev 1.4.1.
 - [x] Mobile app marks a waiver read automatically at the end. Web keeps the explicit Mark as read button, including full-screen under 768 px. Both call the same endpoint. Typed E-Sign is the consent on both platforms.
-- [x] Review follow-up: full division returns 200 per child; waitlist uses a server setting; discount codes point at 102d; Contacts is its own phone screen; confirmation and receipt recipients split; Mark as read legal-weight sentence added; A12 depends on an owner-only ADR 0031 change; dependencies name 102a/102b/102c/102d, 146a, #62 and #63.
+- [x] Review follow-up: full division returns 200 per child; waitlist follows the club switch; discount codes point at 102d; Contacts is its own phone screen; confirmation and receipt recipients split; Mark as read legal-weight sentence added; A12 depends on an owner-only ADR 0031 change; dependencies name 102a/102b/102c/102d, 146a, #62 and #63.
 - [x] Owner answer (2026-12-29): one typed name per waiver (A11); removed A12, A12 tests, and the open question.
-- [x] Product owner decision 2026-12-30: all-children-full returns 200, no Stripe/PaymentIntent, per-child message with `{club_email}`; supersedes card #64 open question and CTO 05:54Z/06:03Z. Club contact dependency: **card #85 / spec 185**.
+- [x] Product owner decision 2026-12-30: all-children-full returns 200, no Stripe/PaymentIntent, status `full` and `clubEmail`. Club contact dependency: **card #85 / spec 185**.
+- [x] Card #64 answers recorded: result screen, draft kept, club not notified, waitlist offered per child when that club's switch is on. Apps word the message. Null email shows a generic contact message.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation
@@ -151,7 +169,6 @@ None yet.
 - Checkout, payment, installments, and refunds: 102a, 102b, and 102c.
 - Discount-code setup: `specs/102d-discount-code-setup/`.
 - Club extras: card #60.
-- New waitlist join and offers: after the new-waitlist setting is switched on. Target date Feb 20, 2027.
-- Pilot hide of the current waitlist: 146a on branch `146-old-waitlist-cutover`.
+- New waitlist join and offers: spec 184, when that club's switch is on.
+- Pilot hide of the old waitlist: 146a on branch `146-old-waitlist-cutover`.
 - Web screens: after pull requests #62 and #63 land.
-- Current waitlist families: card #46.
