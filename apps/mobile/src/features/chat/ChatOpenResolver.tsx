@@ -7,6 +7,7 @@ import { queryKeys } from "@/api/keys";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { makeStyles, useTheme } from "@/ui";
 import { chatApi } from "./chatApi";
+import { openOnFirstPage } from "./firstPageRoom";
 import { lostRoom } from "./lostAccess";
 
 const useStyles = makeStyles((t) => ({
@@ -21,7 +22,8 @@ const useStyles = makeStyles((t) => ({
 
 /**
  * A chat push opens here (`push/handlers.ts` pushes `/(tabs)/chat/open/[postId]`, research F11): ask which room the post is in, then REPLACE
- * this screen with the room at that post, so Back lands on the Chat root and never on this page. The answer holds only a team id. A 404 is lost access: the sentence is announced and the stack goes
+ * this screen with the room at that post, so Back lands on the Chat root and never on this page. When that root is this team's room already
+ * (118b, one chat), the screen is dismissed and the root opens at the post: never two copies of one room. The answer holds only a team id. A 404 is lost access: the sentence is announced and the stack goes
  * to the Chat root (`dismissTo`, not a push: the stack is `[chat]`, never `[chat, chat]`). Shows only a spinner until then, nothing of the room.
  */
 export function ChatOpenResolver({ postId }: { postId: string }) {
@@ -42,7 +44,9 @@ export function ChatOpenResolver({ postId }: { postId: string }) {
     if (done.current) return;
     if (teamId) {
       done.current = true;
-      router.replace({ pathname: "/(tabs)/chat/[teamId]", params: { teamId, at: postId } });
+      // The first page already is this room: it takes the post itself, and this screen only goes.
+      if (openOnFirstPage(teamId, postId)) router.dismissTo("/(tabs)/chat");
+      else router.replace({ pathname: "/(tabs)/chat/[teamId]", params: { teamId, at: postId } });
     } else if (gone) {
       done.current = true;
       lostRoom("chat");

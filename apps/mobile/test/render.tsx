@@ -14,6 +14,7 @@ import { createQueryClient, wireFocusManager } from "@/api/query-client";
 import { SessionProvider } from "@/auth/session";
 import { setGoneNotice } from "@/features/admin/goneNotice";
 import { forgetChoice } from "@/features/adminMode/choice";
+import { setChatNotice } from "@/features/chat/lostAccess";
 import { resetInviteDrafts } from "@/features/staff/inviteDraft";
 import { ThemeProvider } from "@/ui";
 import type {
@@ -198,6 +199,8 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
   harness.title = null;
   harness.setParams = [];
   harness.tabRepress.clear();
+  harness.tabBlur.clear();
+  harness.stackChange.clear();
   harness.scrollRefs.clear();
   installDeviceSpies(device, announcements, fontScale, viewport);
 
@@ -229,6 +232,7 @@ export const renderApp: RenderApp = async (element: ReactElement, options = {}) 
     unwire();
     queryClient.clear();
     setGoneNotice(null);
+    setChatNotice(null);
     resetInviteDrafts();
     forgetChoice();
   });
@@ -279,6 +283,27 @@ export async function setScreenFocused(focused: boolean): Promise<void> {
   harness.focused = focused;
   await act(async () => {
     for (const l of harness.focusListeners) l(focused);
+  });
+}
+
+/**
+ * Simulates choosing another tab. `covered`: a screen is open over the rendered one in its own stack at the time. Coming back is
+ * `nav.refocus()`.
+ */
+export async function leaveTab({ covered = false } = {}): Promise<void> {
+  harness.stackRoutes = covered ? 2 : 1;
+  await act(async () => {
+    for (const l of harness.tabBlur) l();
+  });
+}
+
+/** A screen is pushed over the rendered one in its own stack, whether or not its tab is in front. */
+export async function pushOver(): Promise<void> {
+  harness.stackRoutes = 2;
+  harness.focused = false;
+  await act(async () => {
+    for (const l of harness.stackChange) l();
+    for (const l of harness.focusListeners) l(false);
   });
 }
 

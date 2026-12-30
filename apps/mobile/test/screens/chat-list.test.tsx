@@ -1,13 +1,12 @@
 /**
  * T023 [US1] The Chat tab's root: the list of rooms (`@/app/(tabs)/chat/index`).
  * US1-2 (one row per room, most recent first as sent; team, season, "<sender>: <preview>" or "<sender>: Message removed", time label,
- * unread count, muted mark and grey count, "@" for an unread mention, an "Archived" section below the active rooms), US5-5
- * (archived rooms listed under "Archived"), contracts "Wording" (Chat list: heading `Chat`, empty sentence), "Navigation and focus
- * contract" (Chat root: focus on the "Chat" heading; Back restores the room row that was opened), US1-1 (refetch on focus), FR-031 (a11y, largest text), P116.
+ * unread count, muted mark and grey count, "@" for an unread mention), contracts "Wording" (empty sentence), "Navigation and focus
+ * contract" (Chat root: focus on the header's title; Back restores the room row that was opened), US1-1 (refetch on focus), FR-031 (a11y, largest text), P116.
  * Time labels (domain `chatListTime`, contracts "Wording"): same day "4:12 PM"; the day before "Yesterday"; 2-6 days before the
  * weekday ("Sat"); older "Aug 28". `today` is the room's own (`ChatRoomRow.today`, 2027-09-06, a Monday).
  * Ids (T021): chat-heading, chat-list, chat-room-row-<teamId>, chat-row-time-/-unread-/-muted-/-mention-<teamId>,
- * chat-archived-heading, chat-empty, chat-error.
+ * chat-empty, chat-error. One current chat is that room instead of a list (118b, `chat-first-page.test.tsx`).
  */
 import { describe, expect, it } from "@jest/globals";
 import { fireEvent, userEvent } from "@testing-library/react-native";
@@ -79,7 +78,7 @@ describe("[US1-2] the rows", () => {
 
   it("[US1-2] a removed newest post reads '<sender>: Message removed' and shows no text", async () => {
     const removed = roomRow({ lastPost: last(TODAY, "16:12", { removed: true, preview: null }) });
-    const r = await open({ active: [removed], archived: [] });
+    const r = await open({ active: [removed, rows.gold], archived: [] });
     expect(textOf(row(r, CH.navy))).toContain("Luis Ortega: Message removed");
   });
 
@@ -93,7 +92,7 @@ describe("[US1-2] the rows", () => {
 
   it("[US1-2] a room with no posts shows no preview and no time", async () => {
     const empty = roomRow({ lastPost: null });
-    const r = await open({ active: [empty], archived: [] });
+    const r = await open({ active: [empty, rows.gold], archived: [] });
     expect(r.queryByTestId(`chat-row-time-${CH.navy}`)).toBeNull();
     expect(textOf(row(r, CH.navy))).not.toContain("Luis Ortega:");
   });
@@ -150,47 +149,10 @@ describe("[T104] the Chat root restores its scroll on Back", () => {
   });
 });
 
-describe("[US5-5] the Archived section", () => {
-  it("lists archived rooms below the active ones, under an 'Archived' heading", async () => {
-    const old = roomRow({
-      teamId: OLD,
-      teamName: "3rd–4th Navy",
-      seasonName: "Fall 2026",
-      archived: true,
-      lastPost: last("2026-11-02", "10:00"),
-    });
-    const r = await open({ active: [rows.navy, rows.gold], archived: [old] });
-    expect(textOf(r.byTestId("chat-archived-heading"))).toBe("Archived");
-    expect(r.byTestId("chat-archived-heading").props.accessibilityRole).toBe("header");
-    expect(idsInOrder(r, /^chat-(room-row|archived-heading)/)).toEqual([
-      `chat-room-row-${CH.navy}`,
-      `chat-room-row-${GOLD}`,
-      "chat-archived-heading",
-      `chat-room-row-${OLD}`,
-    ]);
-    expect(textOf(row(r, OLD))).toContain("Fall 2026");
-    expect(textOf(r.byTestId(`chat-row-time-${OLD}`))).toBe("Nov 2, 2026"); // another year, contracts "Wording"
-  });
-
-  it("no Archived heading when there are none", async () => {
-    const r = await open({ active: [rows.navy], archived: [] });
-    expect(r.queryByTestId("chat-archived-heading")).toBeNull();
-  });
-});
-
-describe("[US1-1] an admin with no rooms", () => {
-  it("shows the empty sentence, and the heading is still the focus", async () => {
-    const r = await open({ active: [], archived: [] });
-    expect(textOf(r.byTestId("chat-empty"))).toMatch(/admin mode/);
-    expect(r.focus.testID()).toBe("chat-heading");
-  });
-});
-
 describe("[nav] focus and returning", () => {
-  it("opening focuses the 'Chat' heading, with the list at the top", async () => {
-    const r = await open({ active: [rows.navy], archived: [] });
+  it("opening focuses the header's title, with the list at the top", async () => {
+    const r = await open({ active: [rows.navy, rows.gold], archived: [] });
     expect(r.focus.testID()).toBe("chat-heading");
-    expect(textOf(r.byTestId("chat-heading"))).toBe("Chat");
     expect(r.byTestId("chat-heading").props.accessibilityRole).toBe("header");
   });
 
@@ -205,11 +167,11 @@ describe("[nav] focus and returning", () => {
   it("[US1-6] the list and the badge are read again when the tab is focused again", async () => {
     const api = chatOn(newApi({ me: aliceMe }), {
       badge: { showTab: true, unread: 0, mention: false },
-      list: { active: [rows.navy], archived: [] },
+      list: { active: [rows.navy, rows.sat], archived: [] },
     });
     const r = await renderApp(<ChatIndex />, { api });
     const before = api.callsTo("GET", "/v1/chat/rooms").length;
-    api.chat.list = { active: [rows.navy, rows.gold], archived: [] };
+    api.chat.list = { active: [rows.navy, rows.sat, rows.gold], archived: [] };
     await r.nav.refocus();
     await r.settle();
     expect(api.callsTo("GET", "/v1/chat/rooms").length).toBeGreaterThan(before);

@@ -23,6 +23,8 @@ const useStyles = makeStyles((t) => ({
     borderBottomColor: home.color.cardLine,
     backgroundColor: t.color.surface,
   },
+  // With no Back, the team lines up with the page's side padding.
+  noBack: { paddingLeft: t.space.lg },
   names: { flex: 1 },
 }));
 
@@ -40,7 +42,7 @@ export function subtitleOf(
 /**
  * The room's own header (035, G-3): Back, the children's marks (or the group icon), the team and its subtitle, and info. There from the
  * first moment, whatever has been read: `name` is the list's until the room answers (034), null when the app doesn't have it yet;
- * `onInfo` is null until the room has answered. The name opens Room info too, and takes focus when that closes.
+ * No `onBack` (the Chat tab's first page, 118b): no Back button. `onInfo` is null until the room has answered. The name opens Room info too, and takes focus when that closes.
  */
 export function RoomHeader({
   name,
@@ -56,7 +58,7 @@ export function RoomHeader({
   people: ChatPeopleData | undefined;
   kids: readonly TeamKid[];
   titleRef: (node: unknown) => void;
-  onBack: () => void;
+  onBack?: (() => void) | undefined;
   onInfo: () => void;
 }) {
   const styles = useStyles();
@@ -64,14 +66,16 @@ export function RoomHeader({
   // In the platform font (large text) the heading needs its weight; Anton has its own.
   const strong = fontScale > MARK_MAX_FONT_SCALE;
   return (
-    <View style={styles.row}>
-      <IconButton
-        icon="back"
-        look="surface"
-        label={ROOM.back}
-        onPress={onBack}
-        testID="chat-room-back"
-      />
+    <View style={[styles.row, !onBack && styles.noBack]}>
+      {onBack ? (
+        <IconButton
+          icon="back"
+          look="surface"
+          label={ROOM.back}
+          onPress={onBack}
+          testID="chat-room-back"
+        />
+      ) : null}
       {name !== null && fontScale <= MARK_MAX_FONT_SCALE ? (
         <RoomMark kids={kids} size={MARK} shaped />
       ) : null}

@@ -26,7 +26,7 @@ import {
   Text,
 } from "@/ui";
 import type { FamilyEvent } from "./familyApi";
-import { HomeHeader } from "./HomeHeader";
+import { HomeHeader, initialsOf } from "./HomeHeader";
 import { HomeRow } from "./HomeRow";
 import { HomeSection, useHomeCardStyles } from "./HomeSection";
 import {
@@ -63,12 +63,6 @@ const useStyles = makeStyles((t) => ({
     alignSelf: "flex-end" as const,
   },
 }));
-
-/** Initials of the adult: first letters of the first and last name. */
-function initialsOf(p: { firstName: string; lastName: string } | null | undefined): string {
-  if (!p) return "";
-  return `${p.firstName.charAt(0)}${p.lastName.charAt(0)}`.toUpperCase();
-}
 
 /**
  * Home, the landing screen (060): the navy header, one big Next up card, Changes, To do, Coming up and Full schedule. An

@@ -10,7 +10,8 @@ export const CHAT = {
   badgeLabel: (text: string) => `Chat, ${text} unread`,
   heading: "Chat",
   empty: "No chats yet. Open a team in admin mode to read its chat.",
-  archived: "Archived",
+  /** 118b A7: the same page for an adult who is not an admin. */
+  emptyNoAdmin: "No chats yet.",
   muted: "Muted",
   mention: "Mention",
   lost: "You're no longer in this team's chat.",
