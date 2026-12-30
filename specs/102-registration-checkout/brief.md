@@ -6,7 +6,9 @@
 
 **This branch:** briefs only. No application code, no migration, no tests. Each lettered brief is approved before its build.
 
-**Depends on:** 102a depends on the ADR 0024 amendment in this pull request and on spec 185 (card #85) being merged. 102b, 102c, and 102d depend on 102a. Building starts only when that brief is approved and every dependency it lists is merged.
+**Depends on:** 102a depends on specs 136, 137, and 139, on spec 185 (card #85) being merged, and on an owner-approved ADR 0024 amendment. 102b, 102c, and 102d depend on 102a. Building starts only when that brief is approved and every dependency it lists is merged.
+
+**Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184.
 
 ## Briefs
 
@@ -17,7 +19,7 @@
 | 102c | `specs/102c-refunds/brief.md` | Org-admin refunds, including one child on a shared charge. Not ready to build until counsel answers. |
 | 102d | `specs/102d-discount-code-setup/brief.md` | An admin creates and stores discount codes: table and admin API |
 
-Each lettered brief has its own test list, security review, and full `scripts/verify`. The ADR 0024 amendment is in this pull request. Build order: that amendment, then 102a, then 102b and 102d. 102c waits until counsel answers. 102d can be reviewed on its own. Spec 164 redeems a stored code at checkout. The agreed application fee covers the whole charge, including club extras and the Sponsor a kid contribution, applies per installment, and is never refunded. The rate is in ADR 0024. The processing fee and the application fee are different things.
+Each lettered brief has its own test list, security review, and full `scripts/verify`. The ADR 0024 amendment is an owner action and is required before 102a. This index does not write that ADR. Build order for the group: 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184. Inside this set, 102a comes first, then 102b and 102d. 102c waits until counsel answers. 102d can be reviewed on its own. Spec 164 applies a stored code at checkout. The agreed application fee covers the whole charge, including club extras and the Sponsor a kid contribution, applies per installment, and is never refunded. The rate is in ADR 0024. The processing fee and the application fee are different things.
 
 ## Shared rules
 

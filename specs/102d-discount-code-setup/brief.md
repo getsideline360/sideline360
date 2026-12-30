@@ -8,6 +8,8 @@
 
 **Depends on:** `specs/102a-pay-in-full/brief.md` merged. Building starts only when this brief is approved and that dependency is merged.
 
+**Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184. Spec 164 applies a stored code at checkout. This brief does not.
+
 ## What and why
 
 An Org Admin creates and stores discount codes for a club. Today the app has no discount-code table and no admin API for codes. This brief adds that table and the admin API so a later checkout can apply a stored code. It does not specify the family checkout field.
@@ -23,7 +25,17 @@ These are the later implementation checks. This brief does not do them.
   - `GET /v1/admin/orgs/:orgId/discount-codes/:codeId`
   - `POST /v1/admin/orgs/:orgId/discount-codes/:codeId/deactivate`
   - `POST /v1/admin/orgs/:orgId/discount-codes/:codeId/reactivate`
-- A3. A code belongs to one club. The stored row holds: the club; the code text; whether it is active; the discount kind, amount or percent; the discount value; which seasons or forms it applies to; the start and end; the redemption limit; and whether it is a sponsorship code. A sponsorship code reduces only the registration amount. This brief writes no discount figure. The client never sends a checkout total. A missing, empty, or duplicate code for that club returns 422 `validation_failed`.
+- A3. A code belongs to one club. The stored row holds these fields:
+  - the club
+  - the code text
+  - whether it is active
+  - the discount kind: amount or percent
+  - the discount value
+  - which seasons or forms it applies to
+  - the start and the end
+  - the redemption limit
+  - whether it is a sponsorship code
+  A sponsorship code reduces only the registration amount. Spec 164 applies a stored code at checkout. This brief writes no discount figure and does not apply a code. The client never sends a checkout total. A missing, empty, or duplicate code for that club returns 422 `validation_failed`.
 - A4. A deactivated code stays stored. It cannot be applied to a new checkout. Reactivate makes it available again. Existing paid registrations keep the discount they already received.
 - A5. Code text is unique per club, compared without regard to case. A caller from another club, or a non-admin of that club, gets 404 `not_found`.
 - A6. Create, deactivate, and reactivate write audit entries. Application roles cannot edit audit rows.
@@ -67,7 +79,7 @@ The later implementation, after approval:
 
 A separate agent writes these before any code or migration. Two clubs, two Org Admins. Tests assert behaviour, not wording or layout.
 
-1. **Create and store.** An Org Admin creates a code. The stored row keeps the A3 fields. The same club can read it. A second create of the same code for that club returns 422 `validation_failed`. A sponsorship code is stored as that kind.
+1. **Create and store.** An Org Admin creates a code. The stored row keeps every A3 field: amount or percent, seasons or forms, start and end, redemption limit, and sponsorship kind. The same club can read it. A second create of the same code for that club returns 422 `validation_failed`. A sponsorship code is stored as that kind. This brief does not apply the code at checkout.
 2. **Idempotency.** Missing `Idempotency-Key` on create or deactivate: 422, nothing written. Replay of the same key returns the stored result and does not create a second row.
 3. **Deactivate and reactivate.** A deactivated code stays stored and is not active. Reactivate makes it active again.
 4. **Access.** Coach, Team Manager, Parent, and League Admin get 404 `not_found`. Club B cannot read or change club A's code. Unauthenticated calls get 401.
