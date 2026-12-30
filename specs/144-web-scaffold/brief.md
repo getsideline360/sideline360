@@ -99,3 +99,9 @@ The web app is a client of `apps/api` only (ADR 0001). Sign-in uses `supabase-js
 - Full `scripts/verify`, separate tests-first agent, security review: required before merge (full lane).
 - CORS, public listings (ADR 0028), Stripe web pay, feature pages: ADR 0035 follow-ups and later briefs.
 - Render deploy: after the app PR; staging config is a later owner step.
+
+## Follow-up cards
+
+- The club join page `/join/[slug]`.
+- Moving mobile onto `packages/api-client` once `ApiError` carries the count fields and there is a typed endpoint table.
+- TanStack Table and shadcn when a screen needs them.
