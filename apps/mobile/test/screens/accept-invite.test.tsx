@@ -76,7 +76,7 @@ describe("[US2-3] accepting", () => {
     await press(r, "accept-submit");
     expect(a.callsTo("POST", "/v1/invites/accept")[0]?.body).toEqual({ token: INVITE_TOKEN });
     expect(r.router.calls.filter((c) => c.method === "dismissTo")).toEqual([
-      { method: "dismissTo", href: `/(tabs)/kids/${ID.c1}` },
+      { method: "dismissTo", href: `/(tabs)/kids/${ID.c1}`, withAnchor: true },
     ]);
     expect(r.router.calls.some((c) => c.method === "push" || c.method === "navigate")).toBe(false);
   });

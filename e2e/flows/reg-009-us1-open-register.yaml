@@ -170,7 +170,8 @@ tags: [registration]
       id: child-seasons-heading
 - assertVisible: "Team not assigned yet"
 - assertVisible: "3rd–4th"
-- tapOn: "Back"
+- tapOn:
+    id: child-done
 - extendedWaitUntil:
     visible:
       id: kids-title

@@ -1,13 +1,11 @@
 appId: com.example.sportsmgmt.e2e
-name: "[US5-AS1..AS3, AS5, SC-003, 015] a guardian reaches the child's schedule in 3 taps from Home and opens a changed game, read-only; the Schedule tab reaches the same game"
+name: "[US5-AS1..AS3, AS5, SC-003, 015] a guardian opens the next event over the child's sheet in 3 taps from Home, read-only; the Schedule tab opens the changed game"
 tags: [schedules, kids]
 ---
-# Journey (015 FR-014): Home (landing), Family, the child, See schedule, the game (a sheet, closed), Back, then the Schedule tab's row for the same game (closed).
-#   Moved to component tests: the Next up card's wording and empty state (child-next-card.test.tsx), the week headings of the team schedule (team-schedule.test.tsx), a guardian's event page having no Edit event, Cancel event, Delete or History (event-page.test.tsx).
-# Covers: [US5-AS1] (018) the child page's Next up card: the first event is cancelled, so it is struck through with "Cancelled · Lightning" and "Then: <the next event that is not cancelled>" follows; the Teams & seasons row has See schedule; [US5-AS2, SC-003] See schedule
-#   is reached in 3 taps from the app: (1) the Family tab (the app lands on Home), (2) the child, (3) See schedule; the next event is visible after 2. The view is titled "3rd–4th Navy", headed "Leo · Boerne Youth Chargers · Fall 2027", lists the cancelled practice
-#   ("Cancelled · Lightning") and the game ("Changed: was 10:00 AM"); [US5-AS3] the game opens read-only as a sheet: no Edit event, Cancel event, Delete or History; Close, then Back, return to the schedule and to Leo's page. [US5-AS5] another team's
-#   schedule and events are closed to her: checked via the API.
+# Journey (015 FR-014): Home (landing), Family, the child, the next event (over the child's sheet, closed), Done, then the Schedule tab's row for the game (closed).
+#   Moved to component tests: the next event row's wording and empty state (child-next-card.test.tsx), a guardian's event page having no Edit event, Cancel event, Delete or History (event-page.test.tsx).
+# Covers: [US5-AS1] the child sheet's next event: the first one is cancelled, so it says "Cancelled · Lightning" and "Then: <the next event that is not cancelled>"; [US5-AS2, SC-003] it is reached in 2 taps from the app
+#   (the Family tab, the child) and opened with the third; [US5-AS3] events open read-only as a sheet; the game shows "was 10:00 AM" from the Schedule tab. [US5-AS5] another team's schedule and events are closed to her: checked via the API.
 # RUNNER: seed: org Boerne Youth Chargers (league HCYFL); Ida (harness) first admin. "Fall 2027" (starts tomorrow, four grade divisions, registration open) with the teams 3rd–4th Navy, Gold, White and K–2nd Navy. Priya Ortega
 #   (EMAIL, harness-created) is the guardian of Leo Ortega (on Navy); Ben Hart (harness) of Eli Hart (on Gold). Navy: practice E1 (day+2, cancelled for lightning), practice E2 (day+3) and game E3 (day+4, started at 10:00 AM, moved to 9:00 AM, arrive by
 #   8:15 AM). Gold has a practice (GOLD_EV). LEO_REG is Leo's registration id (unused since 018: the Next box with its suffix is gone).
@@ -35,63 +33,26 @@ tags: [schedules, kids]
 - assertVisible:
     id: child-next-card
     text: ".*Then: Practice.*"
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: next-see-schedule
-# SC-003 tap 3: See schedule
+# SC-003 tap 3: the next event opens over the child's sheet, read-only
 - tapOn:
-    id: next-see-schedule
-- extendedWaitUntil:
-    visible:
-      id: team-schedule-title
-    timeout: 15000
-- assertVisible:
-    id: team-schedule-title
-    text: "3rd.4th Navy"
-- assertVisible:
-    id: team-schedule-header
-    text: "Leo · Boerne Youth Chargers · Fall 2027"
-- assertVisible:
-    id: team-schedule-row-${E1_ID}
-    text: ".*Cancelled · Lightning.*"
-- assertVisible:
-    id: team-schedule-row-${E3_ID}
-    text: ".*Changed: was 10:00 AM.*"
-- assertNotVisible: ".*Eli.*"
-# US5-AS3: the game, read-only
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      id: team-schedule-row-${E3_ID}
-- tapOn:
-    id: team-schedule-row-${E3_ID}
+    id: child-next-card
 - extendedWaitUntil:
     visible:
       id: event-title
     timeout: 15000
 - assertVisible:
-    id: event-title
-    text: "Game vs Helotes Hawks"
-- assertVisible:
-    id: event-arrive
-    text: "Arrive by 8:15 AM"
-- assertVisible:
-    id: event-changed
-    text: ".*was 10:00 AM.*"
+    id: event-cancelled
+    text: ".*Lightning.*"
+- assertNotVisible:
+    id: event-edit
 - tapOn:
     id: event-sheet-header-close
 - extendedWaitUntil:
     visible:
-      id: team-schedule-title
-    timeout: 15000
-- tapOn: "Back"
-# pages keep their scroll when returned to: scroll up to the heading
-- scrollUntilVisible:
-    direction: UP
-    timeout: 30000
-    element:
       id: child-heading
+    timeout: 15000
+- tapOn:
+    id: child-done
 # the Schedule tab lists the same game: its row opens the event over Schedule, and Back returns to the list
 - tapOn:
     id: tab-schedule
@@ -103,12 +64,19 @@ tags: [schedules, kids]
     centerElement: true
     element:
       id: schedule-row-${E3_ID}
+- assertNotVisible: ".*Eli.*"
 - tapOn:
     id: schedule-row-${E3_ID}
 - extendedWaitUntil:
     visible:
       id: event-title
     timeout: 15000
+- assertVisible:
+    id: event-title
+    text: "Game vs Helotes Hawks"
+- assertVisible:
+    id: event-arrive
+    text: "Arrive by 8:15 AM"
 - assertVisible:
     id: event-changed
     text: ".*was 10:00 AM.*"

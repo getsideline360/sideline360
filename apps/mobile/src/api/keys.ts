@@ -8,6 +8,8 @@ export const queryKeys = {
   childRegistrations: (childId: string) => ["children", childId, "registrations"] as const,
   // 047: the child's details, under the child key. Held in memory only (no query persistence).
   childDetails: (childId: string) => ["children", childId, "details"] as const,
+  // 119b: the two facts the child sheet shows from the details (kept apart: a 404 there is not "lost the child").
+  childDetailsSheet: (childId: string) => ["children", childId, "details", "sheet"] as const,
   // 009: the registration link page, by its code (a signed-in adult's own children included).
   registrationLink: (code: string) => ["registration-link", code] as const,
   notices: ["notices"] as const,

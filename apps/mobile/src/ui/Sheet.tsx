@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ComponentRef, type ReactNode, type Ref, useMemo, useRef } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -11,11 +11,12 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReduceMotion } from "./accessibilitySettings";
 import { Icon } from "./Icon";
 import { shouldCloseOnRelease, shouldTrackDrag } from "./sheetDrag";
 import { Tappable } from "./Tappable";
-import { makeStyles } from "./theme";
+import { makeStyles, useTheme } from "./theme";
 
 const GRABBER = { width: 40, height: 5 } as const;
 /** A drag has to move this far before it is a drag (a tap on Close stays a tap). */
@@ -57,7 +58,22 @@ const useStyles = makeStyles((t) => ({
   pressed: { opacity: 0.6 },
   scroll: { flexShrink: 1 },
   content: { padding: t.space.lg, paddingTop: t.space.xs, gap: t.space.md },
+  footer: {
+    paddingHorizontal: t.space.lg,
+    paddingTop: t.space.md,
+    backgroundColor: t.color.surface,
+    borderTopWidth: t.size.hairline,
+    borderTopColor: t.color.border,
+  },
 }));
+
+/** What stays in view under the scrolling content, clear of the phone's bottom edge. */
+function SheetFooter({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  const t = useTheme();
+  const { bottom } = useSafeAreaInsets();
+  return <View style={[styles.footer, { paddingBottom: t.space.md + bottom }]}>{children}</View>;
+}
 
 /**
  * The drag of a sheet's grabber and header (RN `PanResponder` and `Animated` only): `dy` is how far down the panel is; letting go
@@ -123,6 +139,8 @@ export function SheetFrame({
   panHandlers,
   backdrop,
   panelOpacity,
+  footer,
+  scrollRef,
   children,
 }: {
   testID: string;
@@ -132,6 +150,9 @@ export function SheetFrame({
   panHandlers: PanResponderInstance["panHandlers"];
   backdrop: ReactNode;
   panelOpacity?: Animated.Value;
+  /** Stays in view under the scrolling content. */
+  footer?: ReactNode;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>> | undefined;
   children: ReactNode;
 }) {
   const styles = useStyles();
@@ -173,12 +194,14 @@ export function SheetFrame({
           </Pressable>
         </View>
         <ScrollView
+          ref={scrollRef}
           style={styles.scroll}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
           {children}
         </ScrollView>
+        {footer ? <SheetFooter>{footer}</SheetFooter> : null}
       </Animated.View>
     </KeyboardAvoidingView>
   );

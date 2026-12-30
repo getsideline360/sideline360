@@ -29,7 +29,8 @@ tags: [admin]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Sam
-- tapOn: "Back"
+- tapOn:
+    id: child-done
 - tapOn:
     id: tab-home
 - tapOn:

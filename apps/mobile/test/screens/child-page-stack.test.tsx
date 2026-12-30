@@ -1,7 +1,7 @@
 /**
  * [018 navigation contract, SC-003, D3, D6, FR-010] The child page's exits that close or replace a page, run through the stack model
  * (`stack-sim.ts`): the switcher swaps the child in place (no entry: Back still goes to the Family list), Leave from More options pops to
- * the Family list, a managing guardian who must hand off with several others goes back to the child page, and a Team chat room lost
+ * the Family list, a managing guardian who must hand off with several others goes to the guardians page, and a Team chat room lost
  * while open lands on the Family list with the chat sentence shown there.
  */
 import { describe, expect, it } from "@jest/globals";
@@ -57,7 +57,7 @@ describe("[D6] Leave from More options", () => {
     expect(applyNav([KIDS, A, MORE], calls(r))).toEqual([KIDS]);
   });
 
-  it("[kids, kids/A, kids/A/more] + must hand off with several guardians -> back() -> [kids, kids/A], the sentence announced", async () => {
+  it("[kids, kids/A, kids/A/more] + must hand off with several guardians -> [kids, kids/A, its guardians page], the sentence announced", async () => {
     const carla = {
       ...c1AsAlice().guardians[1],
       guardianshipId: "93333333-0000-4000-8000-0000000000c1",
@@ -71,7 +71,9 @@ describe("[D6] Leave from More options", () => {
     });
     await press(r, "child-leave");
     await press(r, "leave-go-handoff");
-    expect(applyNav([KIDS, A, MORE], calls(r))).toEqual([KIDS, A]);
+    const after = applyNav([KIDS, A, MORE], calls(r));
+    expect(after).toEqual([KIDS, A, `${A}/guardians`]);
+    expect(applyNav(after, [{ method: "back", href: null }])).toEqual([KIDS, A]);
     expect(r.announcements.join(" ")).toContain("Choose who becomes the managing guardian");
   });
 });

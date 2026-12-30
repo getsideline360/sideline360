@@ -1,6 +1,7 @@
 import type { NeedsYouSignUp } from "@sm/contracts";
 import { type ComponentRef, type RefObject, useRef } from "react";
 import { useWindowDimensions, View } from "react-native";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { useNeedsYou } from "@/features/home/useNeedsYou";
 import { NEEDS } from "@/features/home/wording";
 import { Button, makeStyles, Text } from "@/ui";
@@ -9,7 +10,7 @@ import { MaxFontScaleContext } from "@/ui/Text";
 import { signUpLine } from "./wording";
 
 const useStyles = makeStyles((t) => ({
-  row: { gap: t.space.sm },
+  row: { gap: t.space.sm, padding: t.space.md },
   beside: { flexDirection: "row" as const, alignItems: "center" as const },
   text: { flex: 1, gap: t.space.xs },
 }));
@@ -33,6 +34,7 @@ function SignUpRow({
   onOpen: (opener: RefObject<unknown>, code: string) => void;
 }) {
   const styles = useStyles();
+  const card = useHomeCardStyles();
   const { fontScale } = useWindowDimensions();
   const ref = useRef<ComponentRef<typeof Button>>(null);
   const line = signUpLine(item.seasonName, item.closeDate);
@@ -40,7 +42,7 @@ function SignUpRow({
   return (
     <View
       testID={`child-signup-${item.seasonId}`}
-      style={[styles.row, fontScale < TRAILING_BELOW_FONT_SCALE && styles.beside]}
+      style={[card.card, styles.row, fontScale < TRAILING_BELOW_FONT_SCALE && styles.beside]}
     >
       <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
         <View accessible accessibilityLabel={`${line}, ${item.orgName}`} style={styles.text}>
@@ -62,7 +64,7 @@ function SignUpRow({
   );
 }
 
-/** One row per open sign-up naming this child, each with an outline Sign up opening today's sign-up page over the child page. */
+/** One card per open sign-up naming this child, each with an outline Sign up opening today's sign-up page over the child sheet. */
 export function ChildSignUps({
   items,
   childId,

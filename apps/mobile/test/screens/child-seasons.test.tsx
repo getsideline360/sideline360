@@ -1,17 +1,12 @@
 /**
- * [US1-AS6, US1-AS7, US3-AS1, US3-AS2, FR-016, FR-017, FR-018] The Seasons card and the confirmation banner on the child page
+ * [US1-AS6, US1-AS7, US3-AS1, US3-AS2, FR-016, FR-017, FR-018] Team on the child sheet and the confirmation banner
  * (`@/app/(tabs)/kids/[childId]/index`, params `{ childId, registered? }`), reading `GET /v1/children/{childId}/registrations`.
- * 018: the card is "Teams & seasons", each row led by the team (or `Team not assigned yet`) with a `Registered` label; no registration and no open
- * sign-up: `Not signed up for a season yet.` (the card stays).
- * Wording (contracts/api.md): heading `Seasons` (018: `Teams & seasons`); each: `<season> · <org>`, `<division>` or `Needs a division`, `Registered by <name|you> on <date>`, `Team not assigned yet`;
- * `Withdraw` or `To withdraw, ask <org>.`; confirm `Withdraw <child> from <season>?` body `The other guardians are told.` `Withdraw` / `Cancel`; refusal `<season> has started. To withdraw,
- * ask <org>.`; banner `<child> is registered for <season> with <org>.` (focused; `registered` cleared on blur). Cancel returns focus to the Withdraw button; confirm refetches and
- * focuses the Seasons heading.
- * Test ids proposed: child-seasons-card, child-seasons-heading, child-season-row, child-season-division, child-season-by, child-season-team, child-season-withdraw,
- * child-season-ask, withdraw-dialog, withdraw-confirm, withdraw-cancel, child-registered-banner, child-season-error.
+ * 119b: no `Registered` label and no `Registered by` line; Withdraw is on More options (child-sheet-withdraw.test.tsx holds the question,
+ * Cancel and the ask line; here are the focus after it and the refusal). Banner `<child> is registered for <season> with <org>.` (focused).
  */
 import { describe, expect, it } from "@jest/globals";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
+import More from "@/app/(tabs)/kids/[childId]/more";
 import { allText, itIsAccessibleLargest, press, textOf } from "../_support";
 import { ORG_NAME, REG, registrationApi } from "../fake-api/registrations";
 import { aliceMe, c1AsAlice, ID } from "../fixtures";
@@ -43,30 +38,18 @@ const open = (a = api([item()]), params: Record<string, string> = {}, extra = {}
   renderApp(<ChildProfile />, { api: a, params: { childId: ID.c1, ...params }, ...extra });
 
 describe("[FR-016, US1-AS7] the card", () => {
-  it("lists the registration: season and org, the division, who registered and when, 'Team not assigned yet', and Withdraw", async () => {
+  it("lists the registration: season and org, the division, 'Team not assigned yet'; no Withdraw on the sheet", async () => {
     const r = await open();
-    expect(textOf(r.byTestId("child-seasons-heading"))).toBe("Teams & seasons");
     const row = textOf(r.byTestId("child-season-row"));
     expect(row).toContain(`Fall 2027 · ${ORG_NAME}`);
     expect(row).toContain("3rd–4th");
-    expect(row).toContain("Registered by Priya Ortega on Jun 1, 2027");
     expect(row).toContain("Team not assigned yet");
-    expect(row).toContain("Registered");
-    expect(row.indexOf("Team not assigned yet")).toBe(0); // 018: the team leads the row
-    expect(r.queryByTestId("child-season-withdraw")).not.toBeNull();
-  });
-  it("'Registered by you' when I registered; 'Needs a division' without a division", async () => {
-    const r = await open(
-      api([item({ division: null, registeredBy: { name: "Priya Ortega", isMe: true } })]),
-    );
-    const row = textOf(r.byTestId("child-season-row"));
-    expect(row).toContain("Needs a division");
-    expect(row).toContain("Registered by you on Jun 1, 2027");
-  });
-  it("[FR-016] from the start date: 'To withdraw, ask <org>.' in place of Withdraw", async () => {
-    const r = await open(api([item({ can: { withdraw: false } })]));
+    expect(row).not.toMatch(/Registered/);
     expect(r.queryByTestId("child-season-withdraw")).toBeNull();
-    expect(textOf(r.byTestId("child-season-ask"))).toBe(`To withdraw, ask ${ORG_NAME}.`);
+  });
+  it("'Needs a division' without a division", async () => {
+    const r = await open(api([item({ division: null })]));
+    expect(textOf(r.byTestId("child-season-row"))).toContain("Needs a division");
   });
   it("newest season first, as the API sends them", async () => {
     const r = await open(
@@ -92,18 +75,11 @@ describe("[FR-016, US1-AS7] the card", () => {
   });
 });
 
-describe("[US3-AS1] withdraw", () => {
-  it("asks 'Withdraw Sam from Fall 2027?' with 'The other guardians are told.'; Cancel changes nothing and focuses Withdraw", async () => {
-    const a = api([item()]);
-    const r = await open(a);
-    await press(r, "child-season-withdraw");
-    expect(textOf(r.byTestId("withdraw-dialog"))).toContain("Withdraw Sam from Fall 2027?");
-    expect(textOf(r.byTestId("withdraw-dialog"))).toContain("The other guardians are told.");
-    await press(r, "withdraw-cancel");
-    expect(a.reg.requests.filter((q) => q.path.endsWith("/withdraw"))).toHaveLength(0);
-    expect(r.focus.testID()).toBe("child-season-withdraw");
-  });
-  it("confirming sends the withdrawal, refetches, the row goes, and focus lands on the Seasons heading (or the page when no card is left)", async () => {
+describe("[US3-AS1] withdraw, on More options", () => {
+  const openMore = (a: ReturnType<typeof api>) =>
+    renderApp(<More />, { api: a, params: { childId: ID.c1 } });
+
+  it("confirming refetches, the row goes, and focus lands on the page heading", async () => {
     const a = api([
       item(),
       item({
@@ -112,19 +88,16 @@ describe("[US3-AS1] withdraw", () => {
         can: { withdraw: false },
       }),
     ]);
-    const r = await open(a);
+    const r = await openMore(a);
     await press(r, "child-season-withdraw");
     await press(r, "withdraw-confirm");
-    expect(a.reg.requests.at(-1)?.path).toBe(
-      `POST /v1/children/${ID.c1}/registrations/${REG.regLeo}/withdraw`,
-    );
-    expect(r.view.getAllByTestId("child-season-row")).toHaveLength(1);
-    expect(r.focus.testID()).toBe("child-seasons-heading");
+    expect(r.view.getAllByTestId("child-withdraw-row")).toHaveLength(1);
+    expect(r.focus.testID()).toBe("child-more-heading");
   });
-  it("[FR-017, US3-AS2] 409 season_started: '<season> has started. To withdraw, ask <org>.' and the card now offers no Withdraw", async () => {
+  it("[FR-017, US3-AS2] 409 season_started: '<season> has started. To withdraw, ask <org>.'", async () => {
     const a = api([item()]);
     a.reg.seasonStarted = true;
-    const r = await open(a);
+    const r = await openMore(a);
     await press(r, "child-season-withdraw");
     await press(r, "withdraw-confirm");
     expect(textOf(r.byTestId("child-season-error"))).toBe(

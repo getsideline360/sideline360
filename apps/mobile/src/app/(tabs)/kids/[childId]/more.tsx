@@ -6,11 +6,12 @@ import { CHILD_PAGE } from "@/features/children/wording";
 import { LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { LeaveAction } from "@/features/guardians/LeaveAction";
+import { WithdrawRows } from "@/features/registration/WithdrawRows";
 import { type Button, Heading, Placeholder, Row, Screen, type Text } from "@/ui";
 
 /**
- * More options (018 FR-009): what the child page keeps one tap further, Activity (today's full Activity page) and Leave as guardian
- * (today's rules). Focus: the heading when opened; the Activity row when returned to from Activity.
+ * More options (018 FR-009, 119b): what the child sheet keeps one tap further, Activity (today's full Activity page), Withdraw from a
+ * season and Leave as guardian (today's rules). Focus: the heading when opened; the Activity row when returned to from Activity.
  */
 export default function ChildMoreOptions() {
   const childId = useStringParam("childId");
@@ -40,6 +41,9 @@ export default function ChildMoreOptions() {
         <LoadError error={child.error} onRetry={() => void child.refetch()} />
       ) : null}
       {child.isPending && child.fetchStatus !== "idle" ? <Placeholder rows={1} /> : null}
+      {child.data ? (
+        <WithdrawRows childId={childId} childName={child.data.firstName} headingRef={headingRef} />
+      ) : null}
       {child.data ? <LeaveAction child={child.data} /> : null}
     </Screen>
   );

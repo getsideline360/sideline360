@@ -101,9 +101,9 @@ describe("[stack 2b] the after-Register line clears on blur (009), except for th
     expect(r.focus.testID()).toBe("child-registered-banner");
   });
 
-  it("Register -> another page (Invite a guardian) -> Back: no line, and focus is not moved to it", async () => {
+  it("Register -> another page (Edit) -> Back: no line, and focus is not moved to it", async () => {
     const r = await openChild();
-    await press(r, "child-invite");
+    await press(r, "child-edit");
     await setScreenFocused(false);
     await setScreenFocused(true);
     expect(r.queryByTestId("child-registered-banner")).toBeNull();

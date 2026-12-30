@@ -10,11 +10,13 @@ export default function KidsLayout() {
     <Stack screenOptions={useStackScreenOptions()}>
       {/* The root screen draws its own title and status-bar spacer; without this the header shows the route name ("index"). */}
       <Stack.Screen name="index" options={{ headerShown: false }} />
+      {/* The child's page is a sheet over Family (119b), set from the start as below. */}
+      <Stack.Screen name="[childId]/index" options={routeSheetOptions} />
       {/* The two sheets are modal from the start: switching a pushed screen to `modal` from inside the screen crashed the app
           (heap corruption in react-native-screens on iOS, found by the e2e run, T035). */}
       <Stack.Screen name="[childId]/remove" options={{ presentation: "modal" }} />
       <Stack.Screen name="[childId]/hand-off" options={{ presentation: "modal" }} />
-      {/* A parent's event is a sheet over the child page it was opened from (030). */}
+      {/* A parent's event is a sheet over the child sheet it was opened from (030). */}
       <Stack.Screen name="[childId]/teams/[teamId]/events/[eventId]" options={routeSheetOptions} />
       {/* The room draws its own header (035). */}
       <Stack.Screen name="chat/[teamId]" options={{ headerShown: false }} />

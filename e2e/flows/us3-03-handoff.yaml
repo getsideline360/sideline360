@@ -16,6 +16,16 @@ tags: [guardians]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Sam
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-guardians
+- tapOn:
+    id: child-guardians
+- extendedWaitUntil:
+    visible:
+      id: guardians-heading
+    timeout: 10000
 # on the small phone the control starts under the tab bar: scroll it into view first
 - scrollUntilVisible:
     centerElement: true
@@ -30,11 +40,11 @@ tags: [guardians]
 - assertVisible: ".*Bob Rivera.*"
 - tapOn:
     id: handoff-confirm
-# the sheet closes onto the child's profile at the scroll position it had (navigation contract): go back to the top
+# the sheet closes onto the guardians page at the scroll position it had (navigation contract): go back to the top
 - scrollUntilVisible:
     direction: UP
     element:
-      id: child-heading
+      id: guardians-heading
 # Alice is still a guardian with the same details, but the management controls are gone
 - assertVisible: ".*Alice Rivera.*"
 - assertNotVisible:
@@ -58,6 +68,16 @@ tags: [guardians]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Sam
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-guardians
+- tapOn:
+    id: child-guardians
+- extendedWaitUntil:
+    visible:
+      id: guardians-heading
+    timeout: 10000
 # Bob has the controls now
 - assertVisible: ".*Managing.*"
 # (on the small phone the invite button is below the first screen)

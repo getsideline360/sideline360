@@ -15,8 +15,8 @@ const useStyles = makeStyles((t) => ({ wrap: { gap: t.space.md } }));
  * "Leave" on the child's More options page (US3-4..6; 018 FR-009). Shown from the service's `can` flags (`leave`, or `handOff` for the
  * managing guardian who must hand off first), not worked out here:
  *  - a non-managing guardian is asked to confirm, then leaves and lands on the Family list;
- *  - the managing guardian is told to hand off first (US3-5), with a way to do it (with several others: back to the child page's
- *    guardian list, where the hand-off buttons are);
+ *  - the managing guardian is told to hand off first (US3-5), with a way to do it (with several others: the child's
+ *    guardians page, where the hand-off buttons are);
  *  - a sole guardian gets nothing (US3-6: nobody to hand the child to; deleting is a later feature).
  * A `must_hand_off_first` answer from the service (the role changed meanwhile) shows the same message.
  */
@@ -59,8 +59,12 @@ export function LeaveAction({ child }: { child: ChildDetail }) {
       return;
     }
     setMustHandOff(false);
-    // 018: the guardian list is on the child page, one page down from More options.
-    router.back();
+    // The guardian list is its own page (119b). More options is opened from the child sheet, so this takes its
+    // place; `dismissTo` pops to the list instead if it is already underneath.
+    router.dismissTo({
+      pathname: "/(tabs)/kids/[childId]/guardians",
+      params: { childId: child.id },
+    });
     announce("Choose who becomes the managing guardian from the guardian list");
   };
 

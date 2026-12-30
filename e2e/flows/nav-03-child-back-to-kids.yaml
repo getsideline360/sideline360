@@ -1,5 +1,5 @@
 appId: com.example.sportsmgmt.e2e
-name: "[nav, 015] Home -> Family -> child -> Back returns to Family (scroll kept); the current tab pressed again returns to its root, then scrolls to the top; Home is where it was left"
+name: "[nav, 015] Home -> Family -> child -> Done returns to Family (scroll kept); the current tab pressed again returns to its root, then scrolls to the top; Home is where it was left"
 tags: [navigation, kids]
 ---
 # Journey (015 FR-014): the app lands on Home, Family opens its list, a child opens over it, Back and a re-press of the tab return to the root, and Home still shows where it was left.
@@ -19,7 +19,8 @@ tags: [navigation, kids]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Sam
-- tapOn: "Back"
+- tapOn:
+    id: child-done
 - extendedWaitUntil:
     visible:
       id: kids-title
@@ -29,6 +30,17 @@ tags: [navigation, kids]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Sam
+# (the sheet hides the tab bar, so from a page over it: More options)
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-more
+- tapOn:
+    id: child-more
+- extendedWaitUntil:
+    visible:
+      id: child-more-heading
+    timeout: 10000
 - tapOn:
     id: tab-family
 - extendedWaitUntil:
@@ -47,7 +59,8 @@ tags: [navigation, kids]
     visible:
       id: child-heading
     timeout: 10000
-- tapOn: "Back"
+- tapOn:
+    id: child-done
 - extendedWaitUntil:
     visible:
       id: "kid-row-.*"

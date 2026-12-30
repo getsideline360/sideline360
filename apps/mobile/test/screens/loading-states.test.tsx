@@ -44,6 +44,7 @@ import { newApi, settleReads } from "../_support";
 import { AID, adminWorld, chargers, colts, orgActivityFeed } from "../admin-fixtures";
 import type { FakeApiImpl } from "../fake-api";
 import { CH, chatOn, roomRow } from "../fake-api/chat";
+import { feesGuardianApi } from "../fake-api/fees-guardian";
 import { hcyfl, LID, leagueApi, leagueWorld } from "../fake-api/leagues-fixtures";
 import { DIVS, REG, registrationApi, regSeasonWorld, row } from "../fake-api/registrations";
 import { rosterApi } from "../fake-api/rosters";
@@ -195,7 +196,11 @@ const CASES: Case[] = [
   {
     screen: "Kids tab (app/(tabs)/kids/index)",
     ui: () => <Kids />,
-    api: () => asImpl(newApi({ me: aliceMe, children: [c1AsAlice()] })),
+    // Family reads each child's registrations too (119b): none here.
+    api: () =>
+      asImpl(
+        feesGuardianApi({ me: aliceMe, children: [c1AsAlice()] }, { items: { [FID.c1]: [] } }),
+      ),
     hold: /^\/v1\/children$/,
     rows: `kid-row-${FID.c1}`,
     empty: "kids-empty",

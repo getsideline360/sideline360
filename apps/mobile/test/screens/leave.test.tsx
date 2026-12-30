@@ -103,7 +103,7 @@ describe("[018 D6] exits from More options (two pages above the Family list)", (
     expect(r.announcements.join(" ")).toContain("You left Sam");
   });
 
-  it("a managing guardian with several others: 'Hand off' goes back to the child page's guardian list and says to choose there; with one other, it opens the hand-off sheet", async () => {
+  it("a managing guardian with several others: 'Hand off' opens the child's guardians page and says to choose there; with one other, it opens the hand-off sheet", async () => {
     const carla = {
       ...c1AsAlice().guardians[1],
       guardianshipId: "93333333-0000-4000-8000-0000000000c1",
@@ -114,7 +114,10 @@ describe("[018 D6] exits from More options (two pages above the Family list)", (
     const r = await open(several, newApi({ me: aliceMe, children: [several] }));
     await press(r, "child-leave");
     await press(r, "leave-go-handoff");
-    expect(r.router.calls.at(-1)?.method).toBe("back");
+    expect(r.router.calls.at(-1)).toEqual({
+      method: "dismissTo",
+      href: `/(tabs)/kids/${ID.c1}/guardians`,
+    });
     expect(r.announcements.join(" ")).toContain(
       "Choose who becomes the managing guardian from the guardian list",
     );
@@ -122,7 +125,7 @@ describe("[018 D6] exits from More options (two pages above the Family list)", (
     await press(one, "child-leave");
     await press(one, "leave-go-handoff");
     expect(one.router.lastHref()).toMatch(new RegExp(`/kids/${ID.c1}/hand-off`));
-    expect(one.router.calls.some((c) => c.method === "back")).toBe(false);
+    expect(one.router.calls.some((c) => c.method === "dismissTo")).toBe(false);
   });
 });
 

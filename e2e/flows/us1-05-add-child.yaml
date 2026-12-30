@@ -72,6 +72,16 @@ tags: [kids]
     visible:
       id: child-heading
     timeout: 10000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-guardians
+- tapOn:
+    id: child-guardians
+- extendedWaitUntil:
+    visible:
+      id: guardians-heading
+    timeout: 10000
 - assertVisible: "Alice Rivera.*"
 - assertVisible: ".*Managing.*"
 - assertVisible: ".*Mother.*"

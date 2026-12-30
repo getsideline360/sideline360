@@ -41,6 +41,8 @@ tags: [a11y, fees]
     id: pay-step-later
 - takeScreenshot: a11y-fees-pay-step-buttons
 - tapOn: "Back"
+- tapOn:
+    id: child-done
 # the admin screens: the way into admin mode is on Home (038)
 - tapOn:
     id: tab-home
