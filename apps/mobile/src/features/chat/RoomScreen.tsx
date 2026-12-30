@@ -5,11 +5,20 @@ import {
   type ChatRoomHeader,
 } from "@sm/contracts";
 import { groupPosts } from "@sm/domain";
+import { home } from "@sm/theme";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { randomUUID } from "expo-crypto";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { announce } from "@/a11y/announce";
 import { focusNode, useFocusWhenReady } from "@/a11y/focus";
@@ -17,6 +26,7 @@ import { isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { AlertText, LoadError } from "@/features/common/errors";
+import { useIsScreenFocused } from "@/features/common/useIsFocused";
 import {
   ConfirmDialog,
   HomeThemeProvider,
@@ -58,6 +68,8 @@ import { COMPOSER, REMOVE, ROOM } from "./wording";
 const useStyles = makeStyles((t) => ({
   // White above the header (the clock's space) and under the composer.
   frame: { flex: 1, backgroundColor: t.color.surface },
+  // Under the club header the clock's space is navy (118b).
+  frameNavy: { backgroundColor: home.color.navy },
   root: { flex: 1, backgroundColor: t.color.background },
   foot: { backgroundColor: t.color.surface },
   loading: { flex: 1, padding: t.space.lg },
@@ -105,6 +117,7 @@ function Room({
   context,
   at,
   event,
+  firstPage,
 }: {
   teamId: string;
   context: RoomContext;
@@ -112,6 +125,11 @@ function Room({
   event?: TaggedEvent | undefined;
   /** Open around this post (a push, or Open in chat on a report). */
   at?: string | undefined;
+  /**
+   * The room is the Chat tab's first page (118b A2): no Back, the club header `bar` above it while the keyboard is down, and
+   * `onLost` before it leaves for good. `holdLive`: nothing is read live (so nothing is marked read) until it is off.
+   */
+  firstPage?: { bar: ReactNode; onLost: () => void; holdLive: boolean } | undefined;
 }) {
   const styles = useStyles();
   const qc = useQueryClient();
@@ -132,15 +150,24 @@ function Room({
     }, [teamId]),
   );
 
-  const lost = useRef(false);
-  const goLost = useCallback(() => {
-    if (lost.current) return;
-    lost.current = true;
-    lostRoom(context);
-  }, [context]);
+  // A first page with a room pushed over it waits to be in front before it acts on lost access, so it never pops that room.
+  const focused = useIsScreenFocused();
+  const covered = firstPage !== undefined && !focused;
+  const onLost = useRef(firstPage?.onLost);
+  onLost.current = firstPage?.onLost;
+  // Every way of losing access (the header, the posts, the changes, a send) comes through `goLost`, and waits out a cover.
+  const [gone, setGone] = useState(false);
+  const goLost = useCallback(() => setGone(true), []);
   useEffect(() => {
     if (notFound) goLost();
   }, [notFound, goLost]);
+  const lost = useRef(false);
+  useEffect(() => {
+    if (!gone || covered || lost.current) return;
+    lost.current = true;
+    onLost.current?.();
+    lostRoom(context);
+  }, [gone, covered, context]);
 
   // The header of an earlier visit is still cached on a reopen; its first-unread mark is old (posts came in while the list was showing), so
   // the posts, read beside it, show only once the header read made on this open has answered: the "New messages" divider comes from the mark.
@@ -233,7 +260,7 @@ function Room({
   const live = useChatLive({
     teamId,
     viewerId,
-    enabled: ready,
+    enabled: ready && !firstPage?.holdLive,
     onChanged: posts.refreshChanges,
     onDenied: () => void refetchHeader(),
     onTyping,
@@ -661,10 +688,12 @@ function Room({
   });
 
   const archivedBy = header?.season.archived ? "season" : "team";
+  // The club header steps aside while the keyboard is up (118b A5).
+  const clubBar = keyboardShown ? null : firstPage?.bar;
   return (
     <View
       ref={frameRef}
-      style={[styles.frame, { paddingTop: frameInsets.top }]}
+      style={[styles.frame, clubBar ? styles.frameNavy : null, { paddingTop: frameInsets.top }]}
       collapsable={false}
       testID="chat-room-frame"
       onLayout={() => frameRef.current?.measureInWindow((_x, y) => setTopOffset(y))}
@@ -676,12 +705,20 @@ function Room({
         testID="chat-room"
       >
         {/* On iOS 26 a rightward swipe anywhere pops the screen; the post's swipe-to-reply needs it, so Back by swipe is limited to the left edge. */}
-        <Stack.Screen options={{ gestureResponseDistance: { end: 30 } }} />
+        <Stack.Screen
+          options={{
+            gestureResponseDistance: { end: 30 },
+            // The clock reads light over the club header, dark once it has stepped aside.
+            ...(firstPage ? { statusBarStyle: clubBar ? "light" : "dark" } : null),
+          }}
+        />
+        {/* Inside the keyboard view, so its own place doesn't move when the header goes. */}
         {/* 019 FR-005: every text of the room stops at 2x (release blocker 28: at 3x one post was taller than the list on an iPhone SE).
             The composer's field keeps its own 3x (MessageField sets it); the sheets below are outside the cap. */}
         {/* 023: above 1.5x text the room draws in the iPhone's font; Inter's wider letters would push a post past an SE's list (user 2026-12-12). */}
         <SystemFontAbove scale={CHAT_SYSTEM_FONT_ABOVE}>
           <MaxFontScaleContext.Provider value={ROW_MAX_FONT_SCALE}>
+            {clubBar}
             <RoomHeader
               name={header?.team.name ?? listedName ?? null}
               loading={header === undefined}
@@ -690,7 +727,7 @@ function Room({
               titleRef={(node) => {
                 titleNode.current = node;
               }}
-              onBack={() => router.back()}
+              onBack={firstPage ? undefined : () => router.back()}
               onInfo={() => setInfoOpen(true)}
             />
             {moderator ? (

@@ -1,8 +1,8 @@
 appId: com.example.sportsmgmt.e2e
-name: "[a11y, SC-005] the Chat list, the room, the composer near 1,000 characters, the menu and room info in dark mode and at the largest content size"
+name: "[a11y, SC-005] the Chat tab's one room, the composer near 1,000 characters, the menu and room info in dark mode and at the largest content size"
 tags: [a11y, chat]
 ---
-# Covers: Principle XI: the Chat screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE): the list with a mention and a grey count, the room (a reply with a quote, an
+# Covers: Principle XI: the Chat screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE): the room as the tab's first page, under the club header (118b: Luis has one chat, so no list; the list at large text is not walked here) (a reply with a quote, an
 #   edited post, a removed post, a mention, a reaction chip), the composer at 940 characters ("60 left"), the long-press menu and room info. Screenshots are kept in the run's debug output for the manual contrast and clipping look.
 #   118a: Reply in the long-press menu starts a reply. 019: at the largest text on the iPhone SE (text capped at 2x) each
 #   walked post fits in the list: scrolling down until its words show, its sender's name is still on screen (US2 AS-2, release blocker 28).
@@ -19,18 +19,13 @@ tags: [a11y, chat]
     file: _lib/open-chat.yaml
 - extendedWaitUntil:
     visible:
-      id: chat-list
-    timeout: 15000
-- takeScreenshot: a11y-chat-list
-- tapOn:
-    id: chat-room-row-.*
-- extendedWaitUntil:
-    visible:
       id: chat-posts
     timeout: 15000
 - takeScreenshot: a11y-chat-room
+# 118b: brought to the list's middle, or the press lands on the header that now covers the post's upper part (it opened room info on the dark pass).
 - scrollUntilVisible:
     direction: UP
+    centerElement: true
     timeout: 60000
     speed: 90
     element:

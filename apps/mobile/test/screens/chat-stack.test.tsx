@@ -131,6 +131,11 @@ const reportParams = { reportId: CH.report, orgId: CH.org };
 describe("[stack 1] Chat root -> room -> Back", () => {
   it("[/chat] -> room T -> Back -> [/chat]; focus returns to T's row", async () => {
     const api = member();
+    // Two chats: with one, the root is the room itself (118b).
+    api.chat.list = {
+      active: [roomRow(), roomRow({ teamId: CH.gold, teamName: "3rd–4th Gold" })],
+      archived: [],
+    };
     const root = await renderApp(<ChatIndex />, { api });
     await userEvent.press(root.byTestId(`chat-room-row-${CH.navy}`));
     expect(calls(root).map((c) => c.href)).toEqual([ROOM]);

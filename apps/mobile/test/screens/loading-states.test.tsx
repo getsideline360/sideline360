@@ -215,7 +215,8 @@ const CASES: Case[] = [
       asImpl(
         chatOn(newApi({ me: aliceMe }), {
           badge: { showTab: true, unread: 0, mention: false },
-          list: { active: [roomRow({})], archived: [] },
+          // Two chats: one alone would be its room, not the list (118b).
+          list: { active: [roomRow({}), roomRow({ teamId: CH.gold })], archived: [] },
         }),
       ),
     hold: /^\/v1\/chat\/rooms$/,

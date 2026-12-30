@@ -40,6 +40,10 @@ export interface Harness {
   title: string | null;
   /** `useScrollToTop` registrations: calling one is a re-press of the focused tab (it scrolls its list to the top). */
   tabRepress: Set<() => void>;
+  /** Listeners for the tab navigator's "blur" (another tab is chosen). */
+  tabBlur: Set<() => void>;
+  /** Listeners for the screen's own stack changing ("state"). */
+  stackChange: Set<() => void>;
   /** The refs those registrations scroll (a test can put a `scrollTo` spy on `ref.current`). */
   scrollRefs: Set<{ current: unknown }>;
   /** Actions the screen dispatched on its own navigation (`useNavigation().dispatch`). */
@@ -61,6 +65,8 @@ export const harness: Harness = {
   focusListeners: new Set(),
   title: null,
   tabRepress: new Set(),
+  tabBlur: new Set(),
+  stackChange: new Set(),
   scrollRefs: new Set(),
   dispatched: [],
   setParams: [],

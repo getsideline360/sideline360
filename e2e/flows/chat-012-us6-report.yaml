@@ -15,8 +15,6 @@ tags: [chat, notices]
       LINK: ${SESSION_LINK}
 - runFlow:
     file: _lib/open-chat.yaml
-- tapOn:
-    id: chat-room-row-.*
 - extendedWaitUntil:
     visible:
       id: chat-post-${REPORTED_POST}

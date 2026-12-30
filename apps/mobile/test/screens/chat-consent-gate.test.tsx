@@ -12,12 +12,24 @@
  * The wording texts themselves are pinned in chat-consent-wording.test.tsx.
  */
 import { describe, expect, it, jest } from "@jest/globals";
+import { act } from "@testing-library/react-native";
 import ChatIndex from "@/app/(tabs)/chat/index";
+import * as secureStorage from "@/auth/secure-storage";
 import { setChatNotice } from "@/features/chat/lostAccess";
 import { newApi, press, textOf } from "../_support";
-import { type ChatApi, type ChatInit, chatOn, roomRow } from "../fake-api/chat";
+import type { FakeApiImpl } from "../fake-api";
+import {
+  CH,
+  type ChatApi,
+  type ChatInit,
+  chatOn,
+  chatPost,
+  navyChat,
+  roomRow,
+} from "../fake-api/chat";
+import { installFakeSocket } from "../fake-socket";
 import { aliceMe } from "../fixtures";
-import { createFakeDevice, renderApp } from "../render";
+import { createFakeDevice, leaveTab, renderApp, setScreenFocused } from "../render";
 
 type ChatConsentPurpose = NonNullable<ChatInit["consentAsks"]>[number]; // the contracts export the schema only
 let mockAppVariant = "dev";
@@ -33,13 +45,72 @@ jest.mock("expo-constants", () => ({
 const world = (asks: ChatConsentPurpose[]): ChatApi =>
   chatOn(newApi({ me: aliceMe }), {
     badge: { showTab: true, unread: 0, mention: false },
-    list: { active: [roomRow()], archived: [] },
+    // Two chats, so the page under the prompt is the list (118b).
+    list: { active: [roomRow(), roomRow({ teamId: CH.gold })], archived: [] },
     consentAsks: asks,
   });
 const open = (api: ChatApi, device = createFakeDevice()) =>
   renderApp(<ChatIndex />, { api, device });
 const asksRead = (api: ChatApi) => api.callsTo("GET", "/v1/chat/consent-asks");
 const consent = (api: ChatApi) => api.callsTo("POST", "/v1/consent").map((c) => c.body);
+
+describe("[118b] one chat, whose room is the page", () => {
+  it("a due ask shows before the room is opened, so nothing is read behind the prompt", async () => {
+    const api = world(["guardian_notices"]);
+    api.chat.list = { active: [roomRow()], archived: [] };
+    const r = await open(api);
+    expect(r.queryByTestId("chat-guardian-prompt")).not.toBeNull();
+    expect(api.callsTo("GET", `/v1/chat/rooms/${CH.navy}`)).toHaveLength(0);
+  });
+});
+
+describe("[118b] one chat, coming back to the tab", () => {
+  it("nothing is read live until the asks have answered again, and a due one replaces the room", async () => {
+    const socket = installFakeSocket();
+    const api = world([]);
+    api.chat.list = { active: [roomRow()], archived: [] };
+    const room = navyChat(newApi({ me: aliceMe }), [chatPost({ n: 1 })]);
+    api.chat.rooms = room.chat.rooms;
+    const r = await open(api);
+    const live = () => socket.sockets.filter((s) => s.closedByApp === null).length;
+    expect(live()).toBe(1);
+    await leaveTab();
+    await setScreenFocused(false);
+    api.chat.consentAsks = ["guardian_notices"];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const impl = api as unknown as FakeApiImpl;
+    const inner = impl.handle.bind(impl);
+    impl.handle = async (input, init) => {
+      if (String(input).includes("consent-asks")) await gate;
+      return inner(input, init);
+    };
+    await setScreenFocused(true);
+    await r.settle();
+    expect(live()).toBe(0);
+    await act(async () => release());
+    await r.settle();
+    expect(r.queryByTestId("chat-guardian-prompt")).not.toBeNull();
+    expect(live()).toBe(0);
+  });
+
+  it("an unreadable installation id shows the room, not loading shapes for ever", async () => {
+    const spy = jest
+      .spyOn(secureStorage, "getInstallationId")
+      .mockRejectedValue(new Error("keychain"));
+    try {
+      const api = world(["guardian_notices"]);
+      api.chat.list = { active: [roomRow()], archived: [] };
+      api.chat.rooms = navyChat(newApi({ me: aliceMe }), [chatPost({ n: 1 })]).chat.rooms;
+      const r = await open(api);
+      expect(r.queryByTestId("chat-room")).not.toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
 
 describe("[FR-017] what is asked, in server order", () => {
   it("reads the asks for THIS phone's installation id", async () => {

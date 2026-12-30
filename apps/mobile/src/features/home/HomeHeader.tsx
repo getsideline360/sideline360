@@ -64,8 +64,14 @@ const useStyles = makeStyles((t) => ({
 /** The header's small labels (Admin, the initials) stop growing here; the avatar circle grows with its initials up to it. */
 const AVATAR_MAX_FONT_SCALE = 2;
 
+/** The avatar's two letters: the adult's first and last initial. */
+export function initialsOf(p: { firstName: string; lastName: string } | null | undefined): string {
+  if (!p) return "";
+  return `${p.firstName.charAt(0)}${p.lastName.charAt(0)}`.toUpperCase();
+}
+
 /**
- * Home's navy header (060): the emblem, the heading (today's weekday, until Home receives the club's name), the Admin
+ * Home's navy header (060), also on Chat's first page (118b): the emblem, the heading (today's weekday, until Home receives the club's name), the Admin
  * chip for admins, a bell (spoken "Activity") and the adult's initials (spoken "Account"). Neither shows a count.
  */
 export function HomeHeader({
@@ -78,9 +84,11 @@ export function HomeHeader({
   avatarRef,
   bellRef,
   adminRef,
+  idPrefix = "home",
+  titleId = `${idPrefix}-title`,
 }: {
   title: string;
-  titleRef: Ref<ComponentRef<typeof Heading>>;
+  titleRef?: Ref<ComponentRef<typeof Heading>> | undefined;
   initials: string;
   onAccount: () => void;
   onActivity: () => void;
@@ -89,6 +97,9 @@ export function HomeHeader({
   avatarRef: (node: unknown) => void;
   bellRef: (node: unknown) => void;
   adminRef: (node: unknown) => void;
+  /** Starts the controls' test ids, so Home's and Chat's headers can be told apart. */
+  idPrefix?: "home" | "chat";
+  titleId?: string;
 }) {
   const styles = useStyles();
   const t = useTheme();
@@ -120,14 +131,19 @@ export function HomeHeader({
             color="onEmphasis"
             accessibilityRole="header"
             maxFontSizeMultiplier={AVATAR_MAX_FONT_SCALE}
-            testID="home-title"
+            testID={titleId}
           >
             {title}
           </Text>
         </View>
         <View style={styles.controls}>
           {onAdmin ? (
-            <Tappable ref={adminRef} label={HOME.adminMode} onPress={onAdmin} testID="home-admin">
+            <Tappable
+              ref={adminRef}
+              label={HOME.adminMode}
+              onPress={onAdmin}
+              testID={`${idPrefix}-admin`}
+            >
               <View style={styles.adminTarget}>
                 <View style={styles.admin}>
                   <Icon name="admin" color="onAccent" small />
@@ -142,14 +158,24 @@ export function HomeHeader({
               </View>
             </Tappable>
           ) : null}
-          <Tappable ref={bellRef} label={HOME.activity} onPress={onActivity} testID="home-bell">
+          <Tappable
+            ref={bellRef}
+            label={HOME.activity}
+            onPress={onActivity}
+            testID={`${idPrefix}-bell`}
+          >
             <View style={styles.target}>
               <View style={styles.bell}>
                 <Icon name="bell" color="onEmphasis" small />
               </View>
             </View>
           </Tappable>
-          <Tappable ref={avatarRef} label={HOME.account} onPress={onAccount} testID="home-avatar">
+          <Tappable
+            ref={avatarRef}
+            label={HOME.account}
+            onPress={onAccount}
+            testID={`${idPrefix}-avatar`}
+          >
             <View style={styles.target}>
               <View style={[styles.avatar, { width: circle, height: circle }]}>
                 <Text

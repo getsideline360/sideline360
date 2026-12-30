@@ -104,12 +104,22 @@ export function useScrollToTop(ref: {
 
 export function useNavigation() {
   return {
-    addListener: () => () => {},
+    // Only "state" is heard (`pushOver` in `render.tsx`).
+    addListener: (event: string, listener: () => void) => {
+      if (event === "state") harness.stackChange.add(listener);
+      return () => void harness.stackChange.delete(listener);
+    },
     setOptions: () => {},
     goBack: () => record("back", null),
     canGoBack: () => true,
     dispatch: (action: { type: string; payload?: unknown }) => void harness.dispatched.push(action),
-    getParent: () => undefined,
+    // The tab navigator above the stack: only its "blur" is used (`leaveTab` in `render.tsx`).
+    getParent: () => ({
+      addListener: (event: string, listener: () => void) => {
+        if (event === "blur") harness.tabBlur.add(listener);
+        return () => void harness.tabBlur.delete(listener);
+      },
+    }),
     isFocused: () => harness.focused,
     setParams: (params: Record<string, string | undefined>) => void harness.setParams.push(params),
     getState: () => ({

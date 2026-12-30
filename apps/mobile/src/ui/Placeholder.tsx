@@ -12,7 +12,11 @@ const useStyles = makeStyles((t) => ({
   shape: { borderRadius: t.radius.md },
 }));
 
-export type PlaceholderProps = { rows?: number; kind?: "rows" | "card" };
+export type PlaceholderProps = {
+  rows?: number;
+  /** "cards": `rows` shapes, each the height of a Chat list card (118b). */
+  kind?: "rows" | "card" | "cards";
+};
 
 /**
  * Stands in for a list or card while its first answer is on the way. Still (no animation); one "Loading" label for
@@ -26,6 +30,11 @@ export function Placeholder({ rows = 3, kind = "rows" }: PlaceholderProps) {
   const lines =
     (t.type.body.lineHeight + t.type.caption.lineHeight) * Math.min(fontScale, MAX_SCALE);
   const rowHeight = Math.max(t.size.minTapTarget, Math.round(lines + 2 * t.space.md));
+  // A card: a heading, a caption and two lines of text, with its padding.
+  const cardLines =
+    (t.type.heading.lineHeight + t.type.caption.lineHeight + 2 * t.type.body.lineHeight) *
+    Math.min(fontScale, MAX_SCALE);
+  const height = kind === "cards" ? Math.round(cardLines + t.space.xl) : rowHeight;
   const shape = [styles.shape, { backgroundColor: t.color.placeholder }];
   // iOS does not honour live regions: say it once when the placeholder appears.
   useEffect(() => {
@@ -50,7 +59,7 @@ export function Placeholder({ rows = 3, kind = "rows" }: PlaceholderProps) {
         Array.from({ length: rows }, (_, i) => (
           // The shapes are identical and never reorder.
           // biome-ignore lint/suspicious/noArrayIndexKey: static list of identical shapes
-          <View key={i} testID="placeholder-row" {...hide} style={[shape, { height: rowHeight }]} />
+          <View key={i} testID="placeholder-row" {...hide} style={[shape, { height }]} />
         ))
       )}
     </View>
