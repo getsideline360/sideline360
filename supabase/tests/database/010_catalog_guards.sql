@@ -9,7 +9,7 @@
 -- else is expected to fail until migrations 01-10 exist. Each check goes through tests.q / tests.qrows so a
 -- missing object fails one test instead of aborting the file.
 begin;
-select plan(193);
+select plan(194);
 
 select tests.seed_world_or_diag();   -- not needed by the catalog checks; keeps every file on the same world
 
@@ -32,7 +32,8 @@ select tables_are('app',
         'season_fee','org_stripe_account','card_payment','fee_mark','stripe_event',
         'org_listing','league_listing',
         'season_questions','registration_answers','child_address','child_contact','child_health','child_doctor','child_insurance','child_school','address_restriction',
-        'waiver_file','season_waiver','waiver_opening','waiver_signature','season_waitlist','waitlist_entry','terms_acceptance','event_answer'],
+        'waiver_file','season_waiver','waiver_opening','waiver_signature','season_waitlist','waitlist_entry','terms_acceptance','event_answer',
+        'org_branding'],
   '[FR-001, FR-005, FR-009, data-model 002 §3, 004 §3, 005 §3, 006 §3, 009 §2, 010 §2.5, 011 §2, 013 §2.3] app holds exactly the tables of the 001 + 002 + 004 + 005 + 006 + 008b + 009 + 010 + 011 + 012 + 013 data models');
 select has_schema('ops', '[FR-003, data-model 002 §1] schema ops (operator functions) exists');
 select tables_are('ops', array[]::name[], '[data-model 002 §1] ops holds functions only, no tables');
@@ -394,8 +395,11 @@ select columns_are('app', 'child_sensitive', array['child_id','date_of_birth','u
   '[FR-009] the date of birth lives apart from the child record');
 select columns_are('app', 'league', array['id','name','created_at','updated_at','approval','created_by_adult_id','approval_sent_at','approval_decided_at','decline_reason'],
   '[FR-001, data-model 002 §3.1, 051] app.league holds a name and our check of it');
-select columns_are('app', 'organization', array['id','league_id','name','created_at','updated_at','approval','created_by_adult_id','approval_sent_at','approval_decided_at','decline_reason'],
-  '[FR-001, data-model 002 §3.2, 051] app.organization: name, league and our check of it');
+select columns_are('app', 'organization', array['id','league_id','name','created_at','updated_at','approval','created_by_adult_id','approval_sent_at','approval_decided_at','decline_reason','slug'],
+  '[FR-001, data-model 002 §3.2, 051, 136] app.organization: name, league, our check of it, and a nullable slug');
+select columns_are('app', 'org_branding',
+  array['organization_id','brand_primary_hex','brand_secondary_hex','logo_path','logo_dark_path','mark_path','mark_dark_path','theme_mode_default','version','updated_at'],
+  '[136 A2] app.org_branding holds colours, path columns, theme, version and updated_at');
 select columns_are('app', 'membership',
   array['id','organization_id','adult_id','role','status','started_at','ended_at','ended_by_kind','ended_by_adult_id','source_invite_id','restored_from_id'],
   '[FR-005, data-model 002 §3.3] app.membership: role, status, dates, who changed it, how they got it');

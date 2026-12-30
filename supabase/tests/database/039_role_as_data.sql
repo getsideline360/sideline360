@@ -4,7 +4,7 @@
 -- next request (US5-2), and a role holding any permission works for its holders on a plain session whatever its name (FR-008).
 -- The world is tests.seed_world_or_diag() including tests.seed_staff() (data-model 006 §11). olga (001 outsider with a profile) becomes the team manager.
 begin;
-select plan(68);
+select plan(70);
 
 select tests.seed_world_or_diag();
 
@@ -43,18 +43,25 @@ begin
   return coalesce(nullif(btrim(v), ''), 'nothing');
 end $f$;
 create function tests.gold() returns text language sql as $f$ select 'tests.team_id(''Chargers'', ''Fall 2027'', ''3rd–4th Gold'')' $f$;
-create function tests.tmdef(p_perms text default '{own_teams.read}', p_scope text default 'team') returns text language sql as $f$
-  select format($q$select ops.define_role('team_manager', 'Team manager', 'Team managers', 'Helps run a team. Sees the teams they manage.', %L::app.role_scope, true, null, null, 30::smallint, %L::app.permission_key[])$q$,
+create function tests.tmdef(p_perms text default '{own_teams.read,own_team_rosters.read,own_team_schedules.read,own_team_chat.participate}', p_scope text default 'team') returns text language sql as $f$
+  select format($q$select ops.define_role('team_manager', 'Team Manager', 'Team Managers', 'Helps run the teams to which this adult is assigned.', %L::app.role_scope, true, null, null, 25::smallint, %L::app.permission_key[])$q$,
                 p_scope, p_perms)
 $f$;
 
 -- ---------------------------------------------------------------------------------------------------------
--- A. The operator adds the role (SC-005, US5-1)
+-- A. The seeded role, then a rolled-back redefine so invites can run (SC-005, US5-1, 136)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.err(tests.tmdef()), 'none', 'machinery: the operator defines team_manager (team scope, own_teams.read, no positions)');
+select is(tests.q($$select concat_ws('|', label, plural_label, scope, invitable::text, sort_order) from app.role where key = 'team_manager'$$),
+  'Team Manager|Team Managers|team|false|25', '[136 A4] team_manager is already seeded: Team Manager, not invitable, sort 25');
+select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'team_manager'$$),
+  tests.srt('own_teams.read', 'own_team_rosters.read', 'own_team_schedules.read', 'own_team_chat.participate'),
+  '[136 A4] the seeded team_manager holds the four team reads and chat participate');
+select is(tests.err(tests.tmdef()), 'none', 'machinery: redefine team_manager invitable so this file can invite (rolled back with the file)');
 select is(tests.q($$select label || '/' || plural_label || '/' || scope || '/' || invitable || '/' || coalesce(head_label, '-') from app.role where key = 'team_manager'$$),
-  'Team manager/Team managers/team/true/-', '[FR-001, US5-1] the definition is stored with its labels');
-select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'team_manager'$$), 'own_teams.read', '[SC-005] it holds the coach''s permission set');
+  'Team Manager/Team Managers/team/true/-', '[FR-001, US5-1] the definition is stored with its labels');
+select is(tests.qrows($$select permission_key::text from app.role_permission where role_key = 'team_manager'$$),
+  tests.srt('own_teams.read', 'own_team_rosters.read', 'own_team_schedules.read', 'own_team_chat.participate'),
+  '[SC-005, 136] it holds the seeded permission set');
 select is(tests.q($$select ((select pol from h39) = tests.h39_policies())::text$$), 'true', '[SC-005, FR-003] zero policies changed: the hash of every app and audit policy is the same after the role exists');
 select is(tests.q($$select ((select fn from h39) = tests.h39_functions())::text$$), 'true', '[SC-005, FR-003] zero functions changed: the hash of every app and authz function body is the same');
 
@@ -67,11 +74,11 @@ select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tes
   'SM009', '[§3.5] a position for a role without positions (SM009)');
 select is(tests.q_as('olga', $$select state || '/' || role_key || '/' || role_label || '/' || team_name || '/' || season_name || '/' || coalesce(position_label, '-')
                                  from app.lookup_admin_invite(tests.admin_token('olga_tm'))$$),
-  'valid/team_manager/Team manager/3rd–4th Gold/Fall 2027/-', '[US5-1, FR-013] the acceptance screen shows the role''s own label and the team');
+  'valid/team_manager/Team Manager/3rd–4th Gold/Fall 2027/-', '[US5-1, FR-013] the acceptance screen shows the role''s own label and the team');
 select is(tests.q_as('olga', $$select state || '/' || (team_id is not null)::text || '/' || coalesce(position::text, '-') from app.accept_admin_invite(tests.admin_token('olga_tm'))$$), 'staff/true/-',
   '[002 FR-016, 025] olga accepts: she joins at once, on the team, with no position');
 select is(tests.q($$select (params ->> 'roleLabel') || '/' || kind::text from app.notice where recipient_adult_id = tests.uid('olga') and kind = 'staff_confirmed'$$),
-  'Team manager/staff_confirmed', '[FR-014, 025] her joined notice shows the label too');
+  'Team Manager/staff_confirmed', '[FR-014, 025] her joined notice shows the label too');
 select is(tests.q($$select status::text || '/' || (decided_by_adult_id is null)::text from app.admin_invite where id = tests.admin_invite_id('olga_tm')$$), 'confirmed/true',
   '[FR-014, 025] the invite is confirmed in one step and nobody decided it');
 select is(tests.q($$select role || '/' || status from app.membership where adult_id = tests.uid('olga') and organization_id = tests.org_id('Chargers')$$), 'team_manager/active',
@@ -102,9 +109,9 @@ select is(tests.err_as('hal', format($$select * from app.assign_staff(tests.org_
 -- D. Labels in history (FR-006) and in the audit payloads
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select (after -> 'role' ->> 'label') || '/' || (after -> 'role' ->> 'key') from audit.entry where action = 'admin_invite.confirmed' and subject_adult_id = tests.uid('olga') order by id desc limit 1$$),
-  'Team manager/team_manager', '[FR-020, §8] the confirmation entry snapshots the role''s label "Team manager"');
-select is(tests.q($$select (after -> 'role' ->> 'label') from audit.entry where action = 'admin_invite.created' and invite_id = tests.admin_invite_id('olga_tm')$$), 'Team manager', '[FR-020, §8] so does the invite entry');
-select is(tests.q($$select (after -> 'role' ->> 'label') from audit.entry where action = 'staff.assigned' and subject_adult_id = tests.uid('olga') order by id desc limit 1$$), 'Team manager', '[§8] and the assignment entry');
+  'Team Manager/team_manager', '[FR-020, §8] the confirmation entry snapshots the role''s label "Team Manager"');
+select is(tests.q($$select (after -> 'role' ->> 'label') from audit.entry where action = 'admin_invite.created' and invite_id = tests.admin_invite_id('olga_tm')$$), 'Team Manager', '[FR-020, §8] so does the invite entry');
+select is(tests.q($$select (after -> 'role' ->> 'label') from audit.entry where action = 'staff.assigned' and subject_adult_id = tests.uid('olga') order by id desc limit 1$$), 'Team Manager', '[§8] and the assignment entry');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- E. US5-2: change the role's permissions, access changes on the next request, no release
@@ -112,9 +119,9 @@ select is(tests.q($$select (after -> 'role' ->> 'label') from audit.entry where 
 select is(tests.err(tests.tmdef('{}')), 'none', 'machinery: the operator removes every permission from team_manager');
 select is(tests.q_as('olga', $$select count(*) from app.my_coached_teams()$$) || '/' || tests.q_as('olga', $$select count(*) from app.team_assignment$$), '0/0',
   '[US5-2, SC-005] on her next request olga sees no team and no assignment row: access follows the role''s permissions');
-select is(tests.err(tests.tmdef('{own_teams.read}')), 'none', 'machinery: the permission comes back');
+select is(tests.err(tests.tmdef('{own_teams.read,own_team_rosters.read,own_team_schedules.read,own_team_chat.participate}')), 'none', 'machinery: the permission comes back');
 select is(tests.q_as('olga', $$select count(*) from app.my_coached_teams()$$), '1', '[US5-2] and so does her access');
-select is(tests.err(tests.tmdef('{own_teams.read}')), 'none', 'machinery: re-defining the same thing is allowed (a no-op)');
+select is(tests.err(tests.tmdef('{own_teams.read,own_team_rosters.read,own_team_schedules.read,own_team_chat.participate}')), 'none', 'machinery: re-defining the same thing is allowed (a no-op)');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- F. US5-3 / FR-006: retire the role
@@ -140,7 +147,7 @@ select is(tests.q($$select status::text from app.membership where adult_id = tes
 select is(tests.err_as('hal', $$select app.unassign_staff(tests.org_id('Chargers'), tests.assignment_id('olga', 'Chargers', 'Fall 2027', '3rd–4th Gold'), tests.assignment_version('olga', 'Chargers', 'Fall 2027', '3rd–4th Gold'))$$), 'none',
   '[FR-006] an admin can still remove her from the team');
 select is(tests.err_as('hal', $$select app.remove_staff(tests.org_id('Chargers'), tests.membership_id('olga', 'Chargers'), array[]::uuid[])$$), 'none', '[FR-006, US5-3] and from staff: holders keep the role "until an admin removes them"');
-select is(tests.q($$select (after -> 'role' ->> 'label') from audit.entry where action = 'staff.assigned' and subject_adult_id = tests.uid('olga') order by id desc limit 1$$), 'Team manager',
+select is(tests.q($$select (after -> 'role' ->> 'label') from audit.entry where action = 'staff.assigned' and subject_adult_id = tests.uid('olga') order by id desc limit 1$$), 'Team Manager',
   '[FR-006, §8] history keeps the label of the retired role');
 select is(tests.q($$select count(*) from app.role where key = 'team_manager' and retired_at is not null$$), '1', '[FR-006] the definition stays (never deleted while referenced)');
 select is(tests.err($$delete from app.role where key = 'team_manager'$$), '23503', '[FR-006] and cannot be deleted while memberships, invites or history refer to it');
