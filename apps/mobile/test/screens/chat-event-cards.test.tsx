@@ -34,7 +34,11 @@ const event: NonNullable<ChatPost["event"]> = {
   location: "Boerne Community Park, Field 2",
   cancelled: false,
   ended: false,
+  arriveTime: null,
+  opponent: null,
+  homeAway: null,
   changed: false,
+  was: null,
   cancel: null,
 };
 
@@ -227,6 +231,25 @@ describe("[118a A3] what the card shows by state", () => {
     expect(said).toContain(event.location);
     const mark = r.view.queryByTestId(`${CARD}-mark-${FID.c1}`, { includeHiddenElements: true });
     expect(mark).not.toBeNull();
+  });
+
+  it("[179] a game: the opponent, when to arrive and what a moved time was; cancelled, no arrive time", async () => {
+    const game = {
+      kind: "game" as const,
+      opponent: "Westlake",
+      homeAway: "home" as const,
+      arriveTime: "17:15",
+    };
+    const { said } = await shows({ ...game, changed: true, was: { startTime: "17:30" } });
+    for (const part of [/vs Westlake/, /arrive 5:15/i, /new time/i, /5:30/])
+      expect(said).toMatch(part);
+    const off = await shows({
+      ...game,
+      cancelled: true,
+      cancel: { reason: "lightning", reasonText: null, afterPost: false },
+    });
+    expect(off.said).toMatch(/vs Westlake/);
+    expect(off.said).not.toMatch(/arrive/i);
   });
 
   it("a cancelled one: the reason, and no place", async () => {

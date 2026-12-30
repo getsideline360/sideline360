@@ -1,0 +1,21 @@
+appId: com.example.sportsmgmt.e2e
+name: "[179 A1, A2, A3] the chat's event card names the opponent and the arrive time, and says what a moved time was"
+tags: [chat, schedules]
+---
+# Covers: [179 A1-A3] the card of a message about a game. The card's other lines (away, no arrive time, cancelled, ended, a new place) are unit tests:
+#   apps/mobile/test/unit/chat-event-card.test.ts. Each line is matched in the card's own text or in what the message says to a screen reader.
+# RUNNER: seed (plans-015.ts): 011's guardian seed; Priya Ortega (EMAIL) is the guardian of Leo Ortega (on 3rd–4th Navy); E3 is a home game against Helotes Hawks four days ahead,
+#   arrive 8:15 AM; Priya's message in the Navy chat is about it, and the game then moved from 9:00 AM to 9:30 AM.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-chat.yaml
+- extendedWaitUntil:
+    visible: ".*Game vs Helotes Hawks.*"
+    timeout: 15000
+- assertVisible: ".*Arrive 8:15.*"
+- assertVisible: ".*New time.*"
+- assertVisible: ".*9:00.*"

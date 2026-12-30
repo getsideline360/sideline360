@@ -22,6 +22,7 @@ import {
   cancelOk,
   changeOk,
   deleteOk,
+  gameBody,
   practiceBody,
   type Scope,
 } from "./_schedule-util.js";
@@ -118,6 +119,44 @@ describe("[036 A3] an open room hears of it", () => {
     const mine = (await changed(iw.alice, since)).find((p) => p.id === post.id);
     expect(mine, "the post is listed again").toBeDefined();
     expect(mine?.event).toBeNull();
+    await outsidersGetNothing(since);
+  });
+});
+
+describe("[179] the opponent, the arrive time and the old values", () => {
+  const newGame = async () =>
+    (await addOk(iw.hal.admin, scope, gameBody(shiftIso(iw.hal.startDate, day++)))).out
+      .eventIds[0] as string;
+
+  it("a new start time: the open room gets the post with what it was; a later post has none", async () => {
+    const ev = await newGame();
+    const post = await about(iw.luis, ev, "Game day [179-time]");
+    expect(post.event).toMatchObject({ arriveTime: "08:15", was: null });
+    const since = await cursor(iw.alice);
+    await changeOk(iw.hal.admin, scope, ev, 1, { startTime: "09:30", endTime: "11:00" });
+    const mine = (await changed(iw.alice, since)).find((p) => p.id === post.id);
+    expect(mine?.event).toMatchObject({
+      startTime: "09:30",
+      changed: true,
+      was: { startTime: "09:00" },
+    });
+    const later = await about(iw.luis, ev, "New time [179-after]");
+    expect(later.event).toMatchObject({ changed: false, was: null });
+    await outsidersGetNothing(since);
+  });
+
+  it("a new opponent: the open room gets the post with it, not marked changed", async () => {
+    const ev = await newGame();
+    const post = await about(iw.luis, ev, "Game day [179-opponent]");
+    const since = await cursor(iw.alice);
+    await changeOk(iw.hal.admin, scope, ev, 1, { opponent: "Boerne Bears", homeAway: "away" });
+    const mine = (await changed(iw.alice, since)).find((p) => p.id === post.id);
+    expect(mine?.event).toMatchObject({
+      opponent: "Boerne Bears",
+      homeAway: "away",
+      changed: false,
+      was: null,
+    });
     await outsidersGetNothing(since);
   });
 });

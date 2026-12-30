@@ -33,7 +33,11 @@ const card = (id: string) => ({
   location: "Field 2",
   cancelled: false,
   ended: false,
+  arriveTime: null,
+  opponent: null,
+  homeAway: null,
   changed: false,
+  was: null,
   cancel: null,
 });
 

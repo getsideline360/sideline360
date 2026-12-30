@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { IsoDate, IsoDateTime, Uuid } from "./common.js";
-import { CancelReason, EventKind, TimeOfDay } from "./schedules.js";
+import { CancelReason, ChangedWas, EventKind, HomeAway, TimeOfDay } from "./schedules.js";
 
 export const CHAT_TEXT_MAX = 1000; // spec FR-006
 export const CHAT_COUNTER_FROM = 900; // spec US1-5 ("87 left")
@@ -100,7 +100,7 @@ export const ChatReactionCount = z.strictObject({
 
 /**
  * The event a post is about (031): only for a reader who can also read the team's schedule, and not on a removed post; else null.
- * What a card shows, as the event is now (036): no notes, opponent or roster. `cancelled` says the same as `cancel !== null`.
+ * What a card shows, as the event is now (036, 179): no notes or roster. `cancelled` says the same as `cancel !== null`.
  */
 export const ChatPostEvent = z.strictObject({
   id: Uuid,
@@ -112,8 +112,15 @@ export const ChatPostEvent = z.strictObject({
   /** When it ends: a card in a room that stays open turns to "Ended" by itself. */
   endsAt: IsoDateTime,
   location: z.string(),
+  /** 179: when to be there; null when the event has none. */
+  arriveTime: TimeOfDay.nullable(),
+  /** 179: who a game is against, and where; both null for a practice. */
+  opponent: z.string().nullable(),
+  homeAway: HomeAway.nullable(),
   /** Its date, times or place changed after this post was written. */
   changed: z.boolean(),
+  /** 179: the values before the last change, as Schedule's `changed.was`; null unless `changed`, and once the event has ended. */
+  was: ChangedWas.nullable(),
   cancel: z
     .strictObject({
       reason: CancelReason,

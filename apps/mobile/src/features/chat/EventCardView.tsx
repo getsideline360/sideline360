@@ -3,7 +3,16 @@ import { home } from "@sm/theme";
 import { useEffect, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { ChildMark, Icon, makeStyles, Tappable, Text } from "@/ui";
-import { type CardEvent, cardDate, cardDay, cardLine, cardSpoken, isFull } from "./eventCard";
+import {
+  type CardEvent,
+  cardArrive,
+  cardDate,
+  cardDay,
+  cardLine,
+  cardName,
+  cardSpoken,
+  isFull,
+} from "./eventCard";
 import type { TeamKid } from "./useTeamKids";
 import { EVENT_CARD } from "./wording";
 
@@ -72,7 +81,7 @@ export function useEnding<E extends CardEvent>(event: E | null): E | null {
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /**
- * The event a message is about (036; the look of 118a): a time tile, the kind of event, what happened to it, the day, the place and the
+ * The event a message is about (036; the look of 118a; 179): a time tile, the event by its opponent, what happened to it, the day and when to arrive, the place and the
  * marks of the adult's children on the team. A changed one is amber with an icon and words, a cancelled one is crossed out with its
  * reason, an ended one is grey. It sits inside the labelled post, which says all of it and has an "Open the event" action
  * (`accessible={false}` here, like the quote). No `onPress`: a reader with no page for it.
@@ -107,6 +116,7 @@ export function EventCard({
   const quiet = cancelled || state === "ended";
   const changed = state === "changed";
   const testID = `chat-event-card-${postId}`;
+  const arrive = cardArrive(event);
 
   // A post still being sent has only the event's day.
   const [figure, under] = full
@@ -147,7 +157,7 @@ export function EventCard({
   const words = (
     <View style={stacked ? styles.wordsStacked : styles.words}>
       <Text variant="label" tone={quiet ? "muted" : "default"} struck={cancelled}>
-        {EVENT_CARD.kind[event.kind]}
+        {cardName(event)}
       </Text>
       {line && state !== "place" ? (
         <View style={styles.status}>
@@ -161,12 +171,20 @@ export function EventCard({
               color={cancelled ? "onStatusDanger" : changed ? "onStatusWarning" : "textMuted"}
             >
               {line.text}
+              {line.was ? (
+                <>
+                  {EVENT_CARD.was}
+                  <Text variant="caption" strong color="onStatusWarning" struck>
+                    {line.was}
+                  </Text>
+                </>
+              ) : null}
             </Text>
           </View>
         </View>
       ) : null}
       <Text variant="caption" tone="muted">
-        {cardDate(event.date, today)}
+        {arrive ? `${cardDate(event.date, today)} · ${arrive}` : cardDate(event.date, today)}
       </Text>
       {full && !cancelled ? (
         <Text variant="caption" tone="muted">

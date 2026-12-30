@@ -1,7 +1,7 @@
 /** 036 A1, A6: which second line a chat post's event card shows (first match wins), and what a screen reader hears. */
 import { describe, expect, it } from "@jest/globals";
 import type { ChatPostEvent } from "@sm/contracts";
-import { cardLine, cardSpoken } from "@/features/chat/eventCard";
+import { cardArrive, cardLine, cardName, cardSpoken } from "@/features/chat/eventCard";
 import { EV } from "../fake-api/schedules";
 
 const event = (over: Partial<ChatPostEvent> = {}): ChatPostEvent => ({
@@ -13,7 +13,11 @@ const event = (over: Partial<ChatPostEvent> = {}): ChatPostEvent => ({
   location: "Field 3",
   cancelled: false,
   ended: false,
+  arriveTime: null,
+  opponent: null,
+  homeAway: null,
   changed: false,
+  was: null,
   cancel: null,
   ...over,
 });
@@ -85,5 +89,50 @@ describe("[036 A6] a screen reader hears all of it", () => {
       expect(said).toMatch(part);
     expect(cardSpoken(event({ changed: true }))).toMatch(/changed/i);
     expect(cardSpoken(event({ ended: true }))).toMatch(/ended/i);
+  });
+});
+
+describe("[179] the opponent, when to arrive and what it was", () => {
+  const game = (over: Partial<ChatPostEvent> = {}) =>
+    event({ kind: "game", opponent: "Westlake", homeAway: "home", arriveTime: "17:15", ...over });
+
+  it("A1: a home game, an away game and a practice are named apart", () => {
+    expect(cardName(game())).toMatch(/vs Westlake.*home/i);
+    const away = cardName(game({ homeAway: "away" }));
+    expect(away).toMatch(/at Westlake/);
+    expect(away).not.toMatch(/home/i);
+    expect(cardName(event())).toBe("Practice");
+    // a post still being sent has only its kind and day
+    expect(cardName({ id: EV(1), kind: "game", date: "2027-09-16" })).toBe("Game");
+  });
+
+  it("A2, A4: the arrive time shows unless there is none or the event is cancelled", () => {
+    expect(cardArrive(game())).toMatch(/arrive 5:15/i);
+    expect(cardArrive(game({ ended: true }))).toMatch(/arrive 5:15/i);
+    expect(cardArrive(game({ arriveTime: null }))).toBeNull();
+    expect(cardArrive(cancelled(true, { arriveTime: "17:15" }))).toBeNull();
+  });
+
+  it("A3: a change says what moved and what it was; without the old values it says changed", () => {
+    const time = cardLine(game({ changed: true, was: { startTime: "17:30" } }));
+    expect(time.state).toBe("changed");
+    expect(time.text).toMatch(/new time/i);
+    expect(time.was).toMatch(/5:30/);
+    const place = cardLine(game({ changed: true, was: { location: "Field 2" } }));
+    expect(place.text).toMatch(/new place/i);
+    expect(place.was).toBe("Field 2");
+    expect(cardLine(game({ changed: true })).text).toMatch(/^changed$/i);
+  });
+
+  it("A4: an ended event says ended, not what it was", () => {
+    const line = cardLine(game({ ended: true, changed: true, was: { startTime: "17:30" } }));
+    expect(line.state).toBe("ended");
+    expect(line.was).toBeUndefined();
+  });
+
+  it("A7: a screen reader hears the opponent, the arrive time and the change", () => {
+    const said = cardSpoken(game({ changed: true, was: { startTime: "17:30" } }));
+    for (const part of [/Westlake/, /arrive 5:15/i, /new time/i, /5:30/])
+      expect(said).toMatch(part);
   });
 });
