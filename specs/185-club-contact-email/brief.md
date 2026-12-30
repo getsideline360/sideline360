@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** specs 136, 137, and 139, already on `main`. Building starts only when this brief is approved and those dependencies are merged.
+**Depends on:** specs 136, 137, and 139 built and merged. Their briefs are on `main`; their code is not. This brief needs `forbidden` from spec 137's build. Building starts only when this brief is approved and those builds are merged.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184. Spec 102a, spec 146a, spec 164, and spec 184 depend on this brief being merged.
 
