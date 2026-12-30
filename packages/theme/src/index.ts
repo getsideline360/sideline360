@@ -328,16 +328,16 @@ export const homeTheme: Theme = {
   ...light,
   color: {
     ...light.color,
-    background: onboarding.color.background,
-    surface: onboarding.color.surface,
-    surfaceRaised: onboarding.color.surface,
-    text: onboarding.color.text,
-    textMuted: onboarding.color.muted,
+    background: home.color.background,
+    surface: home.color.surface,
+    surfaceRaised: home.color.surface,
+    text: home.color.text,
+    textMuted: home.color.muted,
     border: home.color.control,
     accent: onboarding.color.primary,
     onAccent: onboarding.color.onPrimary,
     danger: home.color.cancelledOnSurface,
-    focusRing: onboarding.color.primary,
+    focusRing: home.color.focusRing,
     overlay: onboarding.color.dim,
     placeholder: onboarding.color.line,
     onStatusWarning: home.color.changedOnSurface,
@@ -370,13 +370,23 @@ export const homeTheme: Theme = {
     title: { fontSize: 25, lineHeight: 44, fontWeight: "400", family: "extraBold" },
     // Anton: section headings, the date tile's number.
     heading: { fontSize: 19, lineHeight: 33, fontWeight: "400", family: "extraBold" },
-    body: { fontSize: 15, lineHeight: 20, fontWeight: "400", family: "regular" },
+    body: {
+      fontSize: home.type.body.size,
+      lineHeight: home.type.body.lineHeight,
+      fontWeight: "400",
+      family: "regular",
+    },
     label: { fontSize: 15, lineHeight: 20, fontWeight: "700", family: "bold" },
-    caption: { fontSize: 13, lineHeight: 18, fontWeight: "400", family: "regular" },
+    caption: {
+      fontSize: home.type.secondary.size,
+      lineHeight: home.type.secondary.lineHeight,
+      fontWeight: "400",
+      family: "regular",
+    },
     // Anton: the big time.
     time: { fontSize: 53, lineHeight: 92, fontWeight: "400", family: "extraBold" },
   },
-  radius: { ...light.radius, md: 11, lg: home.radius.hero },
+  radius: { ...light.radius, md: home.radius.button, lg: home.radius.hero },
 };
 
 /**
