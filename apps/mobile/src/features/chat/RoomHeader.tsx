@@ -1,4 +1,5 @@
 import { listAnd } from "@sm/domain";
+import { home } from "@sm/theme";
 import { useWindowDimensions, View } from "react-native";
 import { IconButton, makeStyles, Tappable, Text } from "@/ui";
 import type { ChatPeopleData } from "./chatApi";
@@ -16,7 +17,11 @@ const useStyles = makeStyles((t) => ({
     alignItems: "center" as const,
     gap: t.space.sm,
     paddingHorizontal: t.space.md,
+    paddingTop: t.space.xs,
     paddingBottom: t.space.sm,
+    borderBottomWidth: t.size.hairline,
+    borderBottomColor: home.color.cardLine,
+    backgroundColor: t.color.surface,
   },
   names: { flex: 1 },
 }));
@@ -56,6 +61,8 @@ export function RoomHeader({
 }) {
   const styles = useStyles();
   const { fontScale } = useWindowDimensions();
+  // In the platform font (large text) the heading needs its weight; Anton has its own.
+  const strong = fontScale > MARK_MAX_FONT_SCALE;
   return (
     <View style={styles.row}>
       <IconButton
@@ -66,11 +73,11 @@ export function RoomHeader({
         testID="chat-room-back"
       />
       {name !== null && fontScale <= MARK_MAX_FONT_SCALE ? (
-        <RoomMark kids={kids} size={MARK} />
+        <RoomMark kids={kids} size={MARK} shaped />
       ) : null}
       <View style={styles.names}>
         {name === null ? null : loading ? (
-          <Text variant="heading" numberOfLines={1} testID="chat-room-loading-title">
+          <Text variant="heading" caps strong={strong} testID="chat-room-loading-title">
             {name}
           </Text>
         ) : (
@@ -81,7 +88,7 @@ export function RoomHeader({
             onPress={onInfo}
             testID="chat-room-title"
           >
-            <Text variant="heading" numberOfLines={1}>
+            <Text variant="heading" caps strong={strong}>
               {name}
             </Text>
           </Tappable>

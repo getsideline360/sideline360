@@ -7,7 +7,7 @@
  * heading; Close returns focus to the room header's title; the sheet does not change the stack), contracts "Wording" (Room info:
  * switch `Mute`, hint "New messages won't notify you or count in the Chat badge, except when someone mentions you."), FR-031.
  * Ids (T021): chat-room-title, chat-info, chat-info-heading, chat-info-season, chat-info-coaches-heading, chat-info-coach-<adultId>,
- * chat-info-admins-heading, chat-info-admin-<adultId>, chat-info-families, chat-info-mute, chat-info-close.
+ * chat-info-admins-heading, chat-info-admin-<adultId>, chat-info-families, chat-info-hint, chat-info-mute, chat-info-close.
  */
 import { describe, expect, it } from "@jest/globals";
 import { userEvent } from "@testing-library/react-native";
@@ -46,10 +46,10 @@ describe("[US1-9] what room info shows", () => {
   it("[M2] lists Coaches by name and tag, in the order sent (head first)", async () => {
     const r = await open();
     expect(textOf(r.byTestId("chat-info-coaches-heading"))).toBe("Coaches");
-    expect(textOf(r.byTestId(`chat-info-coach-${PEOPLE.luis.adultId}`))).toBe(
+    expect(r.byTestId(`chat-info-coach-${PEOPLE.luis.adultId}`).props.accessibilityLabel).toBe(
       "Luis Ortega, Head coach",
     );
-    expect(textOf(r.byTestId(`chat-info-coach-${PEOPLE.kendra.adultId}`))).toBe(
+    expect(r.byTestId(`chat-info-coach-${PEOPLE.kendra.adultId}`).props.accessibilityLabel).toBe(
       "Kendra Price, Coach",
     );
   });
@@ -78,6 +78,16 @@ describe("[US1-9] what room info shows", () => {
   it("a room with no families says 'Families: 0'", async () => {
     const r = await open(world({ familyCount: 0 }));
     expect(textOf(r.byTestId("chat-info-families"))).toBe("Families: 0");
+  });
+});
+
+describe("[118a A6] how to reply or report", () => {
+  it("says so under the people, but not in a read-only room", async () => {
+    const r = await open();
+    expect(r.queryByTestId("chat-info-hint")).not.toBeNull();
+    await r.view.unmount();
+    const closed = await open(world({ readOnly: true }));
+    expect(closed.queryByTestId("chat-info-hint")).toBeNull();
   });
 });
 

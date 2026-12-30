@@ -19,13 +19,12 @@ import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { AlertText, LoadError } from "@/features/common/errors";
 import {
   ConfirmDialog,
+  HomeThemeProvider,
   makeStyles,
-  Placeholder,
   SystemFontAbove,
   Text,
   useFrameInsets,
   useKeyboardShown,
-  useTheme,
 } from "@/ui";
 import { ROW_MAX_FONT_SCALE } from "@/ui/Row";
 import { MaxFontScaleContext } from "@/ui/Text";
@@ -35,8 +34,7 @@ import { type ChatPeopleData, chatApi } from "./chatApi";
 import { chatErrorMessage, isArchivedRefusal, isEventGoneRefusal } from "./errors";
 import { eventTagLabel } from "./eventTag";
 import { lostRoom, type RoomContext } from "./lostAccess";
-import { NextStrip, useStripHeight } from "./NextStrip";
-import { type NextEvent, nextTarget } from "./nextEvent";
+import { nextTarget } from "./nextEvent";
 import { type ListRow, PostList } from "./PostList";
 import { PostMenuSheet } from "./PostMenuSheet";
 import { PostRow, type PostView } from "./PostRow";
@@ -46,27 +44,24 @@ import { ReadOnlyBar } from "./ReadOnlyBar";
 import { ReportSheet } from "./ReportSheet";
 import { RoomHeader } from "./RoomHeader";
 import { RoomInfoSheet } from "./RoomInfoSheet";
+import { RoomSkeleton } from "./RoomSkeleton";
 import { type TaggedEvent, takeHandedEvent } from "./roomBelow";
 import { TypingLine } from "./TypingLine";
 import { useAdultId } from "./useAdultId";
 import { useChatLive } from "./useChatLive";
-import { canHaveStrip, useRoomSchedule } from "./useNextEvent";
 import { usePeople } from "./usePeople";
 import { useRoomHeader } from "./useRoomHeader";
 import { useRoomPosts } from "./useRoomPosts";
+import { useTeamKids } from "./useTeamKids";
 import { COMPOSER, REMOVE, ROOM } from "./wording";
 
 const useStyles = makeStyles((t) => ({
+  // White above the header (the clock's space) and under the composer.
+  frame: { flex: 1, backgroundColor: t.color.surface },
   root: { flex: 1, backgroundColor: t.color.background },
+  foot: { backgroundColor: t.color.surface },
   loading: { flex: 1, padding: t.space.lg },
   list: { flex: 1 },
-  strip: {
-    position: "absolute" as const,
-    top: t.space.xs,
-    left: t.space.md,
-    right: t.space.md,
-    zIndex: 1,
-  },
   stack: {
     gap: t.space.sm,
     paddingHorizontal: t.space.lg,
@@ -96,7 +91,16 @@ const findPerson = (people: ChatPeopleData | undefined, adultId: string) =>
 /** The text size above which the room uses the platform font (023). */
 export const CHAT_SYSTEM_FONT_ABOVE = 1.5;
 
-export function RoomScreen({
+export function RoomScreen(props: Parameters<typeof Room>[0]) {
+  // 118a: the room has the look of Home and Schedule, wherever it opens.
+  return (
+    <HomeThemeProvider>
+      <Room {...props} />
+    </HomeThemeProvider>
+  );
+}
+
+function Room({
   teamId,
   context,
   at,
@@ -236,8 +240,10 @@ export function RoomScreen({
   });
 
   // Read again on focus. The callback must stay the same function: `useFocusEffect` runs it again whenever its identity changes.
+  const refetchKids = useRef(() => {});
   const refresh = useCallback(() => {
     void refetchHeader();
+    refetchKids.current();
   }, [refetchHeader]);
   useRefreshOnFocus(refresh);
 
@@ -252,13 +258,15 @@ export function RoomScreen({
       markThrough(newestInWindow.cursor);
   }, [postsStatus, newestInWindow, markThrough]);
 
-  /* ---- the Next strip and the children's marks (035): read after the messages, so they never hold them up ---- */
+  /* ---- the children's marks (035): read after the messages, so they never hold them up ---- */
   const messagesIn = ready && postsStatus !== "loading";
-  const { kids, next } = useRoomSchedule(teamId, header, messagesIn);
-  const theme = useTheme();
-  const stripHeight = useStripHeight();
-  // The list always keeps the strip's space where one can be (`canHaveStrip`), so the messages being read never move when it comes or goes.
-  const openEvent = (e: Pick<NextEvent, "id" | "childId">) => {
+  const ownKids = useTeamKids(messagesIn);
+  // A read that failed on a weak signal is tried again when the room comes back into view, so its cards can open.
+  refetchKids.current = () => {
+    if (messagesIn) ownKids.refetch();
+  };
+  const kids = ownKids.kids.get(teamId) ?? [];
+  const openEvent = (e: { id: string; childId: string | null }) => {
     const { href, otherTab } = nextTarget(e, teamId, context);
     if (otherTab) router.push(href as never, { withAnchor: true });
     else router.push(href as never);
@@ -623,6 +631,9 @@ export function RoomScreen({
       node: (
         <PostRow
           view={v}
+          own={v.pending !== undefined || p.sender.adultId === adultId}
+          today={header?.today ?? ""}
+          kids={kids}
           startsGroup={(startsGroup[i] ?? true) || dividerHere}
           actions={allowedActions(p, { readOnly, canPost, now })}
           readOnly={readOnly}
@@ -653,7 +664,7 @@ export function RoomScreen({
   return (
     <View
       ref={frameRef}
-      style={[styles.root, { paddingTop: frameInsets.top }]}
+      style={[styles.frame, { paddingTop: frameInsets.top }]}
       collapsable={false}
       testID="chat-room-frame"
       onLayout={() => frameRef.current?.measureInWindow((_x, y) => setTopOffset(y))}
@@ -702,18 +713,12 @@ export function RoomScreen({
             ) : null}
             {posts.status === "loading" && (header || !headerQuery.isError) ? (
               <View style={styles.loading} testID="chat-room-loading">
-                <Placeholder />
+                <RoomSkeleton />
               </View>
             ) : null}
             {header && posts.status === "ready" ? (
               <View style={styles.list}>
-                {next ? (
-                  <View style={styles.strip}>
-                    <NextStrip event={next} onPress={() => openEvent(next)} />
-                  </View>
-                ) : null}
                 <PostList
-                  topInset={canHaveStrip(header) ? stripHeight + theme.space.sm * 2 : 0}
                   rows={rows}
                   today={header.today}
                   initialId={initialScrollId}
@@ -745,7 +750,7 @@ export function RoomScreen({
             <View style={styles.stack}>
               <TypingLine names={names} />
             </View>
-            <View style={{ paddingBottom: barClearance }}>
+            <View style={[styles.foot, { paddingBottom: barClearance }]}>
               {header && readOnly ? <ReadOnlyBar team={archivedBy === "team"} /> : null}
               {/* Not while the first page loads: a message sent then would have no list to show in (034). */}
               {header && !readOnly && header.can.post && posts.status !== "loading" ? (

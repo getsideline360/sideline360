@@ -1,19 +1,18 @@
 /**
  * T024 [US1] The room (`@/app/(tabs)/chat/[teamId]`, `RoomScreen` in the Chat stack).
- * US1-3 (empty room sentence), US1-4 (posts oldest at the top; day separators "Today", "Yesterday", "Saturday, Sep 4"; avatar with
- * initials, full name, tag "Head coach" / "Coach" / "Admin" / "Parent", time "4:12 PM"; links tappable; posts by the same sender
+ * US1-3 (empty room sentence), US1-4 (posts oldest at the top; day separators "Today", "Yesterday", "Saturday, Sep 4"; full name, tag "Head coach" / "Coach" / "Admin" / "Parent", time "4:12 PM"; links tappable; posts by the same sender
  * under 5 minutes apart with nothing between grouped under one name line; the room opens at the first unread post under the "3 new" divider (019; "New messages" before),
  * else at the bottom, with no keyboard), US1-6 and SC-002 (a post by someone else appears while the room is open: the fake socket's
  * `changed` makes the app fetch `/changes`; with no live socket a 5 s refetch covers it), FR-015 (the read mark is sent), FR-023
  * (the tag is the place when posted; no child's name), FR-026, FR-031 (post a11y label "Luis Ortega, Head coach, 4:12 PM: <text>",
  * the room passes expectAccessible at the largest text), "Navigation and focus contract" (lost access: the sentence and back to the
  * Chat root).
- * Ids (T021): chat-room-title, chat-posts, chat-room-empty, chat-day-<date>, chat-new-divider, chat-post-<id>, chat-avatar-/-sender-/
+ * Ids (T021): chat-room-title, chat-posts, chat-room-empty, chat-day-<date>, chat-new-divider, chat-post-<id>, chat-sender-/
  * -tag-/-time-/-edited-/-text-/-removed-/-link-<id>, chat-composer, chat-new-below.
  * Grouping (`groupPosts`, domain): 4:59 apart groups, 5:00 does not; a post between breaks the group.
  */
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { light } from "@sm/theme";
+import { homeTheme } from "@sm/theme";
 import { act, fireEvent, userEvent } from "@testing-library/react-native";
 import { Linking, StyleSheet } from "react-native";
 import Room from "@/app/(tabs)/chat/[teamId]";
@@ -66,9 +65,9 @@ describe("[US1-4] posts, oldest at the top, with day separators", () => {
     expect(r.byTestId("chat-day-2027-09-06").props.accessibilityRole).toBe("header");
   });
 
-  it("each post shows initials, the full name, its tag and the org-local time", async () => {
+  it("each post shows the full name, its tag and the org-local time, with no initials", async () => {
     const r = await open(world(posts));
-    expect(textOf(r.byTestId(`chat-avatar-${PID(3)}`))).toBe("LO");
+    expect(r.queryByTestId(`chat-avatar-${PID(3)}`)).toBeNull();
     expect(textOf(r.byTestId(`chat-sender-${PID(3)}`))).toBe("Luis Ortega");
     expect(textOf(r.byTestId(`chat-tag-${PID(3)}`))).toBe("Head coach");
     expect(textOf(r.byTestId(`chat-time-${PID(3)}`))).toBe("4:12 PM");
@@ -155,13 +154,25 @@ describe("[US1-4] posts, oldest at the top, with day separators", () => {
     );
     expect(r.queryByTestId(`chat-mention-${PID(1)}-${PEOPLE.kendra.adultId}`)).not.toBeNull();
     // 023 review: drawn in the label's face, so colour is not its only cue.
-    const t = light;
+    const t = homeTheme;
     expect(
       StyleSheet.flatten(r.byTestId(`chat-mention-${PID(1)}-${PEOPLE.kendra.adultId}`).props.style),
     ).toMatchObject({ fontFamily: t.font.family[t.type.label.family] });
     expect(r.queryByTestId(`chat-mention-${PID(1)}-${PEOPLE.rob.adultId}`)).toBeNull();
     expect(textOf(r.byTestId(`chat-text-${PID(1)}`))).toBe(
       "@Kendra Price and @Rob Brooks please confirm",
+    );
+  });
+});
+
+describe("[118a A2] your own messages", () => {
+  it("no name or tag, only the time; the spoken label stays complete", async () => {
+    const r = await open(world([post({ n: 1, sender: PEOPLE.tanya, time: "16:12" })]));
+    expect(r.queryByTestId(`chat-sender-${PID(1)}`)).toBeNull();
+    expect(r.queryByTestId(`chat-tag-${PID(1)}`)).toBeNull();
+    expect(textOf(r.byTestId(`chat-time-${PID(1)}`))).toBe("4:12 PM");
+    expect(r.byTestId(`chat-post-${PID(1)}`).props.accessibilityLabel).toMatch(
+      /^Tanya Brooks, Parent, 4:12 PM/,
     );
   });
 });
@@ -175,18 +186,11 @@ describe("[US1-4] grouping under one name line (same sender, under 5 minutes, no
     post({ n: 4, time: "16:10", sender: PEOPLE.kendra }),
     post({ n: 5, time: "16:11" }),
   ];
-  it("shows the name, avatar and tag on the first of a group only; each post keeps its time", async () => {
+  it("shows the name and tag on the first of a group only; each post keeps its time", async () => {
     const r = await open(world(posts));
     const named = (n: number) => r.queryByTestId(`chat-sender-${PID(n)}`) !== null;
     expect([1, 2, 3, 4, 5].map(named)).toEqual([true, false, true, true, true]);
     expect([1, 2, 3, 4, 5].map((n) => r.queryByTestId(`chat-tag-${PID(n)}`) !== null)).toEqual([
-      true,
-      false,
-      true,
-      true,
-      true,
-    ]);
-    expect([1, 2, 3, 4, 5].map((n) => r.queryByTestId(`chat-avatar-${PID(n)}`) !== null)).toEqual([
       true,
       false,
       true,

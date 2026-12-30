@@ -50,14 +50,14 @@ describe("[036 A1] the card's second line, first match wins", () => {
   it("over comes before changed", () => {
     for (const e of [event({ ended: true }), event({ ended: true, changed: true })]) {
       expect(cardLine(e).state).toBe("ended");
-      expect(cardLine(e).text).toMatch(/^ended.*Field 3/i);
+      expect(cardLine(e).text).toMatch(/^ended$/i);
     }
   });
 
-  it("changed after the message: changed, with the place as it is now", () => {
+  it("changed after the message: changed (the card shows the place on its own line)", () => {
     const line = cardLine(event({ changed: true, location: "Field 4" }));
     expect(line.state).toBe("changed");
-    expect(line.text).toMatch(/^changed.*Field 4/i);
+    expect(line.text).toMatch(/^changed$/i);
   });
 
   it("otherwise the place", () => {

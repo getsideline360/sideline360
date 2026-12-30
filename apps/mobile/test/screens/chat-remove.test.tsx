@@ -82,7 +82,7 @@ describe("[US2-5] the Remove sheet", () => {
     expect(r.router.calls).toEqual([]);
   });
 
-  it("Remove: POST .../remove, the post becomes 'Message removed' (name and time kept), focus moves to the placeholder, 'Message removed.' is announced", async () => {
+  it("Remove: POST .../remove, the post becomes 'Message removed' (time kept), focus moves to the placeholder, 'Message removed.' is announced", async () => {
     const api = world();
     const r = await open(api);
     await menu(r, 1, "remove");
@@ -91,7 +91,6 @@ describe("[US2-5] the Remove sheet", () => {
     expect(r.queryByTestId("chat-remove-dialog")).toBeNull();
     expect(textOf(r.byTestId(`chat-removed-${PID(1)}`))).toBe("Message removed");
     expect(r.queryByTestId(`chat-text-${PID(1)}`)).toBeNull();
-    expect(textOf(r.byTestId(`chat-sender-${PID(1)}`))).toBe("Tanya Brooks");
     expect(textOf(r.byTestId(`chat-time-${PID(1)}`))).toBe("4:05 PM");
     expect(r.focus.testID()).toBe(`chat-removed-${PID(1)}`);
     expect(r.announcements).toContain("Message removed.");

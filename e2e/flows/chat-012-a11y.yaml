@@ -4,8 +4,8 @@ tags: [a11y, chat]
 ---
 # Covers: Principle XI: the Chat screens render, scroll and keep their controls reachable in dark mode (iPhone 15) and at the largest content size (iPhone SE): the list with a mention and a grey count, the room (a reply with a quote, an
 #   edited post, a removed post, a mention, a reaction chip), the composer at 940 characters ("60 left"), the long-press menu and room info. Screenshots are kept in the run's debug output for the manual contrast and clipping look.
-#   019: Reply under a post starts a reply; at the largest text on the iPhone SE (text capped at 2x) each
-#   walked post fits in the list: scrolling down until its Reply button shows, its sender's name is still on screen (US2 AS-2, release blocker 28).
+#   118a: Reply in the long-press menu starts a reply. 019: at the largest text on the iPhone SE (text capped at 2x) each
+#   walked post fits in the list: scrolling down until its words show, its sender's name is still on screen (US2 AS-2, release blocker 28).
 #   The recorded VoiceOver pass stays release blocker 28(b).
 # RUNNER: seed: league HCYFL, org Chargers; Ida (harness) first admin; "Fall 2027" with the teams 3rd–4th Navy and Gold. Luis Ortega (EMAIL; head coach) and Kendra Price (harness; assistant) of Navy; Rob Brooks (harness)
 #   is the guardian of Ella Brooks, Tanya Brooks (harness) the second guardian, Carlos Garza (harness) of Mateo Garza, all on Navy. The room has Rob's question (OTHERS_POST), Carlos's edited offer (EDITED_POST), Luis's quoted reply with a 👍 from Rob (REPLY_POST),
@@ -57,16 +57,16 @@ tags: [a11y, chat]
             id: chat-menu-close
 - tapOn:
     id: chat-menu-close
-# 019 US2 AS-2: each walked post fits in the list. Scrolling down, a post's Reply button (its last line) comes into view at the bottom; its
+# 019 US2 AS-2: each walked post fits in the list. Scrolling down, a post's words come into view at the bottom; its
 # sender's name, at the post's top, must still be on screen below the room's header (Maestro counts an element behind the header as visible,
-# so `below` pins it to the list). The removed post has no Reply and is not walked.
+# so `below` pins it to the list). The removed post is not walked.
 - scrollUntilVisible:
     direction: DOWN
     centerElement: false
     timeout: 60000
     speed: 40
     element:
-      id: chat-reply-${OTHERS_POST}
+      id: chat-text-${OTHERS_POST}
 - assertVisible:
     id: chat-sender-${OTHERS_POST}
     below:
@@ -77,7 +77,7 @@ tags: [a11y, chat]
     timeout: 60000
     speed: 40
     element:
-      id: chat-reply-${EDITED_POST}
+      id: chat-text-${EDITED_POST}
 - assertVisible:
     id: chat-sender-${EDITED_POST}
     below:
@@ -88,9 +88,10 @@ tags: [a11y, chat]
     timeout: 60000
     speed: 40
     element:
-      id: chat-reply-${REPLY_POST}
+      id: chat-text-${REPLY_POST}
+# Luis's own post: only its time stands over it (118a).
 - assertVisible:
-    id: chat-sender-${REPLY_POST}
+    id: chat-time-${REPLY_POST}
     below:
       id: chat-room-subtitle
 - scrollUntilVisible:
@@ -99,23 +100,35 @@ tags: [a11y, chat]
     timeout: 60000
     speed: 40
     element:
-      id: chat-reply-${MENTION_POST}
+      id: chat-text-${MENTION_POST}
 - assertVisible:
     id: chat-sender-${MENTION_POST}
     below:
       id: chat-room-subtitle
-- takeScreenshot: a11y-chat-room-reply-fits
-# Reply under the post starts a reply; Stop replying ends it. The button is first brought to the list's middle: at the list's bottom edge a
-# tap can land on the composer below it (seen on the xxxl SE pass).
+- takeScreenshot: a11y-chat-room-posts-fit
+# Reply in the menu starts a reply; Stop replying ends it. The post is first brought to the list's middle, so the press lands on it.
 - scrollUntilVisible:
     direction: UP
     centerElement: true
     timeout: 60000
     speed: 40
     element:
-      id: chat-reply-${OTHERS_POST}
+      id: chat-post-${OTHERS_POST}
+- longPressOn:
+    id: chat-post-${OTHERS_POST}
+- extendedWaitUntil:
+    visible:
+      id: chat-menu
+    timeout: 10000
+# at the largest text the menu scrolls
+- scrollUntilVisible:
+    centerElement: false
+    timeout: 60000
+    speed: 40
+    element:
+      id: chat-menu-reply
 - tapOn:
-    id: chat-reply-${OTHERS_POST}
+    id: chat-menu-reply
 - extendedWaitUntil:
     visible:
       id: chat-reply-bar
@@ -148,14 +161,14 @@ tags: [a11y, chat]
 - runFlow:
     when:
       notVisible:
-        id: chat-info-mute
+        id: chat-info-hint
     commands:
       - scrollUntilVisible:
           centerElement: false
           timeout: 60000
           speed: 90
           element:
-            id: chat-info-mute
+            id: chat-info-hint
 - takeScreenshot: a11y-chat-room-info-end
 - tapOn:
     id: chat-info-close

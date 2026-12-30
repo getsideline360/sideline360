@@ -44,13 +44,7 @@ export const ROOM = {
   /** 019: the "<N> new" divider (spoken "<N> new messages"); `newMessages` when newer posts aren't loaded. */
   newCount: (n: number) => `${n > 99 ? "99+" : n} new`,
   newCountSpoken: (n: number) => (n === 1 ? "1 new message" : `${n > 99 ? "99+" : n} new messages`),
-  /** Reply and "⋯" under a post (035: "⋯" opens the menu, whose reactions come first). */
-  replyTo: (name: string) => `Reply to ${name}`,
-  moreFor: (name: string) => `More actions for ${possessive(name)} message`,
 } as const;
-
-/** The pinned strip over the messages (035 A4). */
-export const NEXT = { label: "NEXT", spoken: "Next", cancelled: "Cancelled" } as const;
 
 /** A message's event card (036). */
 export const EVENT_CARD = {
@@ -59,10 +53,10 @@ export const EVENT_CARD = {
   cancelled: "Cancelled",
   changed: "Changed",
   ended: "Ended",
+  today: "Today",
   gone: EVENT.removed,
   /** For an admin who is not in the room: it may also be their own access to the schedule that ended. */
   unavailable: "This event is no longer available.",
-  goneShort: "Event gone",
   open: "Open the event",
 } as const;
 
@@ -114,6 +108,8 @@ export const INFO = {
   coaches: "Coaches",
   admins: "Admins",
   families: (n: number) => `Families: ${n}`,
+  /** 118a A6: there is no button under a message, so the sheet says how. */
+  hint: "Hold any message to reply, react or report it.",
   mute: "Mute",
   muteHint:
     "New messages won't notify you or count in the Chat badge, except when someone mentions you.",
