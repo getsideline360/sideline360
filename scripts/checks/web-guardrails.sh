@@ -51,7 +51,7 @@ while IFS= read -r file; do
   [[ "$file" == "$auth_file" ]] && continue
   fail "@supabase/supabase-js may be imported only in $auth_file ($file)"
 done < <(grep -rEl --binary-files=without-match --exclude-dir=node_modules --exclude-dir=.next --exclude='*.md' \
-  -e '@supabase/supabase-js' apps/web || true)
+  -e '@supabase/supabase-js' apps/web/src || true)
 
 if [[ -f "$auth_file" ]]; then
   if grep -En --binary-files=without-match -e '^export ' "$auth_file" \

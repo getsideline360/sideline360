@@ -22,6 +22,18 @@ done < <(git diff -z --no-renames --name-status "$base...HEAD")
 
 if [[ ${#code[@]} -eq 0 ]]; then echo "brief required: ok (no code changed)"; exit 0; fi
 if [[ -n "$brief" ]]; then echo "brief required: ok ($brief)"; exit 0; fi
+
+# A stacked pull request can use a brief that is already on its base and not yet on main.
+if git rev-parse --verify --quiet origin/main >/dev/null; then
+  while IFS= read -r path; do
+    [[ -n "$path" ]] || continue
+    if [[ -f "$path" ]] && ! git cat-file -e "origin/main:$path" 2>/dev/null; then
+      echo "brief required: ok ($path, already on the base)"
+      exit 0
+    fi
+  done < <(git ls-tree -r --name-only "$base" | grep -E '^specs/[0-9]{3}[a-z]?-[^/]+/brief\.md$' || true)
+fi
+
 if pr_is_trivial; then echo "brief required: ok (labelled trivial)"; exit 0; fi
 
 {
