@@ -1,7 +1,8 @@
 "use client";
 
 import type { Mode } from "@sm/theme";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { trapTab } from "@/ui/focus";
 import { Icon } from "@/ui/icons";
 import { ModeToggle } from "./ModeToggle";
 import { SignOutButton } from "./SignOutButton";
@@ -18,6 +19,30 @@ export function AppFrame({
   signedIn: boolean;
 }) {
   const [navOpen, setNavOpen] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const returnRef = useRef<HTMLElement | null>(null);
+  const closeNav = useCallback(() => setNavOpen(false), []);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    returnRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const panel = panelRef.current;
+    panel?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeNav();
+      if (panel) trapTab(panel, event);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKey);
+      returnRef.current?.focus();
+    };
+  }, [navOpen, closeNav]);
+
   return (
     <div className="app-frame">
       <header className="topbar">
@@ -45,13 +70,15 @@ export function AppFrame({
       </header>
       {signedIn && navOpen ? (
         <div className="navdrawer" id="mobile-nav">
-          <button
-            type="button"
-            className="navscrim"
-            aria-label="Close menu"
-            onClick={() => setNavOpen(false)}
-          />
-          <aside className="navpanel" role="dialog" aria-modal="true" aria-label="Navigation">
+          <button type="button" className="navscrim" aria-label="Close menu" onClick={closeNav} />
+          <aside
+            ref={panelRef}
+            className="navpanel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            tabIndex={-1}
+          >
             <div className="navlbl">Menu</div>
             <nav className="nav">
               {NAV.map((item) => (

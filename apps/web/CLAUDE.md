@@ -7,3 +7,5 @@ Auth uses the same Supabase accounts. The session lives in the browser (`@supaba
 API calls use `cache: 'no-store'`. Responses send `Cache-Control: private, no-store`.
 
 `/dev/kit` returns 404 in production. The local screenshot session needs `NEXT_PUBLIC_DEV_SESSION=1` and a non-production build. Production does not read that localStorage flag.
+
+`/auth/mode` returns only to a same-origin path, or to `/`. A 401 from `/v1/me` goes to `/sign-in`. Any other failed `/v1/me` call shows the error state.
