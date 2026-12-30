@@ -8,6 +8,10 @@
       "!**/dist",
       "!**/.turbo",
       "!**/.expo",
+      "!**/.next",
+      "!packages/theme/tokens-1.5",
+      "!apps/web/src/app/tokens.css",
+      "!apps/web/next-env.d.ts",
       "!apps/mobile/ios",
       "!apps/mobile/android",
       "!supabase/.temp",
@@ -44,5 +48,16 @@
       }
     }
   },
-  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } }
+  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "on" } } },
+  "overrides": [
+    {
+      "includes": ["apps/web/**"],
+      "linter": {
+        "rules": {
+          "correctness": { "noReactNativeRawText": "off" },
+          "performance": { "noImgElement": "off" }
+        }
+      }
+    }
+  ]
 }

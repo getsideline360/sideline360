@@ -30,6 +30,10 @@ dist/
 .turbo/
 *.tsbuildinfo
 
+# Next.js
+apps/web/.next/
+apps/web/out/
+
 # Expo generated native projects (CNG) and local state
 apps/mobile/ios/
 apps/mobile/android/
