@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** card #2; spec 102 (#65) on branch `102-registration-checkout`, split as 102a (pay in full and the checkout hold), 102b (installments), 102c (refunds), and `specs/102d-discount-code-setup/` (discount-code setup); 146a, the pilot hide on branch `146-old-waitlist-cutover`; and pull requests #62 and #63 for the web shell. This brief does not repeat checkout, payment, hold, installment, or refund rules. **Club contact email:** `app.organization` today has only `id`, `league_id`, `name`, approval metadata, and timestamps (`supabase/tests/database/010_catalog_guards.sql`); spec **136** adds `slug` and `app.org_branding` but no club contact email. A separate approved brief must add and expose the club's contact email on the organization record before this build; this brief uses `{club_email}` in the message below as that value once it exists.
+**Depends on:** card #2; spec 102 (#65) on branch `102-registration-checkout`, split as 102a (pay in full and the checkout hold), 102b (installments), 102c (refunds), and `specs/102d-discount-code-setup/` (discount-code setup); 146a, the pilot hide on branch `146-old-waitlist-cutover`; pull requests #62 and #63 for the web shell; and **card #85 / spec 185** (`185-club-contact-email`) for `app.organization.contact_email` used as `{club_email}` below. This brief does not repeat checkout, payment, hold, installment, or refund rules.
 
 ## What and why
 
@@ -135,7 +135,7 @@ The implementation review checks: guardianship on every child in a multi-child r
 - [x] Mobile app marks a waiver read automatically at the end. Web keeps the explicit Mark as read button, including full-screen under 768 px. Both call the same endpoint. Typed E-Sign is the consent on both platforms.
 - [x] Review follow-up: full division returns 200 per child; waitlist uses a server setting; discount codes point at 102d; Contacts is its own phone screen; confirmation and receipt recipients split; Mark as read legal-weight sentence added; A12 depends on an owner-only ADR 0031 change; dependencies name 102a/102b/102c/102d, 146a, #62 and #63.
 - [x] Owner answer (2026-12-29): one typed name per waiver (A11); removed A12, A12 tests, and the open question.
-- [x] Product owner decision 2026-12-30: all-children-full returns 200, no Stripe/PaymentIntent, per-child message with `{club_email}`; supersedes card #64 open question and CTO 05:54Z/06:03Z. No club contact email column on `app.organization` today — dependency named in **Depends on**.
+- [x] Product owner decision 2026-12-30: all-children-full returns 200, no Stripe/PaymentIntent, per-child message with `{club_email}`; supersedes card #64 open question and CTO 05:54Z/06:03Z. Club contact dependency: **card #85 / spec 185**.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation
