@@ -3,7 +3,7 @@
  * 12% wider than the iPhone's font and, at the largest size, a post no longer fits on an iPhone SE. The 2x cap stays (WCAG 1.4.4).
  */
 import { describe, expect, it } from "@jest/globals";
-import { light, withSystemFont } from "@sm/theme";
+import { homeTheme, light, withSystemFont } from "@sm/theme";
 import Room from "@/app/(tabs)/chat/[teamId]";
 import { CHAT_SYSTEM_FONT_ABOVE } from "@/features/chat/RoomScreen";
 import { newApi } from "../_support";
@@ -33,9 +33,9 @@ async function postFont(fontScale: number) {
 }
 
 describe("[023] chat room font by text size", () => {
-  const t = light;
+  const t = homeTheme;
 
-  it("at normal sizes the room uses Manrope", async () => {
+  it("at normal sizes the room uses its own face", async () => {
     expect(await postFont(1)).toEqual({
       fontFamily: t.font.family.regular,
       fontWeight: undefined,

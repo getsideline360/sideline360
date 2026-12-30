@@ -61,7 +61,7 @@ describe("[US4-2] the banner in the room an admin opens from the team page", () 
     expect(api.callsTo("POST", /\/read$/)).toEqual([]);
   });
 
-  it("[FR-003] reads, posts and removes: Remove is offered on another's post, and a post sent carries no 'Parent'", async () => {
+  it("[FR-003] reads, posts and removes: Remove is offered on another's post, and a post sent is their own: no name or tag", async () => {
     const api = world(adminHeader);
     const r = await adminStack(api);
     await userEvent.longPress(r.byTestId(`chat-post-${PID(2)}`));
@@ -72,7 +72,8 @@ describe("[US4-2] the banner in the room an admin opens from the team page", () 
     await press(r, "chat-send");
     const sent = api.chat.requests.find((q) => q.path === `POST /v1/chat/rooms/${CH.navy}/posts`)
       ?.body as { postId: string };
-    expect(textOf(r.byTestId(`chat-tag-${sent.postId}`))).toBe("Admin");
+    expect(r.byTestId(`chat-post-${sent.postId}`).props.accessibilityLabel).toContain("Admin");
+    expect(r.queryByTestId(`chat-tag-${sent.postId}`)).toBeNull();
   });
 
   it("the header title is the team name and opens room info", async () => {

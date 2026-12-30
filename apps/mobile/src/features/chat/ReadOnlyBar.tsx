@@ -1,3 +1,4 @@
+import { home } from "@sm/theme";
 import { View } from "react-native";
 import { makeStyles, Text } from "@/ui";
 import { ROOM } from "./wording";
@@ -7,7 +8,7 @@ const useStyles = makeStyles((t) => ({
     padding: t.space.lg,
     backgroundColor: t.color.surface,
     borderTopWidth: t.size.hairline,
-    borderTopColor: t.color.border,
+    borderTopColor: home.color.cardLine,
   },
 }));
 

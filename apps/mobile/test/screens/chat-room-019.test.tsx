@@ -3,7 +3,7 @@
  * (`@/app/(tabs)/chat/[teamId]`, `RoomScreen`).
  * US1 AS-1 (subtitle "Team chat · N people", N = coaches + admins who posted + family adults from the people read; "1 person";
  * "Team chat" while the people read hasn't answered or failed), AS-2 as 035 left it (mute is Room info's switch, no bell), AS-3 as 035
- * left it (Reply `chat-reply-<id>` and "⋯" `chat-more-<id>`, which opens the menu; none on a pending or removed post),
+ * left it (since 118a no buttons under a post: press and hold),
  * AS-4 (divider "3 new", own posts not counted, "99+ new", spoken "<N> new messages", "New messages" when newer posts aren't loaded),
  * AS-5 (long press, swipe and accessibility actions unchanged: covered by chat-menu.test.tsx, re-run), US2 AS-1 (every text in the
  * room at 2x, the composer's field at 3x), FR-008 (expectAccessible light/dark/phone/iPad, normal and largest text).
@@ -100,58 +100,44 @@ describe("[035 A2] muting is in Room info; the header has no bell", () => {
   });
 });
 
-describe("[US1 AS-3] [FR-003] Reply and React under a post", () => {
-  it('a coach\'s post, read by a parent: Reply and "⋯", each spoken with whose message it is for', async () => {
-    const r = await open(world([post({ n: 1 })]));
-    expect(textOf(r.byTestId(`chat-reply-${PID(1)}`))).toBe("Reply");
-    expect(label(r, `chat-reply-${PID(1)}`)).toBe("Reply to Luis Ortega");
-    expect(label(r, `chat-more-${PID(1)}`)).toContain("Luis Ortega's message");
-  });
+describe("[118a A5] no buttons under a post: press and hold, or the screen reader's actions", () => {
+  type R = Awaited<ReturnType<typeof open>>;
+  const actions = (r: R, id: string) =>
+    (
+      (r.byTestId(`chat-post-${id}`).props.accessibilityActions ?? []) as Array<{ name: string }>
+    ).map((a) => a.name);
+  const hold = async (r: R) => {
+    await userEvent.longPress(r.byTestId(`chat-post-${PID(1)}`));
+    await r.settle();
+  };
 
-  it("Reply starts 'Replying to <name>' and moves focus to the composer", async () => {
+  it("neither Reply nor ⋯; holding opens the menu with the six reactions, and closing returns focus", async () => {
     const r = await open(world([post({ n: 1 })]));
-    await press(r, `chat-reply-${PID(1)}`);
-    expect(textOf(r.byTestId("chat-reply-bar"))).toContain("Replying to Luis Ortega");
-    expect(r.focus.testID()).toBe("chat-composer");
-  });
-
-  it('"⋯" opens the menu with the six reactions at its top; closing it returns focus to the post', async () => {
-    const r = await open(world([post({ n: 1 })]));
-    await press(r, `chat-more-${PID(1)}`);
-    expect(has(r, "chat-menu")).toBe(true);
+    expect(has(r, `chat-reply-${PID(1)}`)).toBe(false);
+    expect(has(r, `chat-more-${PID(1)}`)).toBe(false);
+    await hold(r);
     expect(r.view.queryAllByTestId(/^chat-menu-react-/)).toHaveLength(6);
     await press(r, "chat-menu-close");
     expect(r.focus.testID()).toBe(`chat-post-${PID(1)}`);
   });
 
-  it("none on a removed post", async () => {
-    const r = await open(world([post({ n: 1, removed: true }), post({ n: 2 })]));
-    expect(has(r, `chat-reply-${PID(1)}`)).toBe(false);
-    expect(has(r, `chat-more-${PID(1)}`)).toBe(false);
-    expect(has(r, `chat-reply-${PID(2)}`)).toBe(true);
+  it("Reply in the menu starts 'Replying to <name>' and moves focus to the composer", async () => {
+    const r = await open(world([post({ n: 1 })]));
+    await hold(r);
+    await press(r, "chat-menu-reply");
+    expect(textOf(r.byTestId("chat-reply-bar"))).toContain("Replying to Luis Ortega");
+    expect(r.focus.testID()).toBe("chat-composer");
   });
 
-  it('no Reply in a read-only (archived) room; "⋯" stays for Copy', async () => {
+  it("the actions follow what is allowed: none to reply in a read-only room, Copy stays", async () => {
     const r = await open(
       world([post({ n: 1 })], {
         readOnly: true,
         can: { post: false, moderate: false, mute: true },
       }),
     );
-    expect(has(r, `chat-reply-${PID(1)}`)).toBe(false);
-    expect(has(r, `chat-more-${PID(1)}`)).toBe(true);
-  });
-
-  it('only "⋯" when the adult can\'t post, whatever the menu still offers', async () => {
-    const r = await open(
-      world([post({ n: 1 }), post({ n: 2, can: { react: false } })], {
-        can: { post: false, moderate: false, mute: true },
-      }),
-    );
-    expect(has(r, `chat-reply-${PID(1)}`)).toBe(false);
-    expect(has(r, `chat-more-${PID(1)}`)).toBe(true);
-    expect(has(r, `chat-reply-${PID(2)}`)).toBe(false);
-    expect(has(r, `chat-more-${PID(2)}`)).toBe(true);
+    expect(actions(r, PID(1))).toContain("copy");
+    expect(actions(r, PID(1))).not.toContain("reply");
   });
 
   it("none on a post still being sent", async () => {
@@ -166,8 +152,7 @@ describe("[US1 AS-3] [FR-003] Reply and React under a post", () => {
     const sending = r.view.queryAllByTestId(/^chat-status-/);
     expect(sending).toHaveLength(1);
     const id = String(sending[0]?.props.testID).replace("chat-status-", "");
-    expect(has(r, `chat-reply-${id}`)).toBe(false);
-    expect(has(r, `chat-more-${id}`)).toBe(false);
+    expect(actions(r, id)).not.toContain("reply");
     release();
     await r.settle();
   });

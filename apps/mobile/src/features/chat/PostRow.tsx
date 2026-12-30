@@ -1,71 +1,62 @@
 import type { ChatEmoji, ChatPost } from "@sm/contracts";
-import { chatTagLabel, initials, postA11yLabel, textSegments, timeLabel } from "@sm/domain";
-import type { Theme } from "@sm/theme";
+import { chatTagLabel, postA11yLabel, textSegments, timeLabel } from "@sm/domain";
+import { home } from "@sm/theme";
 import { Fragment, type ReactNode, useMemo, useRef } from "react";
-import { Linking, PanResponder, useWindowDimensions, View } from "react-native";
-import {
-  Avatar,
-  Icon,
-  MAX_FONT_SCALE,
-  makeStyles,
-  smallAvatarSize,
-  Tappable,
-  Text,
-  useTheme,
-} from "@/ui";
+import { Linking, PanResponder, View } from "react-native";
+import { Icon, makeStyles, Tappable, Text } from "@/ui";
 import { EventCard, EventGone, useEnding } from "./EventCardView";
 import { type CardEvent, cardSpoken } from "./eventCard";
 import type { PostActions } from "./postActions";
 import { QuoteBlock } from "./QuoteBlock";
 import { ReactionChips } from "./ReactionChips";
+import { RoleTag } from "./RoleTag";
+import type { TeamKid } from "./useTeamKids";
 import { COMPOSER, EVENT_CARD, MENU, ROOM } from "./wording";
 
 const useStyles = makeStyles((t) => ({
-  row: {
-    flexDirection: "row" as const,
+  row: { paddingVertical: t.space.xs, gap: t.space.xs },
+  // Your own messages sit on the right.
+  own: {
+    alignSelf: "flex-end" as const,
     alignItems: "flex-end" as const,
-    gap: t.space.sm,
-    paddingVertical: t.space.xs,
+    maxWidth: "86%" as const,
+  },
+  /** A card takes a set width, whatever the text (036). */
+  ownWide: { width: "86%" as const, alignItems: "stretch" as const },
+  content: { gap: t.space.xs },
+  contentOwn: { alignItems: "flex-end" as const },
+  head: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    alignItems: "center" as const,
+    columnGap: t.space.sm,
+    paddingHorizontal: t.space.xs,
+  },
+  name: { flexShrink: 1 },
+  when: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    columnGap: t.space.sm,
+    marginLeft: "auto" as const,
   },
   bubble: {
     alignSelf: "flex-start" as const,
     maxWidth: "100%" as const,
-    gap: t.space.xs,
-    paddingHorizontal: t.space.md,
-    paddingVertical: t.space.sm,
-    borderRadius: t.radius.lg,
-    borderBottomLeftRadius: t.space.xs,
+    borderRadius: home.radius.card,
+    borderWidth: t.size.hairline,
+    borderColor: home.color.cardLine,
     backgroundColor: t.color.surface,
+    overflow: "hidden" as const,
   },
-  /** A card takes the bubble's full width, whatever the text (036). */
+  bubbleOwn: {
+    alignSelf: "flex-end" as const,
+    borderColor: t.color.chosen,
+    backgroundColor: t.color.chosen,
+  },
   wide: { alignSelf: "stretch" as const },
-  body: { flex: 1, gap: t.space.xs },
-  head: {
-    flexDirection: "row" as const,
-    flexWrap: "wrap" as const,
-    alignItems: "baseline" as const,
-    gap: t.space.sm,
-  },
-  content: { gap: t.space.xs, paddingVertical: t.space.xs },
-  action: {
-    minWidth: t.size.minTapTarget,
-    minHeight: t.size.minTapTarget,
-    paddingHorizontal: t.space.xs,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-  },
+  words: { gap: t.space.xs, paddingHorizontal: t.space.md, paddingVertical: t.space.sm },
+  status: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
 }));
-
-/**
- * 023 US2-2: with no chips, Reply and React's 44 pt targets centre their words well below the text. Pull the row up by that slack
- * at the current text size, but never past the space between the text and the row (the text's bottom padding and the body's gap),
- * so the targets never cover the post's words; at large sizes the word fills the target and nothing moves.
- */
-export function pullUpFor(t: Theme, fontScale: number): number {
-  const scale = Math.min(fontScale, MAX_FONT_SCALE);
-  const slack = Math.max(0, t.size.minTapTarget - t.type.label.lineHeight * scale) / 2;
-  return Math.min(slack, t.space.xs * 2);
-}
 
 /** A swipe to the right by this much (and mostly horizontal) starts a reply (US2-1). */
 const SWIPE_REPLY_DX = 64;
@@ -78,19 +69,21 @@ export type PostView = {
 };
 
 /**
- * One post (US1-4): an avatar and the sender's name and tag on the first of a group, the quote, the text with
- * highlighted mentions and tappable links, the reaction chips, and for a pending post its "Sending…" / "Not sent. Tap to retry." state.
+ * One post (US1-4; the look of 118a): the sender's name, role tag and time over the words in a white card (the name and tag on the first
+ * of a group only); your own on the right in pale blue, with only the time. The quote, highlighted mentions, tappable links, the event
+ * card, the reaction chips, and for a pending post its "Sending…" / "Not sent. Tap to retry." state.
  * The labelled element (`chat-post-<id>`) reads "Name, tag, time: text"; a long press opens the menu, and every action of the menu and the
- * swipe is also an accessibility action (FR-031). The text sits in a white bubble (035, G-3). One row under it holds the chips, Reply and
- * "⋯" when the post allows them, then "Edited" (one row since 022, so a post fits the list at the largest text on an iPhone SE; row 34):
- * Reply does what the menu's Reply does, "⋯" opens the menu (its six reactions are at the top).
+ * swipe is also an accessibility action (FR-031).
  */
 export function PostRow({
   view,
+  own,
   startsGroup,
   actions,
   readOnly,
   highlighted,
+  today,
+  kids,
   postRef,
   removedRef,
   onMenu,
@@ -103,10 +96,15 @@ export function PostRow({
   onRetry,
 }: {
   view: PostView;
+  /** The reader wrote it. */
+  own: boolean;
   startsGroup: boolean;
   actions: PostActions;
   readOnly: boolean;
   highlighted: boolean;
+  today: string;
+  /** The reader's children on the team, for the event card's marks. */
+  kids: readonly TeamKid[];
   postRef: (node: unknown) => void;
   removedRef: (node: unknown) => void;
   onMenu: () => void;
@@ -122,8 +120,6 @@ export function PostRow({
   onRetry: () => void;
 }) {
   const styles = useStyles();
-  const theme = useTheme();
-  const { fontScale } = useWindowDimensions();
   const { post, pending } = view;
   const segments = useMemo(
     () => (post.text === null ? [] : textSegments(post.text, post.mentions)),
@@ -135,12 +131,10 @@ export function PostRow({
   // Its event was deleted while the room is open: a line keeps the card's place for this visit (036 A2).
   const hadEvent = useRef(false);
   if (event) hadEvent.current = true;
+  const cardHeight = useRef(0);
   const eventGone = !event && !post.removed && hadEvent.current;
   const goneText = inRoom ? EVENT_CARD.gone : EVENT_CARD.unavailable;
   const openEvent = post.event ? onEvent : undefined;
-  // "⋯" whenever the menu has something to offer (in a read-only room that is Copy and Report).
-  const more = Object.values(actions).some(Boolean);
-
   const replyRef = useRef(onAction);
   replyRef.current = onAction;
   const canReply = actions.reply && pending === undefined;
@@ -184,15 +178,37 @@ export function PostRow({
       ? postA11yLabel(post)
       : `${post.sender.name}, ${chatTagLabel(post.sender)}: ${post.text ?? ""}`;
   const label = `${base}${quote ? `, reply to ${quote.senderName}` : ""}${
-    event ? `, ${cardSpoken(event)}` : eventGone ? `, ${goneText}` : ""
+    event
+      ? `, ${[cardSpoken(event), ...kids.map((k) => k.name)].join(", ")}`
+      : eventGone
+        ? `, ${goneText}`
+        : ""
   }`;
-  // On the name's line; a follow-up in a group has no such line, so its time is under the text.
+  // A post still being sent has no time yet.
   const timeText =
     pending === undefined ? (
       <Text variant="caption" tone="muted" testID={`chat-time-${post.id}`}>
         {timeLabel(post.localTime)}
       </Text>
     ) : null;
+  const editedText =
+    post.edited && !post.removed ? (
+      <Text variant="caption" tone="muted" testID={`chat-edited-${post.id}`}>
+        {ROOM.edited}
+      </Text>
+    ) : null;
+  // Over your own message and on the first of a group; under the card of a follow-up.
+  const headed = own || startsGroup;
+  const when =
+    pending === undefined ? (
+      <View style={headed ? styles.when : styles.head}>
+        {editedText}
+        {timeText}
+      </View>
+    ) : null;
+  const wide = event !== null || eventGone;
+  // The accent blue is too faint for words on your own message's pale blue.
+  const blue = own ? ({ color: "onChosen" } as const) : ({ tone: "accent" } as const);
 
   let text: ReactNode;
   if (post.removed || post.text === null) {
@@ -208,7 +224,7 @@ export function PostRow({
           const key = `${i}-${s.kind}`;
           if (s.kind === "mention")
             return (
-              <Text key={key} tone="accent" strong testID={`chat-mention-${post.id}-${s.adultId}`}>
+              <Text key={key} {...blue} strong testID={`chat-mention-${post.id}-${s.adultId}`}>
                 {s.text}
               </Text>
             );
@@ -216,7 +232,7 @@ export function PostRow({
             return (
               <Text
                 key={key}
-                tone="accent"
+                {...blue}
                 underline
                 accessibilityRole="link"
                 testID={`chat-link-${post.id}`}
@@ -233,17 +249,7 @@ export function PostRow({
 
   return (
     <View style={styles.row} {...swipe.panHandlers}>
-      <View style={{ width: smallAvatarSize(fontScale, theme.size.avatar) }}>
-        {startsGroup ? (
-          <Avatar
-            initials={initials(post.sender.name)}
-            label={post.sender.name}
-            small={post.sender.place === "family" ? "quiet" : "ink"}
-            testID={`chat-avatar-${post.id}`}
-          />
-        ) : null}
-      </View>
-      <View style={styles.body}>
+      <View style={own ? [styles.own, wide && styles.ownWide] : undefined}>
         <Tappable
           ref={postRef}
           label={label}
@@ -253,85 +259,57 @@ export function PostRow({
           actions={accessibilityActions}
           onAction={onA11yAction}
         >
-          <View style={styles.content}>
-            {startsGroup ? (
+          <View style={[styles.content, own && styles.contentOwn]}>
+            {own ? (
+              when
+            ) : startsGroup ? (
               <View style={styles.head}>
-                <Text variant="label" testID={`chat-sender-${post.id}`}>
-                  {post.sender.name}
-                </Text>
-                <Text variant="caption" tone="muted" testID={`chat-tag-${post.id}`}>
-                  {chatTagLabel(post.sender)}
-                </Text>
-                {timeText}
+                <View style={styles.name}>
+                  <Text variant="label" testID={`chat-sender-${post.id}`}>
+                    {post.sender.name}
+                  </Text>
+                </View>
+                <RoleTag sender={post.sender} testID={`chat-tag-${post.id}`} />
+                {when}
               </View>
             ) : null}
-            <View style={[styles.bubble, (event || eventGone) && styles.wide]}>
-              {quote ? (
-                <QuoteBlock postId={post.id} quote={quote} onPress={() => onJump(quote.postId)} />
-              ) : null}
-              {text}
+            <View
+              style={[styles.bubble, own && styles.bubbleOwn, wide && styles.wide]}
+              testID={`chat-bubble-${post.id}`}
+            >
+              <View style={styles.words}>
+                {quote ? (
+                  <QuoteBlock postId={post.id} quote={quote} onPress={() => onJump(quote.postId)} />
+                ) : null}
+                {text}
+              </View>
               {event ? (
                 <EventCard
                   postId={post.id}
                   event={event}
+                  today={today}
+                  kids={kids}
                   onPress={openEvent}
                   onLongPress={pending === undefined ? onMenu : undefined}
+                  onHeight={(h) => {
+                    cardHeight.current = h;
+                  }}
                 />
               ) : eventGone ? (
-                <EventGone postId={post.id} text={goneText} />
+                <EventGone postId={post.id} text={goneText} height={cardHeight.current} />
               ) : null}
             </View>
           </View>
         </Tappable>
+        {headed ? null : when}
         {pending === undefined ? (
-          <View
-            style={
-              post.reactions.length === 0 && (actions.reply || more)
-                ? { marginTop: -pullUpFor(theme, fontScale) }
-                : undefined
-            }
-          >
-            <ReactionChips
-              post={post}
-              disabled={readOnly}
-              onToggle={onToggle}
-              onWho={onWho}
-              trailing={
-                <>
-                  {actions.reply ? (
-                    <Tappable
-                      label={ROOM.replyTo(post.sender.name)}
-                      onPress={() => onAction("reply")}
-                      testID={`chat-reply-${post.id}`}
-                    >
-                      <View style={styles.action}>
-                        <Text variant="label" tone="muted" importantForAccessibility="no">
-                          {MENU.reply}
-                        </Text>
-                      </View>
-                    </Tappable>
-                  ) : null}
-                  {more ? (
-                    <Tappable
-                      label={ROOM.moreFor(post.sender.name)}
-                      onPress={onMenu}
-                      testID={`chat-more-${post.id}`}
-                    >
-                      <View style={styles.action}>
-                        <Icon name="more" tone="muted" />
-                      </View>
-                    </Tappable>
-                  ) : null}
-                  {startsGroup ? null : timeText}
-                  {post.edited && !post.removed ? (
-                    <Text variant="caption" tone="muted" testID={`chat-edited-${post.id}`}>
-                      {ROOM.edited}
-                    </Text>
-                  ) : null}
-                </>
-              }
-            />
-          </View>
+          <ReactionChips
+            post={post}
+            disabled={readOnly}
+            end={own}
+            onToggle={onToggle}
+            onWho={onWho}
+          />
         ) : null}
         {pending === "sending" ? (
           <Text variant="caption" tone="muted" testID={`chat-status-${post.id}`}>
@@ -340,9 +318,12 @@ export function PostRow({
         ) : null}
         {pending === "failed" ? (
           <Tappable label={COMPOSER.notSent} testID={`chat-status-${post.id}`} onPress={onRetry}>
-            <Text variant="label" importantForAccessibility="no">
-              {COMPOSER.notSent}
-            </Text>
+            <View style={styles.status}>
+              <Icon name="changed" color="onStatusDanger" small />
+              <Text variant="caption" strong color="onStatusDanger" importantForAccessibility="no">
+                {COMPOSER.notSent}
+              </Text>
+            </View>
           </Tappable>
         ) : null}
       </View>

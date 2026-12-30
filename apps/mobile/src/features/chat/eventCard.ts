@@ -9,7 +9,7 @@ export const isFull = (e: CardEvent): e is ChatPostEvent => "startTime" in e;
 
 export type CardLine = { state: "cancelled" | "ended" | "changed" | "place"; text: string };
 
-/** The card's second line (036 A1), the first that applies. "Since": only when it was cancelled after the message was written. */
+/** What happened to the event, else its place (036 A1), the first that applies. "Since": only when it was cancelled after the message was written. */
 export function cardLine(e: ChatPostEvent): CardLine {
   if (e.cancel) {
     const word = e.cancel.afterPost ? EVENT_CARD.sinceCancelled : EVENT_CARD.cancelled;
@@ -18,30 +18,20 @@ export function cardLine(e: ChatPostEvent): CardLine {
       text: `${word} · ${reasonLabel(e.cancel.reason, e.cancel.reasonText)}`,
     };
   }
-  if (e.ended) return { state: "ended", text: `${EVENT_CARD.ended} · ${e.location}` };
-  if (e.changed) return { state: "changed", text: `${EVENT_CARD.changed} · ${e.location}` };
+  if (e.ended) return { state: "ended", text: EVENT_CARD.ended };
+  if (e.changed) return { state: "changed", text: EVENT_CARD.changed };
   return { state: "place", text: e.location };
 }
 
-export const cardTitle = (e: CardEvent): string =>
-  isFull(e) ? `${EVENT_CARD.kind[e.kind]} · ${timeLabel(e.startTime)}` : EVENT_CARD.kind[e.kind];
-
-/** The date tile: "Thu" and "9". */
+/** The tile of a post still being sent, which has no time yet: "Thu" and "9". */
 export const cardDay = (date: string): { weekday: string; day: string } => ({
   weekday: weekdayName(date).slice(0, 3),
   day: String(Number(date.slice(8))),
 });
 
-/** The one line at large text (036 A6): "Thu 9 · 6:00 PM", or "Thu 9 · Cancelled". */
-export function cardCompact(e: CardEvent): string {
-  const { weekday, day } = cardDay(e.date);
-  const what = !isFull(e)
-    ? EVENT_CARD.kind[e.kind]
-    : e.cancel
-      ? EVENT_CARD.cancelled
-      : timeLabel(e.startTime);
-  return `${weekday} ${day} · ${what}`;
-}
+/** The card's day line: "Today", else "Thu, Sep 9". */
+export const cardDate = (date: string, today: string): string =>
+  date === today ? EVENT_CARD.today : dayLabel(date);
 
 /** All of it, for a screen reader: "Practice, Thu, Sep 9, 6:00 PM, Field 3, Since cancelled · Lightning". */
 export function cardSpoken(e: CardEvent): string {

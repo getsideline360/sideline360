@@ -57,7 +57,12 @@ export type ColorRole =
   | "onChosen"
   // 146: words on a Going / Not going bar that is locked: the answered half, and the other one.
   | "onLocked"
-  | "onLockedMuted";
+  | "onLockedMuted"
+  // 118a: a chat sender's role tag, a word on a faint tint (docs/design.md; `home.roleTag`).
+  | "tagCoach"
+  | "onTagCoach"
+  | "tagAdmin"
+  | "onTagAdmin";
 export type SpaceStep = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl"; // none = 0
 /** `card` 22, `sheet` 28 (top corners), `bar` 34 (the floating tab bar). */
 export type RadiusStep = "none" | "sm" | "md" | "lg" | "card" | "sheet" | "bar" | "full";
@@ -161,6 +166,10 @@ const contrastPairs: Theme["contrastPairs"] = [
   { fg: "emphasisTime", bg: "emphasis", use: "text" },
   { fg: "emphasisWarning", bg: "emphasis", use: "text" },
   { fg: "onChosen", bg: "chosen", use: "text" },
+  // 118a: the role tags; quiet words on your own message's pale blue.
+  { fg: "onTagCoach", bg: "tagCoach", use: "text" },
+  { fg: "onTagAdmin", bg: "tagAdmin", use: "text" },
+  { fg: "textMuted", bg: "chosen", use: "text" },
 ];
 
 // Platform default sans ("System" resolves to the OS font in React Native).
@@ -234,6 +243,10 @@ export const light: Theme = {
     onChosen: home.color.onChosen,
     onLocked: home.color.onLocked,
     onLockedMuted: home.color.onLockedOther,
+    tagCoach: home.roleTag.coach.tint,
+    onTagCoach: home.roleTag.coach.text,
+    tagAdmin: home.roleTag.admin.tint,
+    onTagAdmin: home.roleTag.admin.text,
   },
   font,
   type,

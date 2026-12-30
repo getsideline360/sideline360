@@ -1,50 +1,59 @@
-import type { ColorRole } from "@sm/theme";
+import { timeLabel } from "@sm/domain";
+import { home } from "@sm/theme";
 import { useEffect, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
-import { Icon, makeStyles, StruckText, Tappable, Text, useTheme } from "@/ui";
-import { ROW_MAX_FONT_SCALE } from "@/ui/Row";
-import {
-  type CardEvent,
-  type CardLine,
-  cardCompact,
-  cardDay,
-  cardLine,
-  cardSpoken,
-  cardTitle,
-  isFull,
-} from "./eventCard";
-import { STRIP_COMPACT_ABOVE } from "./NextStrip";
+import { ChildMark, Icon, makeStyles, Tappable, Text } from "@/ui";
+import { type CardEvent, cardDate, cardDay, cardLine, cardSpoken, isFull } from "./eventCard";
+import type { TeamKid } from "./useTeamKids";
 import { EVENT_CARD } from "./wording";
+
+/** From this text size the words go under the tile and marks, at the card's full width (as Schedule's row). */
+const STACK_FROM_FONT_SCALE = 1.5;
 
 const useStyles = makeStyles((t) => ({
   card: {
     flexDirection: "row" as const,
     alignItems: "center" as const,
-    gap: t.space.sm,
-    paddingHorizontal: t.space.sm,
-    borderRadius: t.radius.md,
-    backgroundColor: t.color.background,
-    overflow: "hidden" as const,
-  },
-  day: {
-    minWidth: t.size.minTapTarget,
-    minHeight: t.size.minTapTarget,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-    borderRadius: t.radius.sm,
+    gap: t.space.md,
+    padding: t.space.md,
+    borderTopWidth: t.size.hairline,
+    borderTopColor: home.color.rowLine,
     backgroundColor: t.color.surface,
   },
-  text: { flex: 1 },
-  line: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
+  stack: { flexDirection: "column" as const, alignItems: "stretch" as const, gap: t.space.sm },
+  head: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+    gap: t.space.sm,
+  },
+  // Schedule's start-time tile (145).
+  tile: {
+    minWidth: home.size.timeTile,
+    borderRadius: home.radius.tile,
+    backgroundColor: t.color.statusInfo,
+    alignItems: "center" as const,
+    padding: t.space.xs,
+  },
+  changed: { backgroundColor: home.color.changedTile },
+  grey: { backgroundColor: home.color.cancelledTile },
+  // Anton's line box is tall (so nothing clips); the tile closes up round the figure.
+  figure: { marginTop: -t.space.sm, marginBottom: -t.space.xs },
+  words: { flex: 1, gap: t.space.xs / 2 },
+  wordsStacked: { gap: t.space.xs / 2 },
+  status: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
   grow: { flex: 1 },
+  marks: { flexDirection: "row" as const, alignSelf: "flex-start" as const, gap: t.space.xs },
+  gone: {
+    minHeight: t.size.minTapTarget,
+    justifyContent: "center" as const,
+    padding: t.space.md,
+    borderTopWidth: t.size.hairline,
+    borderTopColor: home.color.rowLine,
+    backgroundColor: t.color.surface,
+  },
 }));
-
-const LOOK: Record<CardLine["state"], { color: ColorRole; icon?: "cancelled" | "changed" }> = {
-  cancelled: { color: "onStatusDanger", icon: "cancelled" },
-  changed: { color: "onStatusWarning", icon: "changed" },
-  ended: { color: "textMuted" },
-  place: { color: "textMuted" },
-};
 
 /** `event` with "Ended" turned on when its end passes while the room is open: nothing else would tell the room (036 A1). */
 export function useEnding<E extends CardEvent>(event: E | null): E | null {
@@ -62,112 +71,131 @@ export function useEnding<E extends CardEvent>(event: E | null): E | null {
 /** The longest wait `setTimeout` takes (about 24 days). */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
-/** One height for every state at this text size, so a card that changes while someone reads moves nothing (036 A4). */
-function useCard(): { compact: boolean; height: number; titleHeight: number; lineHeight: number } {
-  const t = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const compact = fontScale > STRIP_COMPACT_ABOVE;
-  const scale = Math.min(fontScale, ROW_MAX_FONT_SCALE);
-  const lineHeight = Math.max(t.size.icon, Math.ceil(t.type.caption.lineHeight * scale));
-  const titleHeight = Math.max(t.size.icon, Math.ceil(t.type.label.lineHeight * scale));
-  return {
-    compact,
-    titleHeight,
-    lineHeight,
-    height: compact
-      ? Math.max(t.size.minTapTarget, lineHeight)
-      : titleHeight + lineHeight + t.space.sm * 2,
-  };
-}
-
 /**
- * The event a message is about (036, G-3 layout A): its day, kind and time, then its place or what happened to it. Above 1.3x text it is
- * one line. It sits inside the labelled post, which says all of it and has an "Open the event" action (`accessible={false}` here, like
- * the quote). No `onPress`: a reader with no page for it, who sees no arrow.
+ * The event a message is about (036; the look of 118a): a time tile, the kind of event, what happened to it, the day, the place and the
+ * marks of the adult's children on the team. A changed one is amber with an icon and words, a cancelled one is crossed out with its
+ * reason, an ended one is grey. It sits inside the labelled post, which says all of it and has an "Open the event" action
+ * (`accessible={false}` here, like the quote). No `onPress`: a reader with no page for it.
  */
 export function EventCard({
   postId,
   event,
+  today,
+  kids,
   onPress,
   onLongPress,
+  onHeight,
 }: {
   postId: string;
   event: CardEvent;
+  today: string;
+  kids: readonly TeamKid[];
   onPress?: (() => void) | undefined;
   onLongPress?: (() => void) | undefined;
+  /** How tall the card is, so the line left in its place keeps it (036 A2). */
+  onHeight?: (height: number) => void;
 }) {
   const styles = useStyles();
-  const { compact, height, titleHeight, lineHeight } = useCard();
-  const line = isFull(event) ? cardLine(event) : null;
-  const look = LOOK[line?.state ?? "place"];
-  const quiet = line?.state === "ended";
-  const day = cardDay(event.date);
+  const stacked = useWindowDimensions().fontScale >= STACK_FROM_FONT_SCALE;
+  const full = isFull(event) ? event : null;
+  const line = full ? cardLine(full) : null;
+  const state = line?.state ?? "place";
+  const cancelled = state === "cancelled";
+  const quiet = cancelled || state === "ended";
+  const changed = state === "changed";
   const testID = `chat-event-card-${postId}`;
-  const status = look.icon ? <Icon name={look.icon} color={look.color} /> : null;
 
-  const content = compact ? (
-    <>
-      {status}
-      <View style={styles.grow}>
-        <Text
-          variant="caption"
-          strong
-          color={look.icon ? look.color : quiet ? "textMuted" : "text"}
-          numberOfLines={1}
-        >
-          {cardCompact(event)}
+  // A post still being sent has only the event's day.
+  const [figure, under] = full
+    ? timeLabel(full.startTime).split(" ")
+    : [cardDay(event.date).day, cardDay(event.date).weekday];
+  const tile = (
+    <View style={[styles.tile, changed && styles.changed, quiet && styles.grey]}>
+      <View style={styles.figure}>
+        <Text variant="heading" tone={quiet ? "muted" : "default"} struck={cancelled}>
+          {figure}
         </Text>
       </View>
-    </>
-  ) : (
-    <>
-      <View style={styles.day}>
-        <Text variant="caption" strong tone="muted">
-          {day.weekday}
-        </Text>
-        <Text variant="label" tone={quiet ? "muted" : "default"}>
-          {day.day}
-        </Text>
+      <Text
+        variant="caption"
+        strong
+        color={quiet ? "textMuted" : changed ? "onStatusWarning" : "onStatusInfo"}
+      >
+        {under}
+      </Text>
+    </View>
+  );
+  const marks =
+    kids.length === 0 ? null : (
+      <View style={styles.marks} accessible={false} importantForAccessibility="no-hide-descendants">
+        {kids.map((k) => (
+          <ChildMark
+            key={k.id}
+            name={k.name}
+            colorSlot={k.colorSlot}
+            size={home.size.mark}
+            shaped
+            grows
+            testID={`${testID}-mark-${k.id}`}
+          />
+        ))}
       </View>
-      <View style={styles.text}>
-        <View style={[styles.line, { height: titleHeight }]}>
-          <View style={styles.grow}>
-            {line?.state === "cancelled" ? (
-              <StruckText variant="label" numberOfLines={1}>
-                {cardTitle(event)}
-              </StruckText>
-            ) : (
-              <Text variant="label" tone={quiet ? "muted" : "default"} numberOfLines={1}>
-                {cardTitle(event)}
-              </Text>
-            )}
-          </View>
-          {/* On the title's line, so the line under it has room for "Since cancelled · Field closed" on an iPhone SE. */}
-          {onPress ? <Icon name="chevron" tone="muted" /> : null}
-        </View>
-        <View style={[styles.line, { height: lineHeight }]}>
-          {status}
+    );
+  const words = (
+    <View style={stacked ? styles.wordsStacked : styles.words}>
+      <Text variant="label" tone={quiet ? "muted" : "default"} struck={cancelled}>
+        {EVENT_CARD.kind[event.kind]}
+      </Text>
+      {line && state !== "place" ? (
+        <View style={styles.status}>
+          {state === "ended" ? null : (
+            <Icon name={state} color={cancelled ? "onStatusDanger" : "onStatusWarning"} small />
+          )}
           <View style={styles.grow}>
             <Text
               variant="caption"
-              strong={look.icon !== undefined}
-              color={look.color}
-              numberOfLines={1}
+              strong
+              color={cancelled ? "onStatusDanger" : changed ? "onStatusWarning" : "textMuted"}
             >
-              {line?.text ?? ""}
+              {line.text}
             </Text>
           </View>
         </View>
-      </View>
-    </>
+      ) : null}
+      <Text variant="caption" tone="muted">
+        {cardDate(event.date, today)}
+      </Text>
+      {full && !cancelled ? (
+        <Text variant="caption" tone="muted">
+          {full.location}
+        </Text>
+      ) : null}
+    </View>
   );
-  const box = [styles.card, { height }];
-  if (!onPress)
-    return (
-      <View style={box} testID={testID}>
-        {content}
-      </View>
-    );
+  const content = (
+    <View
+      style={[styles.card, stacked && styles.stack]}
+      onLayout={(e) => onHeight?.(e.nativeEvent.layout.height)}
+      {...(onPress ? null : { testID })}
+    >
+      {stacked ? (
+        <>
+          <View style={styles.head}>
+            {tile}
+            {marks}
+          </View>
+          {words}
+        </>
+      ) : (
+        <>
+          {tile}
+          {words}
+          {marks}
+        </>
+      )}
+    </View>
+  );
+  if (!onPress) return content;
   return (
     <Tappable
       label={cardSpoken(event)}
@@ -176,22 +204,27 @@ export function EventCard({
       onLongPress={onLongPress}
       testID={testID}
     >
-      <View style={box}>{content}</View>
+      {content}
     </Tappable>
   );
 }
 
-/** Where a card was, when its event is deleted while the room is open: the same height, so nothing moves (036 A2). */
-export function EventGone({ postId, text }: { postId: string; text: string }) {
+/** Where a card was, when its event is deleted while the room is open: at least its height, so nothing moves (036 A2). */
+export function EventGone({
+  postId,
+  text,
+  height,
+}: {
+  postId: string;
+  text: string;
+  height: number;
+}) {
   const styles = useStyles();
-  const { compact, height } = useCard();
   return (
-    <View style={[styles.card, { height }]} testID={`chat-event-gone-${postId}`}>
-      <View style={styles.grow}>
-        <Text variant="caption" tone="muted" numberOfLines={compact ? 1 : 2}>
-          {compact ? EVENT_CARD.goneShort : text}
-        </Text>
-      </View>
+    <View style={[styles.gone, { minHeight: height }]} testID={`chat-event-gone-${postId}`}>
+      <Text variant="caption" tone="muted">
+        {text}
+      </Text>
     </View>
   );
 }

@@ -1,4 +1,5 @@
 import { daySeparator } from "@sm/domain";
+import { home } from "@sm/theme";
 import { type ComponentRef, type ReactNode, useEffect, useRef } from "react";
 import { type LayoutChangeEvent, ScrollView, View } from "react-native";
 import { Button, makeStyles, Text } from "@/ui";
@@ -15,15 +16,8 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space.md,
     gap: t.space.xs,
   },
-  day: {
-    alignSelf: "center" as const,
-    marginVertical: t.space.sm,
-    paddingHorizontal: t.space.md,
-    paddingVertical: t.space.xs,
-    borderRadius: t.radius.full,
-    backgroundColor: t.color.statusNeutral,
-  },
-  // Ink, not a child's blue: colour here belongs to the children (035).
+  day: { alignSelf: "center" as const, marginVertical: t.space.sm },
+  // The primary blue of a count (118a).
   divider: {
     alignSelf: "center" as const,
     marginVertical: t.space.sm,
@@ -32,7 +26,14 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.full,
     backgroundColor: t.color.accent,
   },
-  empty: { paddingVertical: t.space.xl },
+  empty: {
+    marginVertical: "auto" as const,
+    padding: t.space.xl,
+    borderRadius: home.radius.card,
+    borderWidth: t.size.hairline,
+    borderColor: home.color.cardLine,
+    backgroundColor: t.color.surface,
+  },
   below: { position: "absolute" as const, bottom: t.space.md, alignSelf: "center" as const },
   frame: { flex: 1 },
 }));
@@ -69,7 +70,6 @@ export function PostList({
   onNewer,
   empty,
   emptyRef,
-  topInset = 0,
 }: {
   rows: ListRow[];
   today: string;
@@ -85,8 +85,6 @@ export function PostList({
   empty: boolean;
   /** The empty sentence's node: the focus target of a room with no posts. */
   emptyRef: (node: unknown) => void;
-  /** Kept clear at the top for what is pinned over the list (the Next strip, 035). */
-  topInset?: number;
 }) {
   const styles = useStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -102,16 +100,13 @@ export function PostList({
     // The row's own y is under the divider (which is a sibling above it): scroll to the divider when there is one.
     const target = y === undefined ? undefined : (ys.current.get("divider") ?? y);
     if (target === undefined) scroll.current?.scrollToEnd({ animated: false });
-    else scroll.current?.scrollTo({ y: Math.max(0, target - topInset), animated: false });
+    else scroll.current?.scrollTo({ y: Math.max(0, target), animated: false });
   };
 
-  const inset = useRef(topInset);
-  inset.current = topInset;
   useEffect(() => {
     if (!scrollRequest) return;
     const y = ys.current.get(`post:${scrollRequest.id}`);
-    if (y !== undefined)
-      scroll.current?.scrollTo({ y: Math.max(0, y - inset.current), animated: true });
+    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(0, y), animated: true });
   }, [scrollRequest]);
 
   const layout = (key: string) => (e: LayoutChangeEvent) => {
@@ -124,7 +119,7 @@ export function PostList({
         ref={scroll}
         style={styles.scroll}
         testID="chat-posts"
-        contentContainerStyle={[styles.content, topInset > 0 && { paddingTop: topInset }]}
+        contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={100}
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
@@ -151,9 +146,11 @@ export function PostList({
           />
         ) : null}
         {empty ? (
-          <Text ref={emptyRef} tone="muted" testID="chat-room-empty">
-            {ROOM.empty}
-          </Text>
+          <View style={styles.empty}>
+            <Text ref={emptyRef} tone="muted" align="center" testID="chat-room-empty">
+              {ROOM.empty}
+            </Text>
+          </View>
         ) : null}
         {rows.map((r) => {
           if (r.kind === "day")
@@ -162,7 +159,7 @@ export function PostList({
                 <Text
                   variant="caption"
                   strong
-                  color="onStatusNeutral"
+                  tone="muted"
                   accessibilityRole="header"
                   testID={`chat-day-${r.date}`}
                 >

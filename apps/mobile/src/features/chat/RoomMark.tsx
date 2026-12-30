@@ -13,7 +13,16 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /** What stands for a room (035): the marks of the adult's children on the team, overlapping, else a group icon. Decoration: the row or header says the names. */
-export function RoomMark({ kids, size }: { kids: readonly TeamKid[]; size: number }) {
+export function RoomMark({
+  kids,
+  size,
+  shaped = false,
+}: {
+  kids: readonly TeamKid[];
+  size: number;
+  /** A shape per child, as in the new look (118a); the Chat list is not there yet. */
+  shaped?: boolean;
+}) {
   const styles = useStyles();
   return (
     <View
@@ -29,7 +38,7 @@ export function RoomMark({ kids, size }: { kids: readonly TeamKid[]; size: numbe
       ) : (
         kids.map((k, i) => (
           <View key={k.id} style={{ marginLeft: i === 0 ? 0 : -Math.round(size / 3) }}>
-            <ChildMark name={k.name} colorSlot={k.colorSlot} size={size} />
+            <ChildMark name={k.name} colorSlot={k.colorSlot} size={size} shaped={shaped} />
           </View>
         ))
       )}

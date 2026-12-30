@@ -38,9 +38,9 @@ tags: [chat]
 - assertVisible:
     id: chat-text-.*
     text: "Thursday's practice moves to Field 4"
+# 118a: your own message shows only its time, no name or tag.
 - assertVisible:
-    id: chat-tag-.*
-    text: "Head coach"
+    id: chat-bubble-.*
 - assertNotVisible:
     id: chat-room-empty
 # RUNNER: via the API: Luis's post is in the room once (POST_ID is its id) and Rob's badge shows 1 unread.

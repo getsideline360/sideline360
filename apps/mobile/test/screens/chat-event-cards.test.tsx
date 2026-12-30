@@ -1,7 +1,7 @@
 /**
  * 036: the event card under a message. A2 (none without an event; the line left when it is deleted while the room is open), A3 (an open
- * room updates), A5 (the card opens the event as the Next strip does, and Reply returns to the same room, tagged), Out of scope (an admin
- * who is neither a parent nor a coach cannot open it). The card's event (EV 4) is not the strip's next one (EV 1).
+ * room updates), A5 (the card opens the event, and Reply returns to the same room, tagged), Out of scope (an admin
+ * who is neither a parent nor a coach cannot open it). The card's event (EV 4) is not the team's next one (EV 1).
  */
 import { describe, expect, it } from "@jest/globals";
 import type { ChatPost } from "@sm/contracts";
@@ -210,5 +210,31 @@ describe("[036 review] a room that stays open", () => {
     await socket.latest().receive({ t: "changed", teamId: CH.navy });
     await r.settle();
     expect(textOf(r.byTestId(GONE))).not.toMatch(/removed/i);
+  });
+});
+
+describe("[118a A3] what the card shows by state", () => {
+  const shows = async (over: Partial<NonNullable<ChatPost["event"]>>) => {
+    const api = world();
+    api.chat.change(CH.navy, PID(1), { event: { ...event, ...over } });
+    const r = await open(api);
+    return { r, said: textOf(r.byTestId(CARD)) };
+  };
+
+  it("the place and the reader's child's mark; a changed one says so too", async () => {
+    const { r, said } = await shows({ changed: true });
+    expect(said).toMatch(/changed/i);
+    expect(said).toContain(event.location);
+    const mark = r.view.queryByTestId(`${CARD}-mark-${FID.c1}`, { includeHiddenElements: true });
+    expect(mark).not.toBeNull();
+  });
+
+  it("a cancelled one: the reason, and no place", async () => {
+    const { said } = await shows({
+      cancelled: true,
+      cancel: { reason: "lightning", reasonText: null, afterPost: false },
+    });
+    expect(said).toMatch(/cancelled.*lightning/i);
+    expect(said).not.toContain(event.location);
   });
 });

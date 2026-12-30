@@ -1,3 +1,4 @@
+import { home } from "@sm/theme";
 import type { ComponentRef } from "react";
 import { View } from "react-native";
 import { makeStyles, Text } from "@/ui";
@@ -8,10 +9,10 @@ const useStyles = makeStyles((t) => ({
     marginHorizontal: t.space.lg,
     marginTop: t.space.sm,
     padding: t.space.md,
-    borderRadius: t.radius.md,
+    borderRadius: home.radius.card,
     borderWidth: t.size.hairline,
-    borderColor: t.color.border,
-    backgroundColor: t.color.surfaceRaised,
+    borderColor: home.color.cardLine,
+    backgroundColor: t.color.surface,
   },
 }));
 

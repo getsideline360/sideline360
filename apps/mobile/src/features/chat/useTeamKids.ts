@@ -29,12 +29,12 @@ export function kidsByTeam(
 /**
  * The adult's own children on each team (035 A1): only ever their own, and only on their own screen (chat never says whose parent
  * someone is). From each child's teams, so a team with nothing coming up is there too. A failed read leaves the group icon.
- * `every`: read the teams again this often (ms), for a room that stays open.
  */
-export function useTeamKids(
-  enabled: boolean,
-  every: number | false = false,
-): { kids: Map<string, TeamKid[]>; refetch: () => void } {
+export function useTeamKids(enabled: boolean): {
+  kids: Map<string, TeamKid[]>;
+  /** Reads the teams again, for a room that comes back into view. */
+  refetch: () => void;
+} {
   const children = useQuery({ queryKey: queryKeys.children, queryFn: api.listChildren, enabled });
   const list = children.data?.children ?? [];
   const teams = useQueries({
@@ -43,7 +43,6 @@ export function useTeamKids(
       queryFn: () => scheduleApi.childSchedules(k.id),
       enabled,
       retry: retryTransient,
-      refetchInterval: every,
     })),
   });
   return {

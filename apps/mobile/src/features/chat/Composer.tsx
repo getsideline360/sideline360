@@ -5,12 +5,13 @@ import {
   chatLength,
   normalizeChatText,
 } from "@sm/contracts";
+import { home } from "@sm/theme";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { focusNode } from "@/a11y/focus";
 import { AlertText } from "@/features/common/errors";
-import { Button, Glass, IconButton, MessageField, makeStyles, Text, useTheme } from "@/ui";
+import { Button, IconButton, MessageField, makeStyles, Text } from "@/ui";
 import type { ChatPeopleData } from "./chatApi";
 import { getDraft, setDraft } from "./drafts";
 import { chatErrorMessage } from "./errors";
@@ -20,9 +21,11 @@ import { COMPOSER } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   wrap: {
-    gap: t.space.sm,
-    paddingHorizontal: t.space.lg,
+    paddingHorizontal: t.space.md,
     paddingVertical: t.space.sm,
+    borderTopWidth: t.size.hairline,
+    borderTopColor: home.color.cardLine,
+    backgroundColor: t.color.surface,
   },
   inner: {
     width: "100%" as const,
@@ -46,7 +49,14 @@ const useStyles = makeStyles((t) => ({
     flexDirection: "row" as const,
     alignItems: "flex-end" as const,
     gap: t.space.sm,
-    padding: t.space.xs,
+  },
+  field: {
+    flex: 1,
+    flexDirection: "row" as const,
+    borderRadius: t.radius.sheet,
+    borderWidth: t.size.hairline,
+    borderColor: t.color.border,
+    paddingHorizontal: t.space.xs,
   },
 }));
 
@@ -107,7 +117,6 @@ export function Composer({
   eventTag?: { label: string; onRemove: () => void } | null;
 }) {
   const styles = useStyles();
-  const theme = useTheme();
   const [text, setTextState] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -295,8 +304,8 @@ export function Composer({
             {tooLong ? COMPOSER.tooLong : COMPOSER.left(CHAT_TEXT_MAX - length)}
           </Text>
         ) : null}
-        <Glass radius={theme.radius.sheet}>
-          <View style={styles.row}>
+        <View style={styles.row}>
+          <View style={styles.field}>
             <MessageField
               bare
               ref={(node) => {
@@ -307,18 +316,18 @@ export function Composer({
               placeholder={COMPOSER.placeholder}
               testID="chat-composer"
             />
-            {editing ? null : (
-              <IconButton
-                icon="send"
-                look="filled"
-                label={COMPOSER.send}
-                onPress={send}
-                disabled={!canSubmit}
-                testID="chat-send"
-              />
-            )}
           </View>
-        </Glass>
+          {editing ? null : (
+            <IconButton
+              icon="send"
+              look="filled"
+              label={COMPOSER.send}
+              onPress={send}
+              disabled={!canSubmit}
+              testID="chat-send"
+            />
+          )}
+        </View>
       </View>
     </View>
   );
