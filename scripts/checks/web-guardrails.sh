@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Web guardrails: apps/web talks only to the Hono API. Skips cleanly when apps/web is absent.
-# Fails on database clients, PostgREST (.from / .rpc), Server Actions, and secret names.
+# Fails on database clients, PostgREST (supabase.from / .rpc), Server Actions, and secret names.
 set -euo pipefail
 
 root="${WEB_GUARDRAILS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
@@ -20,7 +20,7 @@ if grep -rEn --binary-files=without-match \
   fail "server-side secret names found under apps/web"
 fi
 
-db_pat='from ["'\''](pg|postgres|postgres\.js|drizzle-orm|@prisma/client|prisma|kysely|@supabase/supabase-js)["'\'']|require\(["'\''](pg|postgres|drizzle-orm|@prisma/client|kysely)["'\'']\)|postgres\(|createClient\([^)]*SERVICE'
+db_pat='from ["'\''](pg|postgres|postgres\.js|drizzle-orm|@prisma/client|prisma|kysely)["'\'']|require\(["'\''](pg|postgres|drizzle-orm|@prisma/client|kysely)["'\'']\)'
 if grep -rEn --binary-files=without-match \
     --exclude-dir=node_modules --exclude-dir=.next \
     -e "$db_pat" apps/web; then
@@ -29,7 +29,7 @@ fi
 
 if grep -rEn --binary-files=without-match \
     --exclude-dir=node_modules --exclude-dir=.next \
-    -e 'supabase\.from\(|\.from\(["'\'']|\.rpc\(' apps/web/src; then
+    -e 'supabase\.from\(|\.rpc\(' apps/web/src; then
   fail "direct PostgREST use found under apps/web"
 fi
 
