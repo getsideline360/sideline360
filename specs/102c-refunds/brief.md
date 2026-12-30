@@ -4,21 +4,21 @@
 
 **Card:** #2. Spec folder `specs/102c-refunds`. Index: `specs/102-registration-checkout/brief.md`.
 
-**This branch:** brief only. No application code, no migration, no tests. This brief is approved before any build.
+**Status:** not ready to build until counsel answers. No application code, no migration, no tests.
 
 **Depends on:** `specs/102a-pay-in-full/brief.md`. Installment cancel after a refund also depends on `specs/102b-installments/brief.md`. Web-only refunds depend on #61 (ADR 0035) being accepted. This brief does not edit `docs/adr/`.
 
 ## What and why
 
-An Org Admin of that club may refund a paid registration charge. A refund for one child returns that child's share of a shared charge. Keeping the processing fee on a refund is waiting on counsel and stays behind a server gate, off by default.
+An Org Admin of that club may refund a paid registration charge after counsel clears the refund gate. Until then, the app offers no card refund. A club that must refund uses Stripe's own dashboard. A refund for one child returns that child's share of a shared charge. Keeping the processing fee on a refund is waiting on counsel and stays behind a server gate, off by default.
 
 ## Done when
 
 These are the later implementation checks. This brief does not do them.
 
-- A1. An Org Admin of that club may issue a full or partial refund. Coach, Team Manager, Parent, and League Admin cannot. Another club cannot refund or read the payment.
+- A1. After the counsel gate is cleared, an Org Admin of that club may issue a full or partial refund. Coach, Team Manager, Parent, and League Admin cannot. Another club cannot refund or read the payment. While the gate is off, A3 applies.
 - A2. Refund writes require a valid `Idempotency-Key`. A missing or invalid key returns 422 `validation_failed` and makes no Stripe call. The refund write is `POST /v1/admin/orgs/:orgId/payments/:paymentId/refunds`. The eligibility read does not take `Idempotency-Key`. A repeated refund with the same key returns the original result and does not refund twice.
-- A3. Keeping the processing fee on a refund is waiting on counsel. A server gate, off by default, controls that rule. While the gate is off, a refund that would keep a processing fee is refused, and an attempt to turn the gate on is refused. This brief states no legal conclusion.
+- A3. No card refunds in the app yet. Keeping the processing fee on a refund is waiting on counsel. A server gate, off by default, controls card refunds in the app. While the gate is off, the refund write is refused for every card refund, not only for ones that would keep a fee, and an attempt to turn the gate on is refused. The admin sees a short "refunds aren't available yet" state, not an error. A club that must refund uses Stripe's own dashboard. The webhook still records a refund made in Stripe's dashboard, as ADR 0024 already requires, including freeing the place on a full refund. This brief states no legal conclusion.
 - A4. When the gate is cleared, a refund returns what was paid on that charge, minus that charge's processing fee. The Sponsor a kid contribution is never refunded. Refunds never return the agreed application fee. The server omits `refund_application_fee`. A client field that tries to change this returns 422 `validation_failed`. This holds even while fee pass-through is off.
 - A5. A refund for one child returns that child's share of the shared charge. The processing fee kept is pro-rated by that child's share, with any odd cent on the first child, matching the installment rule. That child's part of installment 2 is canceled, and installment 2 is reduced for the others. The Sponsor a kid contribution stays never refunded. The agreed application fee is never refunded.
 - A6. Refundable is computed on the server from the saved charge record, after earlier completed and pending refunds. A request above that amount returns 422 `refund_exceeds_refundable` with `refundableCents`, without calling Stripe. A missing, zero, negative, or non-integer amount returns 422 `validation_failed`. If the charge's actual fees cannot yet be read, the server returns 409 `payment_processing`.
@@ -54,8 +54,8 @@ The later implementation, after approval:
 
 Set 31 rev 1.4.1. Placeholders fill from server-provided values. Mockup text after "Example data." is not UI.
 
-**Admin refunds.** Org Admin only.
-- Refund drawer, full and partial.
+**Admin refunds.** Org Admin only. While the counsel gate is off, the admin sees "refunds aren't available yet". That state is not an error, and Confirm is not offered.
+- Refund drawer, full and partial, only after the gate is cleared.
 - Confirm full refund on an installment plan (f07, f28): the A9 line items and rule lines. f07 also shows the A9 summary lines.
 - Confirm partial refund (f08, f19): the A9 line items that apply. f19 also shows the A9 summary lines.
 - Over-cap, in flight, 10-second fallback, 409 `payment_processing`, dirty close, pending, failed, completed.
@@ -77,7 +77,7 @@ Set 31 rev 1.4.1. Placeholders fill from server-provided values. Mockup text aft
 
 **Approach.** Org Admin of that club only. Compute refundable on the server. For a shared charge, refund one child's share and pro-rate the processing fee kept, odd cent on the first child.
 
-**Counsel gate.** Default off, the same way 102a A9 gates fee pass-through. While off, a refund that would keep a processing fee is refused. This brief states no legal conclusion.
+**Counsel gate.** Default off, the same way 102a A9 gates fee pass-through. While off, every card refund write is refused. The admin sees "refunds aren't available yet", not an error. A club that must refund uses Stripe's own dashboard. The webhook still records that dashboard refund, including freeing the place on a full refund. This brief states no legal conclusion. The build waits until counsel answers.
 
 **Multi-child refund.** One child's share is returned. That child's part of installment 2 is canceled. Installment 2 is reduced for the others. Sponsor contribution never refunded. Application fee never refunded.
 
@@ -97,7 +97,7 @@ Set 31 rev 1.4.1. Placeholders fill from server-provided values. Mockup text aft
 A separate agent writes these before any refund code or migration. Two clubs, two families, two guardians. Tests assert behaviour, not wording or layout.
 
 1. **Idempotency.** Missing `Idempotency-Key` on `POST /v1/admin/orgs/:orgId/payments/:paymentId/refunds`: 422, no Stripe call. Replay of the same key does not refund twice.
-2. **Counsel gate off.** Default is off. A refund that would keep a processing fee is refused. Turning the gate on is refused.
+2. **Counsel gate off.** Default is off. Every card refund write is refused, including a refund that would keep a processing fee and one that would not. No Stripe refund call is made. The admin sees "refunds aren't available yet", not an error. Turning the gate on is refused. A refund made in Stripe's dashboard is recorded by the webhook. A full dashboard refund frees the place.
 3. **Refund amount, when the gate is cleared.** A refund returns what was paid on that charge, minus that charge's processing fee. The Sponsor a kid contribution is never refunded. `refund_application_fee` is not sent. A request above refundable returns 422 `refund_exceeds_refundable` with `refundableCents` and makes no Stripe call.
 4. **Full refund.** A full refund after installment 1 cancels unpaid installment 2, removes the child from the roster, frees the division place, and drops capacity usage by one. A later scheduler run, retry, or pay-link does not charge a canceled installment. Duplicate refund events do not refund twice.
 5. **One child on a shared charge.** A refund for one child returns that child's share. The processing fee kept is pro-rated by that child's share, with any odd cent on the first child. That child's part of installment 2 is canceled, and installment 2 is reduced for the others. The Sponsor a kid contribution is never refunded. The agreed application fee is never refunded.
@@ -107,7 +107,7 @@ A separate agent writes these before any refund code or migration. Two clubs, tw
 
 ### Security review
 
-The implementation review checks: the counsel gate stays off until cleared; refunds cannot exceed the server cap; a one-child refund returns only that child's share; the processing fee kept is pro-rated with any odd cent on the first child; the Sponsor a kid contribution is never refunded; the agreed application fee is never refunded; a 409 on refund does not auto-retry; a full refund removes the child and frees the place; installment 2 cannot be charged after that child's full refund; only an Org Admin of that club can refund; two-club denial; RLS and the persona matrix on every new table. Stripe stays in test mode.
+The implementation review checks: the counsel gate stays off until cleared; while it is off, every card refund write is refused and the admin sees "refunds aren't available yet"; a dashboard refund is still recorded by the webhook, including freeing the place on a full refund; refunds cannot exceed the server cap; a one-child refund returns only that child's share; the processing fee kept is pro-rated with any odd cent on the first child; the Sponsor a kid contribution is never refunded; the agreed application fee is never refunded; a 409 on refund does not auto-retry; a full refund removes the child and frees the place; installment 2 cannot be charged after that child's full refund; only an Org Admin of that club can refund; two-club denial; RLS and the persona matrix on every new table. Stripe stays in test mode.
 
 ### `scripts/verify` plan
 
@@ -116,7 +116,7 @@ The implementation review checks: the counsel gate stays off until cleared; refu
 
 ## Open questions
 
-- Keeping the processing fee on refunds is waiting on counsel. The gate stays off.
+- Counsel has not cleared card refunds in the app, or keeping the processing fee on a refund. The gate stays off, and this brief is not ready to build.
 - Web-only refunds wait on #61 (ADR 0035) being accepted.
 
 ---

@@ -37,7 +37,7 @@ These are the later implementation checks. This brief does not do them.
 - A14. After Pay, the client polls that same attempt's status: every 2 seconds for 20 seconds, then every 5 seconds up to 2 minutes, and again on tab focus or reconnect. Every poll reads the same attempt and sends no new `Idempotency-Key`. Polling is read-only. The status read is scoped to the paying guardian and to linked guardians of the checkout. Another club, or a caller who is not a linked guardian of the checkout, gets 404 `not_found`.
 - A15. If the attempt is still unresolved after 2 minutes, it stays `processing` and the hold stays held. Automatic polling stops. Check status remains and reads the same attempt. The Stripe webhook settles it. A reconciliation job queries Stripe for any attempt still `processing` after 15 minutes. When it settles, the paying guardian gets the receipt, or a "you were not charged" email. Pay is offered again only after the attempt is settled as not charged. A failed status read, going offline, or reaching 2 or 15 minutes never enables Pay.
 - A16. One checkout may cover more than one child. Each child has a register or waitlist intent. The response returns a result for each child. One Pay action uses one `Idempotency-Key` for the whole checkout. Only register items take a hold or a charge. A waitlisted child creates no payment. A full division never blocks a sibling. The response is a 200 with a per-child result: the full child is marked "full, contact the club", and the same Pay goes ahead for the others.
-- A17. **Decision dated 2026-12-29.** If every child is in a full division, the response is still a 200 with each child marked "full, contact the club", no Stripe call is made, and nothing is charged.
+- A17. **Proposal.** If every child is in a full division, the response is still a 200 with each child marked "full, contact the club", no Stripe call is made, and nothing is charged.
 - A18. If a club extra sells out at Pay, checkout create runs the quantity-limit update in the same transaction. If that update fails, the server returns 409 `club_extra_sold_out` with the item id and refreshed totals, creates no charge, and the screen shows the sold-out-on-Pay state. Spec 160 owns extras.
 - A19. After approval: tests first by a separate agent, then the build, a security review, and one full `scripts/verify`.
 
@@ -45,7 +45,7 @@ These are the later implementation checks. This brief does not do them.
 
 - Installments, saved cards, and automatic installment 2: `specs/102b-installments/brief.md`.
 - Refunds: `specs/102c-refunds/brief.md`.
-- Discount-code setup: `specs/102d-discount-code-setup/brief.md`. Applying a stored code at checkout waits on 102d.
+- Discount-code setup: `specs/102d-discount-code-setup/brief.md`. Spec 164 redeems a stored code at checkout.
 - Club extras screens, custom-name validation, sponsor amounts, sign-ups columns, CSV export, and deactivate-versus-delete: spec 160.
 - The admin registrations list, document review, and waitlist join or offer flows.
 - Turning on live Stripe. That is card #26.
@@ -131,7 +131,7 @@ A separate agent writes these before any payment code or migration. Two clubs, t
 10. **Webhooks.** Bad signature refused. Replay of a seen event changes nothing. Reordered events leave the stored state equal to Stripe's current state.
 11. **Polling.** Status polls never create a second PaymentIntent and never send a new `Idempotency-Key`. The hold survives past expiry while the attempt is `processing`. Reconciliation settles an attempt still `processing` after 15 minutes.
 12. **Multi-child.** One checkout with two children uses one `Idempotency-Key` and returns a result per child. A waitlist item creates no charge. A full division never blocks a sibling. The response is a 200 with a per-child result: the full child is marked "full, contact the club", and the same Pay goes ahead for the others. A guardian who is not linked to every covered child gets 404 `not_found`.
-13. **All children full.** **Decision dated 2026-12-29.** If every child is in a full division, the response is still a 200 with each child marked "full, contact the club", no Stripe call is made, and nothing is charged. The test asserts no Stripe call is made.
+13. **All children full.** **Proposal.** If every child is in a full division, the response is still a 200 with each child marked "full, contact the club", no Stripe call is made, and nothing is charged. The test asserts no Stripe call is made.
 14. **Sold out at Pay.** Two checkouts racing for the last unit of an extra: one succeeds, the other gets 409 `club_extra_sold_out`, and no PaymentIntent is created for the loser.
 
 ### Security review
@@ -145,6 +145,7 @@ The implementation review checks: direct charges only; the agreed application fe
 
 ## Open questions
 
+- A17 and test 13: if every child is in a full division, the response is still a 200 with each child marked "full, contact the club", no Stripe call is made, and nothing is charged. This is a proposal, not a settled rule.
 - The ADR 0024 amendment must land before this build.
 
 ---

@@ -34,7 +34,7 @@ These are the later implementation checks. This brief does not do them.
 
 - Pay in full and the checkout hold: `specs/102a-pay-in-full/brief.md`.
 - Refunds, including canceling installment 2 after a refund: `specs/102c-refunds/brief.md`.
-- Discount-code setup: `specs/102d-discount-code-setup/brief.md`.
+- Discount-code setup: `specs/102d-discount-code-setup/brief.md`. Spec 164 redeems a stored code at checkout.
 - Club extras and sponsor amounts: spec 160. Extras and sponsor amounts, when that brief lands, are charged in full with installment 1.
 - Changing `docs/adr/` or `docs/rules.md`.
 - Live Stripe (card #26).
@@ -132,5 +132,5 @@ None yet.
 
 - Pay in full and holds: `specs/102a-pay-in-full/brief.md`.
 - Refunds: `specs/102c-refunds/brief.md`.
-- Discount-code setup: `specs/102d-discount-code-setup/brief.md`.
+- Discount-code setup: `specs/102d-discount-code-setup/brief.md`. Spec 164 redeems a stored code.
 - ADR 0024 wording, in a separate owner-approved ADR change.

@@ -12,10 +12,10 @@
 |---|---|---|
 | 102a | `specs/102a-pay-in-full/brief.md` | Pay in full, US-card check, 30-minute checkout hold, checkout-hold tables |
 | 102b | `specs/102b-installments/brief.md` | Two installments, saved card, automatic installment 2 behind a counsel gate |
-| 102c | `specs/102c-refunds/brief.md` | Org-admin refunds, including one child on a shared charge |
+| 102c | `specs/102c-refunds/brief.md` | Org-admin refunds, including one child on a shared charge. Not ready to build until counsel answers. |
 | 102d | `specs/102d-discount-code-setup/brief.md` | An admin creates and stores discount codes: table and admin API |
 
-Each lettered brief has its own test list, security review, and full `scripts/verify`. Build order: ADR 0024 amendment first, then 102a, then 102b and 102d, then 102c. 102d can be reviewed on its own; checkout applies a stored code only after 102d exists.
+Each lettered brief has its own test list, security review, and full `scripts/verify`. Build order: ADR 0024 amendment first, then 102a, then 102b and 102d. 102c waits until counsel answers. 102d can be reviewed on its own. Spec 164 redeems a stored code at checkout.
 
 ## Shared rules
 
