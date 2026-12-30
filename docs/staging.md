@@ -8,6 +8,7 @@ What runs where:
 |---|---|---|
 | Database and sign-in | Supabase project `sideline360-staging` (us-west-2, Oregon) | steps 2 to 4 |
 | The API | Render web service, built from the `Dockerfile`, blueprint `render.yaml` | step 5 |
+| The web app | Render web service `sideline360-staging-web`, managed in the dashboard (not in the blueprint) | the web section after step 5 |
 | Card payments | Stripe sandbox (test mode) | step 6 |
 | Demo data | the seed command | step 7 |
 | The iPhone app | EAS build, TestFlight | steps 8 to 10 |
@@ -128,9 +129,20 @@ Another read-only look: `pnpm exec supabase config diff`. It does not compare th
    - `APPLE_TEAM_ID`: the co-member's 10 character team id (Apple Developer, Membership details);
    - the Stripe keys from step 4. For the two webhook secrets put a placeholder (`whsec_placeholder_placeholder_1`) now; step 6 replaces them. The API will not start with them missing;
    - the address fields (`LINKS_HOST`, `STRIPE_RETURN_BASE_URL`): you do not know the address until the service exists. Put `x.invalid` and `https://x.invalid`, let it deploy (it may fail its first health check, that is fine), read the real address at the top of the service page (`https://<name>.onrender.com`), then edit those two to the real host (host only for the first, with `https://` for the second) and save. The `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_ORIGINS` and `MFA_TOTP_ISSUER` variables are no longer read (026); delete them if they are set. Render redeploys.
+   - `WEB_ORIGINS`: on staging, `https://sideline360-staging-web.onrender.com` (the browser origin of the dashboard web app). Empty means no browser origin can call the API.
 4. Open `https://<name>.onrender.com/healthz`. It answers `{"ok":true,"db":"ok"}`. Open `https://<name>.onrender.com/.well-known/apple-app-site-association`: it shows your team id and `com.sideline360.app.beta`.
 
 The Blueprint sets `NODE_ENV=production` and `DEPLOY_ENV=staging`. That is the closest to real: every production rule stays on (https links, no HS256 secret, Stripe required, `LINKS_FORM=https`) except two, which `DEPLOY_ENV=staging` changes: fake push is allowed and no Expo token is needed (no push on this Apple account), and **Stripe test keys are required** instead of live keys (so staging cannot move real money). See `apps/api/src/config.ts` and `apps/api/test/unit/config-staging.test.ts`.
+
+### Staging web app (dashboard, not the blueprint)
+
+The staging web app already runs as Render service `sideline360-staging-web` at https://sideline360-staging-web.onrender.com. It is managed in the dashboard and is **not** listed in `render.yaml`: adding it to the blueprint could make a sync create a second service. Changing that service, or setting `WEB_ORIGINS` in the dashboard, is the owner's step.
+
+Settings on that service, for reference: Node runtime, region Oregon, starter plan, branch `main`, auto-deploy on, PR previews off. Build command: `corepack enable && pnpm install --frozen-lockfile && pnpm --filter @sm/web build`. Start command: `pnpm --filter @sm/web start`. Environment names: `PORT=3000`, `NODE_ENV=production`, `NODE_VERSION=22`, `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. `deploy/staging/web.env.example` lists the public names with no values.
+
+`NEXT_PUBLIC_*` values are built into the bundle, so changing one needs a redeploy. `NEXT_PUBLIC_DEV_SESSION` is never set on this service.
+
+On the API, set `WEB_ORIGINS` to `https://sideline360-staging-web.onrender.com`. CORS lets that origin read API responses in the browser; it does not replace sign-in. The API still requires a bearer token on every real request.
 
 ### Moving the API to Oregon
 

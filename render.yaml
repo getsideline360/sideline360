@@ -65,3 +65,6 @@ services:
         sync: false
       - key: STRIPE_ACCOUNTS_WEBHOOK_SECRET
         sync: false
+      # Comma-separated exact browser origins (scheme://host[:port]). Empty: no cross-site access.
+      - key: WEB_ORIGINS
+        sync: false

@@ -39,6 +39,8 @@ const Env = z.object({
   STRIPE_WEBHOOK_SECRET: text.optional(),
   STRIPE_ACCOUNTS_WEBHOOK_SECRET: text.optional(),
   STRIPE_RETURN_BASE_URL: url.optional(),
+  // Comma-separated exact browser origins. Empty or unset: no cross-site access.
+  WEB_ORIGINS: z.string().optional(),
 });
 
 export interface Config {
@@ -80,6 +82,52 @@ export interface Config {
   stripeAccountsWebhookSecret: string | undefined;
   /** Where Stripe's return and refresh pages live; the 302s to the app scheme are served from here. Default `https://${LINKS_HOST}`. */
   stripeReturnBaseUrl: string;
+  /** Exact browser origins allowed to call the API. Empty: no CORS headers. */
+  webOrigins: string[];
+}
+
+/**
+ * Parse `WEB_ORIGINS`: comma-separated, trimmed, empty entries dropped. Each value must be an origin
+ * (`scheme://host[:port]`, optional trailing slash only). Wildcards, paths, and non-http(s) schemes fail.
+ * Production (`NODE_ENV=production`, including staging) accepts `https:` only. Problems name the variable, never a value.
+ */
+export function parseWebOrigins(
+  raw: string | undefined,
+  productionLike: boolean,
+  problems: string[],
+): string[] {
+  if (raw === undefined) return [];
+  const origins: string[] = [];
+  const seen = new Set<string>();
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim();
+    if (trimmed === "") continue;
+    if (trimmed.includes("*") || !URL.canParse(trimmed)) {
+      problems.push("WEB_ORIGINS is invalid");
+      return [];
+    }
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      parsed.search !== "" ||
+      parsed.hash !== "" ||
+      (parsed.pathname !== "/" && parsed.pathname !== "")
+    ) {
+      problems.push("WEB_ORIGINS is invalid");
+      return [];
+    }
+    if (productionLike && parsed.protocol !== "https:") {
+      problems.push("WEB_ORIGINS must be https in production");
+      return [];
+    }
+    if (!seen.has(parsed.origin)) {
+      seen.add(parsed.origin);
+      origins.push(parsed.origin);
+    }
+  }
+  return origins;
 }
 
 export class ConfigError extends Error {
@@ -158,6 +206,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
         `STRIPE_SECRET_KEY must be a ${want} key in ${staging ? "staging" : "production"}`,
       );
   }
+  const webOrigins = parseWebOrigins(cleaned.WEB_ORIGINS, e.NODE_ENV === "production", problems);
   if (problems.length > 0) throw new ConfigError(problems);
   const fake = e.STRIPE_MODE === "fake";
 
@@ -192,5 +241,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     stripeAccountsWebhookSecret:
       e.STRIPE_ACCOUNTS_WEBHOOK_SECRET ?? (fake ? "whsec_sm_fake_accounts" : undefined),
     stripeReturnBaseUrl: returnBase,
+    webOrigins,
   };
 }
