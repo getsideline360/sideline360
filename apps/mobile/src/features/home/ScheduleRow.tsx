@@ -61,6 +61,7 @@ export function ScheduleRow({
   onPress,
   rowRef,
   testID,
+  answers = true,
 }: {
   event: FamilyEvent;
   /** False for a family with one child: there is nobody to tell apart. */
@@ -69,6 +70,8 @@ export function ScheduleRow({
   onPress: () => void;
   rowRef: (node: unknown) => void;
   testID: string;
+  /** False on Month's day rows: the Going / Not going bar is on the list only for now (146, out of scope). */
+  answers?: boolean;
 }) {
   const styles = useStyles();
   const card = useHomeCardStyles();
@@ -104,11 +107,9 @@ export function ScheduleRow({
       </Text>
     </View>
   );
-  const inBar = !cancelled && event.children.length > 1;
+  const inBar = answers && !cancelled && event.children.length > 1;
   const childMarks =
-    marks && !inBar ? (
-      <ChildMarks event={event} slots={slots} size={home.size.mark} shaped grows />
-    ) : null;
+    marks && !inBar ? <ChildMarks event={event} slots={slots} size={home.size.mark} grows /> : null;
   const words = (
     <View style={stacked ? styles.textStacked : styles.text}>
       <Text variant="label" struck={cancelled !== null} {...hide}>
@@ -177,7 +178,7 @@ export function ScheduleRow({
           )}
         </View>
       </Tappable>
-      {cancelled ? null : <AnswerBar event={event} slots={slots} />}
+      {cancelled || !answers ? null : <AnswerBar event={event} slots={slots} />}
     </View>
   );
 }

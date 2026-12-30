@@ -137,7 +137,7 @@ export function HomeRow({
             {cancelled ? whenLine({ ...event, arriveTime: null }) : whenLine(event)}
           </Text>
         </View>
-        <ChildMarks event={event} slots={slots} size={home.size.mark} shaped />
+        <ChildMarks event={event} slots={slots} size={home.size.mark} />
       </View>
     </Tappable>
   );

@@ -151,7 +151,7 @@ export const SCHEDULE_VIEW = {
   today: "Today",
   previousMonth: "Previous month",
   nextMonth: "Next month",
-  weekdays: ["M", "T", "W", "T", "F", "S", "S"],
+  weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   nothingThisDay: "Nothing on this day",
   nothingThisMonth: "Nothing scheduled this month",
   seeMoreInMonth: "See more in Month",
@@ -192,22 +192,6 @@ export const CALENDAR = {
   nothing: "Nothing to add: every event is cancelled or over.",
   notes: (children: string): string => `${children} · from the Sports app`,
 } as const;
-
-/** A This week row's time line: "9:00 AM · arrive by 8:15 AM", or "Now 11:00 AM · was 10:00 AM" when the start moved. */
-export const weekTimeLine = (e: FamilyEvent): string => {
-  const time = timeLabel(e.startTime);
-  const was = e.changed?.was.startTime;
-  const when = was === undefined ? time : `Now ${time} · was ${timeLabel(was)}`;
-  return e.arriveTime ? `${when} · arrive by ${timeLabel(e.arriveTime)}` : when;
-};
-
-/** The "Changed: was …" sentence a This week row adds, unless the start time alone moved (its time line says that). */
-export const weekChangedLine = (e: FamilyEvent): string | null => {
-  const was = e.changed?.was;
-  if (!was) return null;
-  const onlyStart = Object.keys(was).every((k) => k === "startTime");
-  return onlyStart ? null : changedLine(e);
-};
 
 /** A This week row's date block: "THU" and "9". */
 export const dateBlock = (date: string): { weekday: string; day: string } => ({

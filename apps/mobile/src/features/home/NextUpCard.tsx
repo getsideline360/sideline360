@@ -157,7 +157,7 @@ export function NextUpCard({
                   {`${HOME.nextUp} · ${dayLine(event)}`}
                 </Text>
               </View>
-              <ChildMarks event={event} slots={slots} size={home.size.mark} shaped ring />
+              <ChildMarks event={event} slots={slots} size={home.size.mark} ring />
             </View>
             {cancelled ? (
               <>
@@ -257,7 +257,7 @@ export function NextUpCard({
                 </Text>
               </View>
               {/* The card's marks are the cancelled event's: the next one shows its own. */}
-              <ChildMarks event={following} slots={slots} size={home.size.mark} shaped ring />
+              <ChildMarks event={following} slots={slots} size={home.size.mark} ring />
               <Icon name="chevron" color="onEmphasisMuted" />
             </View>
           </Tappable>

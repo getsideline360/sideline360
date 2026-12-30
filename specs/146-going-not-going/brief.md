@@ -129,6 +129,10 @@ The builder writes the component tests (A1, A4, A6, A7, A8) and one phone flow f
       every step, all integration files, and the selected phone flows on the iPhone 15, light and dark, none retried.
 - [x] `docs/release-blockers.md`: items 67 (not before #56), 68 (how long answers are kept), 69 (screen-reader pass)
 
+- [x] Brought up to date with `main` (PR #59: Month and event page looks) on 2026-12-30. Month's day rows reuse
+      `ScheduleRow`, so the bar is switched off there (`answers={false}`) to keep it on the list only, as the brief
+      says. `--quick` passes on the merged tree; the full check ran BEFORE this merge, not after.
+
 ### Changed after approval
 
 - "Not saved. Try again." also shows when the event's time changed meanwhile (A7 asked only for the new time).

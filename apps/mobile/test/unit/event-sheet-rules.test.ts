@@ -5,6 +5,7 @@ import {
   canReplyInChat,
   nextAfterCancelled,
   roomHref,
+  sheetChanges,
   sheetChildren,
 } from "@/features/schedules/eventSheetRules";
 import { CH, roomRow } from "../fake-api/chat";
@@ -106,5 +107,66 @@ describe("[030 A3] sheetChildren", () => {
   it("has no colour for a child the Kids list has not given, and nothing when no child is known", () => {
     expect(sheetChildren(undefined, { id: "z", name: "Zed" }, slots)[0]?.colorSlot).toBeNull();
     expect(sheetChildren(undefined, undefined, slots)).toEqual([]);
+  });
+});
+
+describe("[149] sheetChanges", () => {
+  const changes = (was: Record<string, string | null>, over = {}) =>
+    sheetChanges({ arriveTime: "08:15", cancelled: null, changed: { was }, ...over });
+  const old = (c: ReturnType<typeof changes>) => ({
+    time: c.time?.was,
+    end: c.end?.was,
+    arrive: c.arrive?.was,
+    place: c.place?.was,
+  });
+
+  it.each([
+    ["a new start", { startTime: "10:00" }, { time: "10:00 AM" }],
+    ["a new day", { date: "2027-09-10" }, { time: "Fri, Sep 10" }],
+    [
+      "a new day and start",
+      { date: "2027-09-10", startTime: "10:00" },
+      { time: "Fri, Sep 10, 10:00 AM" },
+    ],
+    ["start and end together", { startTime: "17:30", endTime: "19:00" }, { time: "5:30–7:00 PM" }],
+    ["a new end alone", { endTime: "19:00" }, { end: "7:00 PM" }],
+    [
+      "a new day and end",
+      { date: "2027-09-10", endTime: "19:00" },
+      { time: "Fri, Sep 10", end: "7:00 PM" },
+    ],
+    [
+      "arrive and place",
+      { arriveTime: "08:00", location: "Field 1" },
+      { arrive: "8:00 AM", place: "Field 1" },
+    ],
+  ])("%s: each old value is under its own line", (_name, was, expected) => {
+    expect(old(changes(was as Record<string, string>))).toEqual({
+      time: undefined,
+      end: undefined,
+      arrive: undefined,
+      place: undefined,
+      ...expected,
+    });
+  });
+
+  it("names a moved day apart from a moved time", () => {
+    const day = changes({ date: "2027-09-10" }).time?.headline;
+    const time = changes({ date: "2027-09-10", startTime: "10:00" }).time?.headline;
+    expect(day).not.toBe(time);
+  });
+
+  it("an arrive time added has no old value, and one taken away says so in other words", () => {
+    const added = changes({ arriveTime: null }).arrive;
+    const removed = changes({ arriveTime: "08:15" }, { arriveTime: null }).arrive;
+    expect(added?.was).toBeNull();
+    expect(removed?.was).toBe("8:15 AM");
+    expect(removed?.headline).not.toBe(added?.headline);
+  });
+
+  it("is empty for an unchanged or a cancelled event", () => {
+    const none = { time: null, end: null, arrive: null, place: null };
+    expect(changes({}, { changed: null })).toEqual(none);
+    expect(changes({ startTime: "10:00", location: "Field 1" }, { cancelled })).toEqual(none);
   });
 });
