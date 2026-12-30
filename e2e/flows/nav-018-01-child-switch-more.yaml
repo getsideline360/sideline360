@@ -1,5 +1,5 @@
 appId: com.example.sportsmgmt.e2e
-name: "[018 US1, SC-003] the child page: Next up, switch to a sibling in place, More options › Activity, and Back, Back, Back to the Family list"
+name: "[018 US1, SC-003] the child sheet: next event, switch to a sibling in place, More options › Activity, and Back, Back, Done to the Family list"
 tags: [kids, navigation]
 ---
 # Journey (018 plan "Navigation contract"): Family → Leo → the switcher's Sofia (her page in place) → More options → Activity → Back (More options) → Back (Sofia) → Back (Family list).
@@ -72,7 +72,8 @@ tags: [kids, navigation]
 - assertVisible:
     id: child-heading
     text: "Sofia Ortega"
-- tapOn: "Back"
+- tapOn:
+    id: child-done
 - extendedWaitUntil:
     visible:
       id: kids-title

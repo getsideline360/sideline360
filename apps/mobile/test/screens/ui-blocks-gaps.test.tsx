@@ -10,6 +10,7 @@ import Kids from "@/app/(tabs)/kids/index";
 import { newApi } from "../_support";
 import type { FakeApiImpl } from "../fake-api";
 import { CH, chatOn, roomRow } from "../fake-api/chat";
+import { feesGuardianApi } from "../fake-api/fees-guardian";
 import { aliceMe, c1AsAlice, ID as FID, notice } from "../fixtures";
 import { renderApp } from "../render";
 
@@ -44,7 +45,11 @@ describe("[US1-AS7] muted chat room", () => {
 
 describe("[FR-006] error after data", () => {
   it("a refetch that fails keeps the rows and shows the error box with Try again", async () => {
-    const api = newApi({ me: aliceMe, children: [c1AsAlice()] });
+    // Family reads each child's registrations too (119b): none here.
+    const api = feesGuardianApi(
+      { me: aliceMe, children: [c1AsAlice()] },
+      { items: { [FID.c1]: [] } },
+    );
     const r = await renderApp(<Kids />, { api });
     expect(r.queryByTestId(`kid-row-${FID.c1}`)).not.toBeNull();
     const impl = api as unknown as FakeApiImpl;

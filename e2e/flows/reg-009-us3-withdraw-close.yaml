@@ -2,7 +2,7 @@ appId: com.example.sportsmgmt.e2e
 name: "[US3-AS1..AS5, FR-016, FR-017, FR-002] a guardian withdraws Sofia before the season starts, an admin removes a duplicate and closes registration, and the link page says closed"
 tags: [registration]
 ---
-# Covers: [US3-AS1] Sam withdraws Sofia from Fall 2027: the confirmation question and "The other guardians are told.", then the row leaves the Seasons card; [US3-AS2] a registration in a season that has started
+# Covers: [US3-AS1] Sam withdraws Sofia from Fall 2027: the confirmation question and "The other guardians are told.", then the row leaves the child's sheet (Withdraw is under More options); [US3-AS2] a registration in a season that has started
 #   shows "To withdraw, ask Boerne Youth Chargers." and no Withdraw (the second child, Leo's season: started); [US3-AS3] Dana removes a duplicate registration: Remove registration, the confirmation, the view
 #   is replaced by Registrations with the group's heading focused; [US3-AS5] Close registration: the card reads "Closed" with "Closed by an admin", and the link page says "Registration for Fall 2027 is closed."
 #   with no Register buttons.
@@ -23,6 +23,17 @@ tags: [registration]
     element:
       id: child-seasons-heading
 - assertVisible: "Fall 2027 · Boerne Youth Chargers"
+# Withdraw is under More options
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-more
+- tapOn:
+    id: child-more
+- extendedWaitUntil:
+    visible:
+      id: child-more-heading
+    timeout: 10000
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -37,20 +48,37 @@ tags: [registration]
     notVisible:
       id: child-season-withdraw
     timeout: 15000
-- assertNotVisible: "Fall 2027 · Boerne Youth Chargers"
 - tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: child-more
+    timeout: 10000
+- assertNotVisible: "Fall 2027 · Boerne Youth Chargers"
+- tapOn:
+    id: child-done
 - runFlow:
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Leo
+# US3-AS2: the season that has started
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: child-seasons-heading
-# US3-AS2: the season that has started
+      id: child-more
+- tapOn:
+    id: child-more
+- extendedWaitUntil:
+    visible:
+      id: child-more-heading
+    timeout: 10000
 - assertVisible:
     id: child-season-ask
     text: "To withdraw, ask Boerne Youth Chargers\\."
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: child-more
+    timeout: 10000
 # RUNNER: via the API: Sofia's registration is withdrawn (one registration.withdrawn entry); Priya has a registration_withdrawn notice, Sam none.
 - runFlow:
     file: _lib/sign-out.yaml

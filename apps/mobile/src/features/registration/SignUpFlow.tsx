@@ -471,6 +471,7 @@ export function SignUpFlow({
           registrationApi.saveChildDetails(childId, { items: found.changes }),
         );
         queryClient.setQueryData(queryKeys.childDetails(childId), stored);
+        queryClient.setQueryData(queryKeys.childDetailsSheet(childId), stored);
         void queryClient.invalidateQueries({ queryKey: queryKeys.childActivity(childId) });
         // What was typed while it was saving stays, and keeps the parent here to look at it.
         const now = latestDrafts.current[childId] ?? NO_DETAILS;

@@ -79,6 +79,17 @@ tags: [a11y, auth, kids]
 - scrollUntilVisible:
     centerElement: true
     element:
+      id: child-guardians
+- tapOn:
+    id: child-guardians
+- extendedWaitUntil:
+    visible:
+      id: guardians-heading
+    timeout: 10000
+- takeScreenshot: a11y-guardians
+- scrollUntilVisible:
+    centerElement: true
+    element:
       id: child-invite
 - tapOn:
     id: child-invite
@@ -88,7 +99,7 @@ tags: [a11y, auth, kids]
     timeout: 10000
 - takeScreenshot: a11y-invite
 - tapOn: "Back"
-# the child's profile comes back at the scroll position it had (navigation contract): the invite button is still there
+# the guardians page comes back at the scroll position it had (navigation contract): the invite button is still there
 - extendedWaitUntil:
     visible:
       id: child-invite

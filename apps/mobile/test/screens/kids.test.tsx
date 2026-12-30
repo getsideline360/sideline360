@@ -6,14 +6,19 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import { childColors } from "@sm/theme";
+import { processColor } from "react-native";
 import Kids from "@/app/(tabs)/kids/index";
 import { setGoneNotice } from "@/features/admin/goneNotice";
-import { itIsAccessible, newApi, press, styleOf } from "../_support";
+import { itIsAccessible, newApi, press } from "../_support";
+import { feesGuardianApi } from "../fake-api/fees-guardian";
 import { aliceMe, c1AsAlice, c1AsBob, c2AsAlice, ID } from "../fixtures";
 import { createFakeDevice, renderApp } from "../render";
 import { findAll } from "../schedules-support";
 
-const aliceApi = () => newApi({ me: aliceMe, children: [c1AsAlice(), c2AsAlice()] });
+// Family reads each child's registrations too (119b): none here.
+const familyApi = (children: ReturnType<typeof c1AsAlice>[]) =>
+  feesGuardianApi({ me: aliceMe, children }, { items: { [ID.c1]: [], [ID.c2]: [] } });
+const aliceApi = () => familyApi([c1AsAlice(), c2AsAlice()]);
 
 describe("[FR-031] Kids: initial focus", () => {
   it("focuses the screen title", async () => {
@@ -30,7 +35,7 @@ describe("[US1-5] the home list", () => {
   });
 
   it("[FR-033] [SC-004] the split household: Bob guards Sam only, so Maya is not listed for him", async () => {
-    const r = await renderApp(<Kids />, { api: newApi({ me: aliceMe, children: [c1AsBob()] }) });
+    const r = await renderApp(<Kids />, { api: familyApi([c1AsBob()]) });
     expect(r.queryByTestId(`kid-row-${ID.c1}`)).not.toBeNull();
     expect(r.queryByTestId(`kid-row-${ID.c2}`)).toBeNull();
     expect(JSON.stringify(r.view.toJSON())).not.toContain("Maya");
@@ -39,11 +44,13 @@ describe("[US1-5] the home list", () => {
   it("[027 A3] each row wears its child's colour by the order they were added, next to the name", async () => {
     const r = await renderApp(<Kids />, { api: aliceApi() });
     const markOf = (id: string) =>
-      findAll(r.byTestId(`kid-row-${id}`), (n) => styleOf(n as never).borderRadius === 9999).map(
-        (n) => styleOf(n as never).backgroundColor,
+      JSON.stringify(
+        findAll(r.byTestId(`kid-row-${id}`), (n) => n.props?.fill !== undefined).map(
+          (n) => n.props?.fill,
+        ),
       );
-    expect(markOf(ID.c1)).toContain(childColors[0]);
-    expect(markOf(ID.c2)).toContain(childColors[1]);
+    expect(markOf(ID.c1)).toContain(String(processColor(childColors[0])));
+    expect(markOf(ID.c2)).toContain(String(processColor(childColors[1])));
   });
 
   it("tapping a child opens that child's profile in the Kids tab", async () => {
@@ -54,7 +61,7 @@ describe("[US1-5] the home list", () => {
 
   it("'Add a child' opens the add screen, with or without children", async () => {
     for (const children of [[c1AsAlice()], []]) {
-      const r = await renderApp(<Kids />, { api: newApi({ me: aliceMe, children }) });
+      const r = await renderApp(<Kids />, { api: familyApi(children) });
       await press(r, "kids-add");
       expect(r.router.lastHref()).toMatch(/\/kids\/add$/);
     }

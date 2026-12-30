@@ -35,9 +35,15 @@ tags: [a11y]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Sam
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-guardians
 - assertVisible: ".*Alice Rivera.*"
 - assertVisible: ".*Bob Rivera.*"
 - takeScreenshot: ipad-child
+- tapOn:
+    id: child-done
 - tapOn:
     id: tab-home
 - tapOn:

@@ -16,6 +16,16 @@ tags: [guardians]
     file: _lib/open-child.yaml
     env:
       CHILD_FIRST: Sam
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-guardians
+- tapOn:
+    id: child-guardians
+- extendedWaitUntil:
+    visible:
+      id: guardians-heading
+    timeout: 10000
 - assertVisible: ".*Bob Rivera.*"
 # on the small phone the control starts under the tab bar: scroll it into view first
 - scrollUntilVisible:
@@ -31,11 +41,11 @@ tags: [guardians]
 - assertVisible: ".*Bob Rivera.*"
 - tapOn:
     id: remove-confirm
-# the sheet closes onto the child's profile at the scroll position it had (navigation contract), so go back to the top
+# the sheet closes onto the guardians page at the scroll position it had (navigation contract), so go back to the top
 - scrollUntilVisible:
     direction: UP
     element:
-      id: child-heading
+      id: guardians-heading
 # Bob is off the guardian list: no remove control is left (the activity list below does name him: "You removed Bob Rivera")
 - assertNotVisible:
     id: "guardian-remove-.*"

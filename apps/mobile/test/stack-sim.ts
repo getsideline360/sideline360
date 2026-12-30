@@ -10,9 +10,11 @@
  *    came from (Teams, from Activity): the tab navigator does not handle POP_TO, so `dismissTo`, `dismissAll`, `back`
  *    and `dismiss` change nothing there until a `push` or `navigate` has switched to that tab (seen on the phone in
  *    release blocker 18: a cross-tab `dismissTo` did nothing).
+ *  - A stack that is still empty (its tab was never opened) gets only the target route, unless the call says `withAnchor`:
+ *    then its first screen (`anchor`) goes underneath.
  * A route's name is its path with every id (a segment containing a digit) blanked, so "/staff/<adult>" and "/staff" differ.
  */
-export type NavCall = { method: string; href: string | null };
+export type NavCall = { method: string; href: string | null; withAnchor?: boolean };
 
 const pathOf = (href: string): string => href.split("?")[0] ?? href;
 export const routeName = (href: string): string =>
@@ -24,11 +26,11 @@ export const routeName = (href: string): string =>
 export function applyNav(
   stack: readonly string[],
   calls: readonly NavCall[],
-  { crossTab = false }: { crossTab?: boolean } = {},
+  { crossTab = false, anchor }: { crossTab?: boolean; anchor?: string } = {},
 ): string[] {
   let s = [...stack];
   let away = crossTab;
-  for (const { method, href } of calls) {
+  for (const { method, href, withAnchor } of calls) {
     if (method === "push" || method === "navigate") {
       away = false;
       if (!href) continue;
@@ -47,7 +49,8 @@ export function applyNav(
     } else if (method === "dismissTo" && href) {
       const name = routeName(href);
       const at = s.map(routeName).lastIndexOf(name);
-      if (at >= 0) s = [...s.slice(0, at), href];
+      if (s.length === 0 && withAnchor && anchor) s = [anchor, href];
+      else if (at >= 0) s = [...s.slice(0, at), href];
       else s = [...s.slice(0, -1), href];
     }
   }

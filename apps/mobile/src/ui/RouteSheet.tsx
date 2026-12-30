@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import { Animated, BackHandler, Easing, useWindowDimensions } from "react-native";
+import { type ComponentRef, type ReactNode, type Ref, useCallback, useEffect, useRef } from "react";
+import { Animated, BackHandler, Easing, type ScrollView, useWindowDimensions } from "react-native";
 import { useReduceMotion } from "./accessibilitySettings";
 import { noteRouteSheet } from "./routeSheetOpen";
 import { Dim, SheetFrame, useSheetDrag } from "./Sheet";
@@ -15,6 +15,9 @@ export type RouteSheetProps = {
   testID: string;
   children: ReactNode;
   tone?: "surface" | "page";
+  /** Stays in view under the content; `close` leaves as the Close button does. */
+  footer?: (close: () => void) => ReactNode;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 };
 
 /**
@@ -23,7 +26,13 @@ export type RouteSheetProps = {
  * area, a drag down and Android back all play the exit, then `router.back()`, so the stack is as it was before it opened. The
  * navigator's own Android back would pop it with no exit, so back is taken here while the sheet has focus.
  */
-export function RouteSheet({ testID, children, tone = "surface" }: RouteSheetProps) {
+export function RouteSheet({
+  testID,
+  children,
+  tone = "surface",
+  footer,
+  scrollRef,
+}: RouteSheetProps) {
   const router = useRouter();
   const reduceMotion = useReduceMotion();
   const { height } = useWindowDimensions();
@@ -101,6 +110,8 @@ export function RouteSheet({ testID, children, tone = "surface" }: RouteSheetPro
       dy={dy}
       panHandlers={panHandlers}
       backdrop={<Dim opacity={fade} />}
+      scrollRef={scrollRef}
+      {...(footer ? { footer: footer(close) } : null)}
       {...(reduceMotion ? { panelOpacity: fade } : null)}
     >
       {children}

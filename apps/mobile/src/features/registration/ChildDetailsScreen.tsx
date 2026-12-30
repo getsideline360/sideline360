@@ -105,6 +105,7 @@ function Form({
     gcTime: 0,
     onSuccess: (saved, { sent }) => {
       queryClient.setQueryData(queryKeys.childDetails(childId), saved);
+      queryClient.setQueryData(queryKeys.childDetailsSheet(childId), saved);
       void queryClient.invalidateQueries({ queryKey: queryKeys.childActivity(childId) });
       const later = unsent(sent, latest.current, saved);
       setEdits(later);
