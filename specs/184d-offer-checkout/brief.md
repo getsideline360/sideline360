@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** `specs/184a-waitlist-join/brief.md` merged; `specs/184b-waitlist-admin-offers/brief.md` merged; spec 102a merged; and an owner-approved ADR 0032 change. This brief does not write that ADR. Do not build until that change is approved. 184c may land before or after this slice; checkout does not send the waitlist emails.
+**Depends on:** `specs/184a-waitlist-join/brief.md` merged; `specs/184b-waitlist-admin-offers/brief.md` merged; spec 102a merged; and the ADR 0032 amendment (#89, branch `adr-0032-waitlist-offers`) merged. Jason Anderson (owner) approved that amendment on 2026-12-30. This brief does not edit #89. 184c may land before or after this slice; checkout does not send the waitlist emails.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184a → 184b → 184d.
 
@@ -71,7 +71,7 @@ Single-use token; hash only; rate limits; no Stripe before checkout; guardianshi
 
 ## Open questions
 
-- The ADR 0032 change must be approved before this build.
+None.
 
 ---
 

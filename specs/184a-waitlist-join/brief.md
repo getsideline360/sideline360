@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** specs 136, 137, and 139, already on `main`; spec 185 merged; spec 102a merged; spec 146a merged; spec 164 merged; and an owner-approved ADR 0032 change. This brief does not write that ADR. Do not build until that change is approved.
+**Depends on:** specs 136, 137, and 139 built and merged. Their briefs are on `main`; their code is not. Also spec 185 merged; spec 102a merged; spec 146a merged; spec 164 merged; and the ADR 0032 amendment (#89, branch `adr-0032-waitlist-offers`) merged. Jason Anderson (owner) approved that amendment on 2026-12-30. This brief does not edit #89.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184a.
 
@@ -72,7 +72,7 @@ Tenant isolation; no line length; no Stripe on join; rate limit; guardianship; R
 
 ## Open questions
 
-- The ADR 0032 change must be approved before this build.
+None.
 
 ---
 

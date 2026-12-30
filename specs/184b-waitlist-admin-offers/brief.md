@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** `specs/184a-waitlist-join/brief.md` merged, and an owner-approved ADR 0032 change. This brief does not write that ADR. Do not build until that change is approved.
+**Depends on:** `specs/184a-waitlist-join/brief.md` merged, and the ADR 0032 amendment (#89, branch `adr-0032-waitlist-offers`) merged. Jason Anderson (owner) approved that amendment on 2026-12-30. This brief does not edit #89.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184a → 184b.
 
@@ -14,12 +14,12 @@
 
 ## What and why
 
-An Org Admin of that club sees the line, turns the club switch on or off, sets offer hours for a season, and can offer, resend, or revoke a place. This slice differs from ADR 0032, which lets an offer last 1–14 days. Here an offer lasts 24–168 hours. That difference waits on the owner ADR change.
+An Org Admin of that club sees the line, turns the club switch on or off, sets offer hours for a season, and can offer, resend, or revoke a place. The ADR 0032 amendment (#89) sets an offer at 24–168 hours, 48 hours by default. This slice follows that amendment.
 
 ## Done when
 
 - A1. The new waitlist switch is per club, off by default. It lives on the club record. An Org Admin of that club turns it on or off. Tests cover both positions. Jason Anderson (owner), 2026-12-30. `PUT /v1/admin/orgs/:orgId/waitlist-switch` body `{ enabled, expectedVersion }` sets that club switch. There is no per-season on/off flag for the new waitlist.
-- A2. `PUT /v1/admin/orgs/:orgId/seasons/:seasonId/waitlist-settings` body `{ offerHours, autoAdvance, expectedVersion }` sets offer hours from 24 to 168 and whether auto-advance is paused. Changing hours affects new offers only. A value outside 24–168 returns 422 `validation_failed`.
+- A2. `PUT /v1/admin/orgs/:orgId/seasons/:seasonId/waitlist-settings` body `{ offerHours, autoAdvance, expectedVersion }` sets offer hours from 24 to 168 and whether auto-advance is paused. The default is 48 hours. Changing hours affects new offers only. A value outside 24–168 returns 422 `validation_failed`.
 - A3. `GET /v1/admin/orgs/:orgId/seasons/:seasonId/waitlist-queue` returns the ordered queue, a capacity snapshot, and the settings, to an Org Admin of that club.
 - A4. `POST /v1/admin/orgs/:orgId/seasons/:seasonId/waitlist-queue/offers` body `{ entryId, expectedVersion }` offers a place to that waiting child. No places left returns 409 `no_places_available`. A stale version returns 409 `edit_conflict`. The offer lasts the season's `offerHours`.
 - A5. `POST /v1/admin/orgs/:orgId/waitlist-offers/:offerId/resend` issues a new single-use token and keeps the same expiry. `POST /v1/admin/orgs/:orgId/waitlist-offers/:offerId/revoke` body `{ expectedVersion, reason }` ends the offer. If a payment cancel is pending, revoke returns 202.
@@ -58,7 +58,7 @@ An Org Admin of that club sees the line, turns the club switch on or off, sets o
 Two clubs, two Org Admins.
 
 1. The switch defaults off. An Org Admin turns it on and off. Tests cover both positions. A second club is unchanged.
-2. Offer hours outside 24–168 return 422. A change of hours does not move an offer already sent.
+2. A season with no hours set uses 48. Offer hours outside 24–168 return 422. A change of hours does not move an offer already sent.
 3. Offer, resend, and revoke work for that club's Org Admin. Resend replaces the token. The old token no longer views the offer.
 4. Coach, Team Manager, parent, and a League Admin who is not an Org Admin of that club get 404 `not_found`. A league-area call still follows the spec 137 403 rule.
 5. Missing `Idempotency-Key` returns 422 and writes nothing.
@@ -70,7 +70,7 @@ Only an Org Admin of that club; token stored as a hash; no token in logs; two-cl
 
 ## Open questions
 
-- The ADR 0032 change must be approved before this build.
+None.
 
 ---
 

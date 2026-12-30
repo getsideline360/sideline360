@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** `specs/184b-waitlist-admin-offers/brief.md` merged; an owner-approved ADR 0032 change; and, before any email is sent, an owner ADR that lists the email provider and a recorded operational email consent. This brief does not write those ADRs. Do not build until the ADR 0032 change is approved.
+**Depends on:** `specs/184b-waitlist-admin-offers/brief.md` merged; the ADR 0032 amendment (#89, branch `adr-0032-waitlist-offers`) merged; and, before any email is sent, an owner ADR that lists the email provider and a recorded operational email consent. Jason Anderson (owner) approved the ADR 0032 amendment on 2026-12-30. This brief does not edit #89, and it does not write the email-provider ADR.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184a → 184b → 184c.
 
@@ -14,7 +14,7 @@
 
 ## What and why
 
-When a place frees and auto-advance is on, the next family in join order gets an offer. An offer ends when its hours run out. ADR 0032 today has no expiry job and no message when an offer ends, and the club chooses whom to offer. This slice changes both. Those changes wait on the owner ADR.
+When a place frees and auto-advance is on, the next family in join order gets an offer. An offer ends when its hours run out. The ADR 0032 amendment (#89) adds automatic advance with an admin pause, an expiry job, a reminder, and an expiry email. This slice follows that amendment. Email still waits on the email-provider ADR and a recorded operational email consent.
 
 ## Done when
 
@@ -30,7 +30,7 @@ When a place frees and auto-advance is on, the next family in join order gets an
 ## Out of scope
 
 - Join: 184a. Admin offer screens: 184b. Offer checkout: 184d.
-- Writing the ADR 0032 change or an email-provider ADR.
+- Editing ADR 0032 or pull request #89, or writing an email-provider ADR.
 - Sending email before consent and that ADR exist.
 
 ## What changes
@@ -69,7 +69,6 @@ Consent before send; no email before the provider ADR; custody check; idempotent
 
 ## Open questions
 
-- The ADR 0032 change must be approved before this build.
 - The email-provider ADR and operational email consent must exist before any waitlist email is sent.
 
 ---

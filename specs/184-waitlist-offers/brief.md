@@ -6,7 +6,7 @@
 
 **This branch:** briefs only. No application code, no migration, no tests. Each lettered brief is approved before its build.
 
-**Depends on:** specs 136, 137, and 139, already on `main`; spec 185 (card #85, pull request #87) merged; spec 102a (pull request #65) merged; spec 146a (pull request #70) merged; and spec 164 (pull request #69) merged. An owner-approved change to ADR 0032 is also required before any slice builds. This brief does not write that ADR. Do not build against the new rules until that change is approved.
+**Depends on:** specs 136, 137, and 139 built and merged. Their briefs are on `main`; their code is not. Also spec 185 (card #85, pull request #87) merged; spec 102a (pull request #65) merged; spec 146a (pull request #70) merged; spec 164 (pull request #69) merged; and the ADR 0032 amendment (#89, branch `adr-0032-waitlist-offers`) merged. Jason Anderson (owner) approved that amendment on 2026-12-30. This pull request does not edit #89.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184. Inside 184: 184a, then 184b, then 184c, then 184d.
 
@@ -21,14 +21,14 @@
 | 184c | `specs/184c-waitlist-expiry-emails/brief.md` | Auto-advance, expiry, reminder, and waitlist emails |
 | 184d | `specs/184d-offer-checkout/brief.md` | Accept an offer and finish checkout |
 
-## ADR 0032 today, and what this work would change
+## ADR 0032 today, and the approved amendment
 
-ADR 0032 is what spec 050 was built on. These differences are ADR changes. The owner writes and approves that change. Until then, none of these slices builds.
+ADR 0032 is what spec 050 was built on. Jason Anderson (owner) approved the amendment on 2026-12-30. It is pull request #89. These slices follow that amendment. This pull request does not edit #89.
 
 | ADR 0032 today | This work |
 |---|---|
 | The club chooses whom to offer. The order of joining is shown, not enforced. | 184c auto-advances to the next family in join order, unless the club pauses that. |
-| An offer lasts 1–14 days, to the end of the last day, computed when read. No job, and no message when it ends. | 184b lets the club set 24–168 hours. 184c runs an expiry job, a reminder, and an expiry email. |
+| An offer lasts 1–14 days, to the end of the last day, computed when read. No job, and no message when it ends. | 184b lets the club set 24–168 hours, 48 by default. 184c runs an expiry job, a reminder, and an expiry email. |
 | Someone with the link sees the length of a full division's line. | No family sees a count or the length of the line. A family sees only its own position. |
 
 ## Shared decisions
@@ -43,7 +43,6 @@ ADR 0032 is what spec 050 was built on. These differences are ADR changes. The o
 
 ## Open questions
 
-- The ADR 0032 change is an owner action and must be approved before build.
 - 184c emails need an owner ADR that lists the email provider, and a recorded email consent. Neither exists in this repository today. Until both exist, 184c sends no email.
 
 ---
@@ -52,6 +51,6 @@ ADR 0032 is what spec 050 was built on. These differences are ADR changes. The o
 
 ## Work log
 
-- [x] Split into 184a, 184b, 184c, and 184d. ADR 0032 differences listed. Owner decisions recorded.
+- [x] Split into 184a, 184b, 184c, and 184d. ADR 0032 amendment (#89) listed under Depends on. Owner decisions recorded.
 - [ ] Owner approval of each lettered brief
-- [ ] Owner ADR 0032 change
+- [ ] ADR 0032 amendment (#89) merged
