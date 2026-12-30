@@ -29,7 +29,7 @@ Today sign-in already offers an email code, and Apple or Google when the build c
 ## What changes
 
 - **Data:** none in this mobile brief. Client state is the selected club and role, cleared on switch.
-- **API (Hono):** `GET /v1/public/orgs/:slug/branding`, `GET /v1/me/workspaces`, `POST /v1/me/deep-links/resolve`. Add `forbidden` beside `not_managing` and `not_admin`. Contract rules for the backend ticket:
+- **API (Hono, spec 168 / #71):** `GET /v1/public/orgs/:slug/branding`, `GET /v1/me/workspaces`, `POST /v1/me/deep-links/resolve`. Spec 137 adds `forbidden` beside `not_managing` and `not_admin`; spec 168 uses it for resolve. Contract rules for the backend ticket:
   - `GET /v1/public/orgs/:slug/branding` returns public fields only (name, logo, colours), with no member counts. An unknown slug returns 404.
   - `GET /v1/me/workspaces` returns only the caller’s own memberships and roles.
   - `POST /v1/me/deep-links/resolve` reveals nothing to a non-member beyond public branding. A deep link into a club the caller isn’t in returns 404. A caller in the club without the role returns 403.
@@ -38,9 +38,13 @@ Today sign-in already offers an email code, and Apple or Google when the build c
   1. brief 136 / #40 (org foundation, BE-1)
   2. brief 137 / #41 (clubs and roles, BE-3)
   3. brief 138 / #42 (child-data access, BE-31 foundation, related to BE-16)
-  4. #71 (spec 168) for the branding, workspaces and deep-link endpoints
+  4. #71 (spec 168, branch `168-member-club-landing`) for the branding, workspaces and deep-link endpoints
   5. #66 for tokens, which in turn builds on #62
-  - BE-2 and BE-25: brief to be named by Backend Dev.
+- **Backend mapping (Backend Dev):**
+  - BE-2 (derived branding and the public join link): spec 136 stores the slug and branding. Spec 137 returns stored branding with `derived: null`. Spec 168 adds `GET /v1/public/orgs/:slug/branding` and branding on a join resolve. No brief exists yet for derived themes, admin branding edits or logo upload.
+  - BE-16 (pagination, permission errors, family profiles, notifications): spec 137 adds `forbidden`. Spec 168 uses it for resolve: 403 for a member without the role, 404 otherwise. No brief exists yet for shared pagination, Family Profile routes or notifications.
+  - BE-25 (deep-link resolve): spec 168’s `POST /v1/me/deep-links/resolve`. Client role fields are ignored. The phone’s role switch, toast and Permission-Denied stay in 135.
+  - `/r` handling in 168 matches 135. `/join/:slug` stays pending the CTO’s confirmation, and the Team manager label stays pending.
 - **If endpoints slip:** flag it to the Business Manager early.
 - **Screens:** join route; profile menu role list on Account; Permission-Denied; role tab shells. Reuse `Screen`, `Text`, `Button`, `Row`, `ListCard`, `EmptyState`, `Sheet`, `TabBar`, `Avatar`.
 - **Links:** `parseIncomingUrl` gains `/join/:slug` (**PENDING JUDER'S CONFIRMATION**). `/r` keeps today’s handling: the app reads the code from the fragment and lands on the same sign-up screen. Existing invite links stay. Family search is unchanged.
@@ -81,10 +85,12 @@ Today sign-in already offers an email code, and Apple or Google when the build c
 - [x] Brief only. No app code. This is a new file on main: `specs/135-sign-in-roles/brief.md` is not on `main`. This branch adds that brief for card #35.
 - [x] Open questions replaced with BM decisions, 2026-12-29. Remaining CTO items listed above.
 - [x] Review pass: `/r` handling, resolve-body ignore rule, 404/403 bodies, named dependencies.
+- [x] Backend mapping: BE-2, BE-16 and BE-25 named against spec 168.
 
 ### Changed after approval
 
 ### Deferred
 
 - Code waits for the CTO’s approval and for the dependencies listed above.
+- Derived themes, admin branding edits, logo upload, shared pagination, Family Profile routes and notifications have no brief yet.
 - Phone flows were not run.
