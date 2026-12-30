@@ -55,4 +55,13 @@ if WEB_GUARDRAILS_ROOT="$tmp" "$script" >/dev/null 2>&1; then
   exit 1
 fi
 
+# Generated tsbuildinfo lists dependency paths, including supabase-js. That file is not an import.
+rm "$tmp/apps/web/next.config.ts"
+printf '%s\n' '{"fileNames":["../../node_modules/@supabase/supabase-js/dist/module/index.d.ts"]}' \
+  > "$tmp/apps/web/tsconfig.tsbuildinfo"
+if ! WEB_GUARDRAILS_ROOT="$tmp" "$script" >/dev/null; then
+  echo "FAIL: guardrail should pass when only a generated tsbuildinfo names @supabase/supabase-js" >&2
+  exit 1
+fi
+
 echo "web-guardrails self-test: ok"

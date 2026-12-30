@@ -89,7 +89,7 @@ const raw = {
     },
     "vectorNote": "SVG is the canonical logo source. All PNG logo files are exports generated from the SVGs.",
     "approval": {
-      "approvedBy": "Jason Anderson",
+      "approvedBy": "Approved by the product owner",
       "date": "2026-12-28",
       "record": "logos/approval-record-2026-12-28/"
     },

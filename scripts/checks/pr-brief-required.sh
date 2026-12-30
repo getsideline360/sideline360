@@ -24,7 +24,16 @@ if [[ ${#code[@]} -eq 0 ]]; then echo "brief required: ok (no code changed)"; ex
 if [[ -n "$brief" ]]; then echo "brief required: ok ($brief)"; exit 0; fi
 
 # A stacked pull request can use a brief that is already on its base and not yet on main.
-if git rev-parse --verify --quiet origin/main >/dev/null; then
+# This never applies when the base resolves to main, including origin/main or main's tip SHA.
+base_commit=$(git rev-parse "$base^{commit}")
+resolves_to_main=0
+for main_ref in origin/main main; do
+  if git rev-parse --verify --quiet "$main_ref^{commit}" >/dev/null \
+    && [[ "$base_commit" == "$(git rev-parse "$main_ref^{commit}")" ]]; then
+    resolves_to_main=1
+  fi
+done
+if [[ "$resolves_to_main" -eq 0 ]] && git rev-parse --verify --quiet origin/main >/dev/null; then
   while IFS= read -r path; do
     [[ -n "$path" ]] || continue
     if [[ -f "$path" ]] && ! git cat-file -e "origin/main:$path" 2>/dev/null; then

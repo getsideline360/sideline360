@@ -99,7 +99,7 @@ The suggested Light color `#8A96A8` is about 3.00:1 on white but only 2.77:1 on 
 - **Selected:** On-state toggles and checked checkboxes/radios follow the resolved primary color, including accessible club colors. Owner Portal has corresponding boundary tokens. In Owner Portal, a hovered off-state toggle keeps `toggle-off-hover` as its fill and uses `border-control-hover` for its outline.
 - **Other existing boundaries:** `border-strong`, `primary-border`, and `chip-not-going-border` already meet 3:1 on the main surfaces and are unchanged.
 
-**Owner Portal palette:** Approved by Jason Anderson on December 28, 2026.
+**Owner Portal palette:** Approved by the product owner on December 28, 2026.
 
 ### Opaque pressed states
 
@@ -167,7 +167,7 @@ Pressed feedback changes to an opaque color token and applies scale. Never apply
 
 Use the existing two-ribbon circular S and the `SIDELINE — 360 —` wordmark from `logos/`. The six SVG files are the canonical logo source. All PNG logo files are exports generated directly from those SVGs by uniform scaling, with the same built-in clear-space padding.
 
-**Approval:** Jason approved the SVG logo set as the official Sideline360 logo on Dec 28, 2026 at 9:27 PM CT. The comparison sheets from that approval are kept in `logos/approval-record-2026-12-28/`. The previous raster logos are archived in `logos/_archive-pre-svg-2026-12-28/`.
+**Approval:** Approved by the product owner. The SVG logo set became the official Sideline360 logo on Dec 28, 2026 at 9:27 PM CT. The comparison sheets from that approval are kept in `logos/approval-record-2026-12-28/`. The previous raster logos are archived in `logos/_archive-pre-svg-2026-12-28/`.
 
 | Asset | Use on | Canonical SVG | PNG exports |
 |---|---|---|---|
@@ -540,9 +540,9 @@ Additional verification for opaque pressed states: 1,363 contrast assertions and
 ## Changelog — Dec 28, 2026
 
 - **User-controlled mode:** Every club now respects the user's Light/Dark mode and keeps the base theme's backgrounds and surfaces. Club colors apply only to buttons, accents, highlights, and branding chrome. Low-contrast club buttons and accents fall back to Sideline colors. Removed `use_dark_surface` from the derived API payload; algorithm version is now 1.1.0.
-- **Owner Portal palette approved:** Jason confirmed background `#0B0D10`, surface `#12151A`, lime `#84CC16`, and accent `#A3E635`, with the existing raised surface, border, and dark text on lime.
+- **Owner Portal palette approved:** Approved by the product owner. Background `#0B0D10`, surface `#12151A`, lime `#84CC16`, and accent `#A3E635`, with the existing raised surface, border, and dark text on lime.
 - **Dec 28, 2026 — motion + parent-app state tokens:** Adopted the Interaction Designer's starting motion values and reduced-motion behavior, added parent-app state, chip, marker, snackbar, scrim, and badge tokens, and restricted Electric Blue to non-text accents and large text.
 - **Dec 28, 2026 — control boundary contrast:** Separated decorative `border.subtle` from interactive `border.control`. Added accessible input, checkbox, radio, and toggle boundaries and their hover, focus, error, and disabled states for Light, Dark, and Owner. Set Light and Dark focus rings, including organization themes, to `#0084FF`. Package and algorithm version: 1.3.0.
 - **Dec 28, 2026 — opaque pressed states, sheet radius, focus width:** Added opaque pressed tokens for tinted and neutral controls, chips, segments, tabs, list rows, and dark heroes and headers, including organization themes. Removed press opacity from `motionPressState()` and deleted the press-opacity tokens. Set `radius.sheet` to 24, keeping `radius.xl` at 20. Set the focus ring to 3 with a mandatory offset of 2. The Updated marker remains blue. Package and algorithm version: 1.4.0.
 - **Dec 28, 2026 — logo assets:** Added the approved lockup, S mark, and wordmark PNGs for light and dark backgrounds, with logo tokens and usage rules. Package version: 1.5.0.
-- **Dec 28, 2026 — SVG logo approved as canonical (Jason)**
+- **Dec 28, 2026 — SVG logo approved as canonical. Approved by the product owner.**

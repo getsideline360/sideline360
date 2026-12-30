@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Web guardrails: apps/web talks only to the Hono API. Skips cleanly when apps/web is absent.
 # @supabase/supabase-js may be imported only in apps/web/src/lib/supabase/browser.ts, and that
-# file may export only the auth object. The scan covers all of apps/web except Markdown and the
-# package manifest, so a leak in config, scripts, or tests still fails. Also fails on database
+# file may export only the auth object. The scan covers all of apps/web except Markdown, the
+# package manifest, and generated *.tsbuildinfo files, so a leak in config, scripts, or tests still fails. Also fails on database
 # clients, .rpc(, Server Actions, and secret names. A stored client can still call .from( under
 # another name, so the import rule is the check that keeps PostgREST out.
 set -euo pipefail
@@ -53,7 +53,7 @@ manifest="apps/web/package.json"
 while IFS= read -r file; do
   [[ "$file" == "$auth_file" || "$file" == "$manifest" ]] && continue
   fail "@supabase/supabase-js may be imported only in $auth_file ($file)"
-done < <(grep -rEl --binary-files=without-match --exclude-dir=node_modules --exclude-dir=.next --exclude='*.md' \
+done < <(grep -rEl --binary-files=without-match --exclude-dir=node_modules --exclude-dir=.next --exclude='*.md' --exclude='*.tsbuildinfo' \
   -e '@supabase/supabase-js' apps/web || true)
 
 if [[ -f "$auth_file" ]]; then
