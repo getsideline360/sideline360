@@ -4,9 +4,9 @@
 
 ## What and why
 
-A person can sign in, open a club’s join link and see that club’s colours, and switch only among the roles they hold. Card #35. Jason approved this work on 2026-12-29. Juder approves this brief before any feature code. The private board could not be reached, so `scripts/board start` was skipped (`docs/board.md` step 6). Design Sets 31/32 rev 1.4.1 are the build reference. Screen text this brief cites did not change.
+A person can sign in, open a club’s join link and see that club’s colours, and switch only among the roles they hold in the current club. Card #35. Jason approved this work on 2026-12-29. Juder approves this brief before any feature code. The private board could not be reached, so `scripts/board start` was skipped (`docs/board.md` step 6). Design Sets 31/32 rev 1.4.1 are the build reference. Screen text this brief cites did not change.
 
-Today sign-in already offers an email code, and Apple or Google when the build can show them (`(auth)/sign-in.tsx`, `src/auth/providers.ts`). Incoming links cover invite, admin invite, registration, and magic link (`packages/contracts/src/links.ts`). There is no `/join/:slug` route. Tabs are Home, Schedule, Chat, Family, and Teams for a coach; admin mode is a separate bar (`(tabs)/_layout.tsx`). Account opens from Home’s avatar. `GET /v1/me` does not list roles. The Hono API has no `GET /v1/public/orgs/:slug/branding`, `GET /v1/me/workspaces`, or `POST /v1/me/deep-links/resolve`. Error codes include `not_managing` and `not_admin`; `forbidden` is not in `packages/contracts/src/errors.ts` yet.
+Today sign-in already offers an email code, and Apple or Google when the build can show them. Links cover invite, admin invite, registration (`/r`), and magic link. There is no `/join/:slug` route. Account opens from Home’s avatar. `GET /v1/me` does not list roles. The Hono API has none of the three endpoints below. `forbidden` is not in `packages/contracts/src/errors.ts` yet.
 
 ## Done when
 
@@ -47,18 +47,11 @@ Today sign-in already offers an email code, and Apple or Google when the build c
 
 **Approach.** Keep today’s email, Apple, and Google sign-in. Theme `/join/:slug` from public branding after #34’s tokens. Drive the profile menu and tabs from `GET /v1/me/workspaces` for the current club. Resolve deep links before fetch. Not built: payments, web, Owner screens, mock data, `packages/api-client`, multi-club switching.
 
-**Interfaces.**
-- `apps/mobile/src/api/client.ts` gains `publicOrgBranding(slug)`, `myWorkspaces()`, `resolveDeepLink(body)`.
-- Branding: public fields only (name, logo, colours); unknown slug 404; no member counts.
-- Workspaces: only the caller’s own memberships and roles.
-- Resolve body `{ organizationId, screenId, resourceId, currentOrganizationId, currentRole }`; success `{ organizationId, teamId, activeRole, needsRoleSwitch, toast }`. A club the caller is not in: 404. A held role missing for that screen: 403 `forbidden`.
-- Role keys in the switcher: `parent`, `coach`, `team_manager`, `org_admin`. Display **Team Manager** for `team_manager`.
-- Deep-link role order when several qualify: `coach`, `team_manager`, `parent`, `org_admin`.
-- Permission-Denied: `EmptyState` with Back to Home. No target fetch on 403 or 404.
+**Interfaces.** `apps/mobile/src/api/client.ts` gains `publicOrgBranding(slug)`, `myWorkspaces()`, `resolveDeepLink(body)`. Resolve body `{ organizationId, screenId, resourceId, currentOrganizationId, currentRole }`; success `{ organizationId, teamId, activeRole, needsRoleSwitch, toast }`. Switcher keys: `parent`, `coach`, `team_manager`, `org_admin`. If several roles qualify: `coach`, `team_manager`, `parent`, `org_admin`. Permission-Denied: `EmptyState` with Back to Home. No target fetch on 403 or 404.
 
-**Rules.** I and V: the switcher lists only held roles; a chosen view never grants access; two-club fixtures in access tests; a non-member learns no more than public branding. II: denied and join screens show no child data. VI: no minor accounts. VII: SMS and push stay off until opt-in; this brief adds no consent default-on. XI: 44 pt targets, Light and Dark contrast, screen-reader labels. XIII: phone first.
+**Rules.** I and V: only held roles; a chosen view never grants access; two-club fixtures; a non-member learns no more than public branding. II: no child data on denied or join screens. VI: no minor accounts. VII: SMS and push stay off until opt-in. XI: 44 pt targets, Light and Dark contrast, screen-reader labels. XIII: phone first.
 
-**Tests first** (separate agent): held-role list only; League Admin hidden; Team Manager label; deep link with and without the role; resolve runs before target fetch; 403 body shows no child, team, or club data; unknown slug 404; branding has no member counts; workspaces omit other people’s memberships; deep link into a club the caller isn’t in returns 404 and reveals nothing beyond public branding; `/r` still opens sign-up; Family search unchanged; consent defaults stay off; join branding applies Light/Dark from the user’s choice; non-member join shows public page or sign-up and creates no membership.
+**Tests first** (separate agent): held-role list only; League Admin hidden; Team Manager label; deep link with and without the role; resolve before target fetch; 403 shows no child, team, or club data; unknown slug 404; branding has no member counts; workspaces omit other people’s memberships; deep link into a club the caller isn’t in returns 404; `/r` still opens sign-up; Family search unchanged; consent defaults stay off; Light/Dark from the user’s choice; non-member join creates no membership.
 
 **Unmeasured.** Phone flows and a real join link: this machine has no simulator.
 
