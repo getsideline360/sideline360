@@ -14,6 +14,7 @@ alwaysApply: true
 - **No code before the brief is approved.** Approval is a yes in the chat, not silence.
 - **One look.** `docs/design.md` is the target look for every screen, phone and web. Read it before any brief that changes what people see.
 - **Reuse before you add.** Screens are built from `apps/mobile/src/ui` and the tokens in `packages/theme`. Look there first. A new component, token, colour, font or image is allowed only when the approved brief names it.
+- **Agreed values stay.** A colour, size, typeface or pattern that `docs/design.md` settles changes only with the owner's yes, in a brief that says so. Never edit `packages/theme/tokens-1.5/` by hand: it is generated.
 - **Don't change shared components for one screen** unless the brief says so; list their other users when you do.
 - **Mockups show the look, not the features.** Don't add a control that does nothing. List anything not connected in the brief.
 - **Check:** `scripts/verify --quick` must pass before you finish. Say what you did not run.
