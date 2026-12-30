@@ -158,10 +158,10 @@ Status is for **this foundation**, not a claim that the rule is already enforced
 | Rule | Required access rule | Status |
 |---|---|---|
 | 1 | A coach sees only athletes currently on their own team, even when a sibling is on another team. | Ready for the roster ticket |
-| 2 | Team Manager never receives medical information, documents, signed waivers or coach notes. | Ready for the roster ticket. Spec **136** must seed `team_manager` without `own_team_emergency.read`, because that permission is the coach emergency read of health notes. Document tests wait on the open document question below. |
+| 2 | Team Manager never receives medical information, documents, signed waivers or coach notes. Team Manager also sees no medical completion flag, including `provided` and `not_provided`. | Ready for the roster ticket. Spec **136** must seed `team_manager` without `own_team_emergency.read`, because that permission is the coach emergency read of health notes. Document tests wait on the open document question below. |
 | 3 | Team Manager's family view lists only athletes on her own team. | Ready for the roster ticket |
 | 4 | Family payments and balances are visible only to club admins and the family itself; coaches and Team Manager never receive them. | Ready for the payments ticket. Cross-tenant denial on `app.card_payment` and `app.fee_mark` is covered now. |
-| 5 | A parent can open only children linked to that parent. No role can open another child's medical or insurance details by changing the address. | **Covered now** on existing child and details routes. Document tests wait on the open document question below. |
+| 5 | A parent can open only children linked to that parent. Parents see only their own children, with no team directory. No role can open another child's medical or insurance details by changing the address. | **Covered now** on existing child and details routes. Document tests wait on the open document question below. |
 | 6 | Children's documents and staff certificates are stored privately on the server and are never bundled into web code or saved in the browser. | Ready for the documents ticket. Waiting on the open document question below. |
 | 7 | Parents and Team Manager never see play counts. | Ready for the game-day ticket |
 | 8 | Only a team's coach or a club admin can assign a Sideline Assistant or open coach-only pages. | Ready for the game-day ticket |
@@ -196,7 +196,7 @@ Only the owner can settle these.
 
 1. **Document uploads.** May parents upload eligibility documents, and does mobile use file picking only or also photos? Document and signed-URL tests wait on that answer.
 2. **League Admin helpers.** Spec **137** owns making league helpers return no access, and owns the `forbidden` code. This foundation's rule 30 tests call those helpers after 137 lands, and do not ship a second copy.
-3. **Team Manager medical flag, parent team directory, League Admin documents, assistant score changes, volunteer contacts, and direct-message pairs.** This brief uses the narrower reading: Team Manager gets no medical flag, parents do not get the team directory, League Admin gets no documents, an assistant who is not the scorekeeper does not change the score, volunteer replies carry no parent phone or email, and direct messages stay between the two adults. The owner can widen any of those later.
+3. **League Admin documents, assistant score changes, volunteer contacts, and direct-message pairs.** This brief uses the narrower reading: League Admin gets no documents, an assistant who is not the scorekeeper does not change the score, volunteer replies carry no parent phone or email, and direct messages stay between the two adults. The owner can widen any of those later. Team Manager medical flags and the parent team directory are settled below.
 
 ## Plan
 
@@ -272,7 +272,7 @@ Roles in every row: **linked guardian** (Pat or Lee), **other parent** (Sam, or 
 | 29 read | Other parent (Sam) | No A1 details. API 404 `not_found`. | DB and API |
 | 29 read | Ended guardian | No A1 details. API 404 `not_found`. | DB and API |
 | 29 read | Coach | No family-detail rows for A1. API 404 `not_found`. The emergency page, if used, is the separate audited opening, and still no address, doctor, insurance or birth date. | DB and API |
-| 29 read | Team Manager | No family-detail rows, no medical, no documents, no waivers. API 404 `not_found`. | DB and API |
+| 29 read | Team Manager | No family-detail rows, no medical details, no medical completion flag (`provided` or `not_provided`), no documents, no waivers. API 404 `not_found`. | DB and API |
 | 29 read | League Admin | No family-detail rows. API 404 `not_found`. | DB and API |
 | 29 read | Org Admin | Child route denied with API 404 `not_found`. The separate admin view returns only fields that admin may see for an active registration in that club. | DB and API |
 | 29 consent | Each adult | Reads only their own `app.consent_event` rows. Another adult's rows are not visible. | DB |
@@ -336,6 +336,8 @@ For each in-scope table, and for each role signed in to Oakridge:
 |---|---|---|---|
 | 5 | Linked guardian | Can open A1. Cannot open B1 or C1 by changing the child id. API 404 `not_found`. | DB and API |
 | 5 | Coach, Team Manager, Org Admin, League Admin | Cannot open another child's medical or insurance details by changing the id. API 404 `not_found`. | DB and API |
+| 5 | Parent | Sees only their own linked children. A team directory request is denied and returns no other child's row. API 404 `not_found`. | DB and API |
+| 2 | Team Manager | Roster, player and family responses omit medical details and medical completion flags, including from counts and filters. A direct medical request returns 404 `not_found`. | DB and API |
 
 ### Security-review checklist
 
@@ -367,6 +369,7 @@ The later implementation pull request is not done until a reviewer can tick each
 - Team Manager is `team_manager`, seeded in spec **136**, without the coach emergency permission.
 - Manual coach clearance is the pilot path.
 - The narrower readings in open question 3 stay until the owner widens them.
+- Team Manager sees no medical information, not even completion flags (`provided` or `not_provided`). Parents see only their own children, with no team directory.
 - Child routes stay 404 for every non-guardian.
 - Any linked guardian can view and edit a child's emergency contacts.
 - Any linked guardian who registers the child signs that child's waivers.
