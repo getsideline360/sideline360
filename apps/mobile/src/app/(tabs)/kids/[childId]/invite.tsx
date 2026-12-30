@@ -1,5 +1,6 @@
 import type { CreateInviteRequest } from "@sm/contracts";
-import { type Relationship, relationshipLabel, relationshipOptions } from "@sm/domain";
+import { type Relationship, relationshipLabel } from "@sm/domain";
+import { home } from "@sm/theme";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { Stack, useRouter } from "expo-router";
@@ -8,13 +9,25 @@ import { Share, View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { RelationshipPicker } from "@/features/children/RelationshipPicker";
 import { useChild } from "@/features/children/useChild";
 import { ActionError, AlertText, LoadError } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
 import { useStringParam } from "@/features/common/params";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import { parseContact } from "@/features/staff/inviteContact";
-import { Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
+import {
+  Button,
+  Heading,
+  HomeThemeProvider,
+  Icon,
+  type IconName,
+  makeStyles,
+  navyHeaderOptions,
+  Screen,
+  Text,
+  TextField,
+} from "@/ui";
 
 type Errors = {
   name?: string | undefined;
@@ -33,13 +46,6 @@ type Active = {
   email: string | null;
 };
 
-type Choice<V extends string> = { value: V; label: string; testID: string };
-
-const RELATIONSHIP_CHOICES = relationshipOptions().map((o) => ({
-  ...o,
-  testID: `relationship-${o.value}`,
-}));
-
 /** 047 (A7): a guardian the address is hidden from can't invite. */
 const COURT_ORDER = "A court order stops you inviting guardians for this child. Ask the club.";
 
@@ -49,30 +55,53 @@ const INVITE_ERRORS = {
   guardian_limit: "A child can have up to 8 guardians and pending invites.",
 } as const;
 
-/** A pick-one group from a list of choices. */
-function ChoiceGroup<V extends string>({
-  label,
-  choices,
-  value,
-  onChange,
+const useStyles = makeStyles((t) => ({
+  // As Home's cards (`useHomeCardStyles`), with the rows' own padding.
+  card: {
+    backgroundColor: t.color.surface,
+    borderRadius: home.radius.card,
+    borderWidth: t.size.hairline,
+    borderColor: home.color.cardLine,
+    shadowColor: home.color.shadow,
+    shadowOpacity: home.shadow.opacity,
+    shadowRadius: home.shadow.radius,
+    shadowOffset: { width: 0, height: home.shadow.offsetY },
+    elevation: home.shadow.elevation,
+  },
+  fact: {
+    flexDirection: "row" as const,
+    alignItems: "flex-start" as const,
+    gap: t.space.md,
+    padding: t.space.md,
+  },
+  factLine: { borderTopWidth: t.size.hairline, borderTopColor: home.color.rowLine },
+  factText: { flex: 1 },
+  field: { gap: t.space.xs },
+  actions: { gap: t.space.sm + t.space.xs / 2 },
+  copied: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
+  copiedText: { flex: 1 },
+}));
+
+/** One line of what is known about the invite, with its icon. */
+function Fact({
+  icon,
+  first = false,
+  text,
+  testID,
 }: {
-  label: string;
-  choices: readonly Choice<V>[];
-  value: V | null;
-  onChange: (next: V) => void;
+  icon: IconName;
+  first?: boolean;
+  text: string;
+  testID?: string;
 }) {
+  const styles = useStyles();
   return (
-    <RadioGroup label={label}>
-      {choices.map((c) => (
-        <RadioOption
-          key={c.value}
-          testID={c.testID}
-          label={c.label}
-          selected={c.value === value}
-          onPress={() => onChange(c.value)}
-        />
-      ))}
-    </RadioGroup>
+    <View style={[styles.fact, first ? null : styles.factLine]}>
+      <Icon name={icon} color="onStatusInfo" />
+      <View style={styles.factText}>
+        <Text testID={testID}>{text}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -90,8 +119,18 @@ async function shareMessage(message: string): Promise<void> {
  *  - create: name, relationship, the contact the invite is for; Create opens the share sheet;
  *  - manage (opened from a pending invite in the guardian list): Share again and Revoke.
  * After create or Share again there is an in-app "Copy link" (spec, changed after approval 2026-11-29).
+ * New look since 119a.
  */
 export default function InviteScreen() {
+  return (
+    <HomeThemeProvider>
+      <InvitePage />
+    </HomeThemeProvider>
+  );
+}
+
+function InvitePage() {
+  const styles = useStyles();
   const childId = useStringParam("childId");
   const manageId = useStringParam("inviteId");
   const router = useRouter();
@@ -186,80 +225,100 @@ export default function InviteScreen() {
   if (manage || created) {
     return (
       <Screen scroll>
-        <Stack.Screen options={{ title: "Invite a guardian" }} />
+        <Stack.Screen options={{ title: "Invite a guardian", ...navyHeaderOptions }} />
         {manage && child.isError ? (
           <LoadError error={child.error} onRetry={() => void child.refetch()} />
         ) : null}
         {active ? (
           <>
-            <Heading ref={headingRef} testID="invite-heading">
+            <Heading ref={headingRef} testID="invite-heading" caps>
               {created && !manage ? "Invite ready to share" : `Invite for ${active.inviteeName}`}
             </Heading>
-            <Text testID="invite-sent">
-              {`${active.inviteeName} (${relationshipLabel(active.relationship).toLowerCase()}) has been invited. The link works until ${formatWhen(active.expiresAt)}. Only someone who signs in with ${active.email ?? "that email address"} can accept it.`}
-            </Text>
+            <View style={styles.card}>
+              {/* The phone flows wait for `invite-sent`, so it stays on a text, not on the card. */}
+              <Fact
+                first
+                testID="invite-sent"
+                icon="family"
+                text={`${active.inviteeName} (${relationshipLabel(active.relationship).toLowerCase()}) has been invited.`}
+              />
+              <Fact
+                icon="schedule"
+                text={`The link works until ${formatWhen(active.expiresAt)}.`}
+              />
+              <Fact
+                icon="mail"
+                text={`Only someone who signs in with ${active.email ?? "that email address"} can accept it.`}
+              />
+            </View>
             {active.url === null ? (
               <Text tone="muted">
                 The link is only shown when it is made. Use Share again to make a new one; the old
                 link then stops working.
               </Text>
             ) : null}
-            {active.url !== null ? (
+            <View style={styles.actions}>
               <Button
-                variant="secondary"
-                label="Copy link"
-                testID="invite-copy-link"
-                onPress={() => void copy()}
+                label="Share again"
+                testID="invite-share-again"
+                loading={reshare.isPending}
+                onPress={() => reshare.mutate(active.inviteId)}
               />
-            ) : null}
-            {copied ? (
-              <View accessibilityLiveRegion="polite">
-                <Text tone="success" testID="invite-copied">
-                  Link copied.
-                </Text>
-              </View>
-            ) : null}
-            <Button
-              label="Share again"
-              testID="invite-share-again"
-              loading={reshare.isPending}
-              onPress={() => reshare.mutate(active.inviteId)}
-            />
-            <ActionError
-              error={reshare.error}
-              testID="invite-error"
-              byCode={{
-                address_hidden: COURT_ORDER,
-                invite_invalid: "This invite is no longer pending.",
-              }}
-              onRetry={() => reshare.mutate(active.inviteId)}
-            />
-            <Button
-              variant="danger"
-              label="Revoke invite"
-              testID="invite-revoke"
-              loading={revoke.isPending}
-              onPress={() => revoke.mutate(active.inviteId)}
-            />
-            <ActionError
-              error={revoke.error}
-              testID="invite-error"
-              byCode={{ invite_invalid: "This invite is no longer pending." }}
-              onRetry={() => revoke.mutate(active.inviteId)}
-            />
-            {created ? (
+              <ActionError
+                error={reshare.error}
+                testID="invite-error"
+                byCode={{
+                  address_hidden: COURT_ORDER,
+                  invite_invalid: "This invite is no longer pending.",
+                }}
+                onRetry={() => reshare.mutate(active.inviteId)}
+              />
+              {active.url !== null ? (
+                <Button
+                  variant="secondary"
+                  label="Copy link"
+                  testID="invite-copy-link"
+                  onPress={() => void copy()}
+                />
+              ) : null}
+              {copied ? (
+                <View accessibilityLiveRegion="polite" style={styles.copied}>
+                  <Icon name="check" small tone="muted" />
+                  <View style={styles.copiedText}>
+                    <Text variant="caption" tone="muted" testID="invite-copied">
+                      Link copied.
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+              {created ? (
+                <Button
+                  variant="secondary"
+                  label="Done"
+                  testID="invite-done"
+                  onPress={() => router.back()}
+                />
+              ) : null}
               <Button
-                variant="secondary"
-                label="Done"
-                testID="invite-done"
-                onPress={() => router.back()}
+                variant="dangerOutline"
+                label="Revoke invite"
+                testID="invite-revoke"
+                leading={<Icon name="cancelled" tone="danger" />}
+                loading={revoke.isPending}
+                onPress={() => revoke.mutate(active.inviteId)}
               />
-            ) : null}
+              <ActionError
+                error={revoke.error}
+                testID="invite-error"
+                byCode={{ invite_invalid: "This invite is no longer pending." }}
+                onRetry={() => revoke.mutate(active.inviteId)}
+              />
+            </View>
           </>
         ) : null}
         {manage && child.isSuccess && !open ? (
           <>
-            <Heading ref={headingRef} testID="invite-heading">
+            <Heading ref={headingRef} testID="invite-heading" caps>
               This invite is no longer pending
             </Heading>
             <Button label="Back to the child" onPress={() => router.back()} />
@@ -271,8 +330,8 @@ export default function InviteScreen() {
 
   return (
     <Screen scroll keyboardPersistTaps>
-      <Stack.Screen options={{ title: "Invite a guardian" }} />
-      <Heading>Invite a guardian</Heading>
+      <Stack.Screen options={{ title: "Invite a guardian", ...navyHeaderOptions }} />
+      <Heading caps>Invite a guardian</Heading>
       <Text tone="muted">Send the invite link yourself, from your own phone.</Text>
       <TextField
         ref={nameRef}
@@ -289,18 +348,22 @@ export default function InviteScreen() {
         textContentType="none"
         returnKeyType="next"
       />
-      <ChoiceGroup
-        label="Relationship to the child"
-        choices={RELATIONSHIP_CHOICES}
-        value={relationship}
-        onChange={(v) => {
-          setRelationship(v);
-          setErrors((e) => ({ ...e, relationship: undefined }));
-        }}
-      />
-      {errors.relationship ? (
-        <AlertText message={errors.relationship} testID="invite-relationship-error" />
-      ) : null}
+      <View style={styles.field}>
+        <Text variant="label" accessible={false} importantForAccessibility="no">
+          Relationship to the child
+        </Text>
+        <RelationshipPicker
+          label="Relationship to the child"
+          value={relationship}
+          onChange={(v) => {
+            setRelationship(v);
+            setErrors((e) => ({ ...e, relationship: undefined }));
+          }}
+        />
+        {errors.relationship ? (
+          <AlertText message={errors.relationship} testID="invite-relationship-error" />
+        ) : null}
+      </View>
       <TextField
         testID="invite-contact"
         label="Their email address"

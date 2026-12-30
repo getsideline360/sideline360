@@ -1,3 +1,4 @@
+import { home } from "@sm/theme";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Icon } from "./Icon";
@@ -25,6 +26,17 @@ const useStyles = makeStyles((t) => ({
   },
   boxedOn: { borderWidth: t.size.hairline * 2, borderColor: t.color.accent },
   group: { gap: t.space.xs },
+  // The options in one white card, side by side where the screen gives each a width (119a).
+  groupCard: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    paddingHorizontal: t.space.md,
+    paddingVertical: t.space.xs,
+    borderRadius: home.radius.card,
+    borderWidth: t.size.hairline,
+    borderColor: home.color.cardLine,
+    backgroundColor: t.color.surface,
+  },
   groupBoxed: { gap: t.space.sm },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.5 },
@@ -82,18 +94,26 @@ export type RadioGroupProps = {
   children: ReactNode;
   /** Room between boxed options. */
   boxed?: boolean;
+  /** New look (119a): the options sit in one white card and wrap; give each option a width to make columns. */
+  card?: boolean;
   testID?: string;
 };
 
 /** Wraps `RadioOption`s as one single-choice group (role `radiogroup`, named by `label`). */
-export function RadioGroup({ label, children, boxed = false, testID }: RadioGroupProps): ReactNode {
+export function RadioGroup({
+  label,
+  children,
+  boxed = false,
+  card = false,
+  testID,
+}: RadioGroupProps): ReactNode {
   const styles = useStyles();
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       testID={testID}
-      style={boxed ? styles.groupBoxed : styles.group}
+      style={card ? styles.groupCard : boxed ? styles.groupBoxed : styles.group}
     >
       {children}
     </View>

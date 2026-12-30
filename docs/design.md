@@ -19,7 +19,7 @@ anything change.
   - Navy: the header bar and the one "Next up" card.
   - Primary blue: the main button, the active tab, count badges.
   - Accent blue: only the big time on navy.
-  - Amber means "changed", red "cancelled": always with icon and words, never a pill.
+  - Amber: "changed" or "needs you"; red: "cancelled". Always icon and words, never pills.
   - A cancelled "Next up" card fades to grey-blue.
 - **Type:** Anton capitals for headings and big numbers. Inter otherwise: body 16,
   small 14, caption 12. Headings as on Home. No third typeface.

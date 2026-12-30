@@ -1,4 +1,4 @@
-import { fontFor } from "@sm/theme";
+import { fontFor, home } from "@sm/theme";
 import type { NativeStackNavigationOptions } from "expo-router";
 import { useTheme } from "./theme";
 
@@ -33,4 +33,15 @@ export const routeSheetOptions: NativeStackNavigationOptions = {
   animation: "none",
   headerShown: false,
   contentStyle: { backgroundColor: "transparent" },
+};
+
+/**
+ * A pushed page in the new look (119a; docs/design.md): the navy bar with a white "Back" and no title in it, because
+ * the page's own heading says where you are. Spread after the screen's `title`, which stays the route's name.
+ */
+export const navyHeaderOptions: NativeStackNavigationOptions = {
+  headerTitle: "",
+  headerStyle: { backgroundColor: home.color.navy },
+  headerTintColor: home.color.onNavy,
+  statusBarStyle: "light",
 };

@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Platform, TextInput, View } from "react-native";
+import { FieldError } from "./FieldError";
 import { MAX_FONT_SCALE, Text } from "./Text";
 import { makeStyles, useTheme } from "./theme";
 
@@ -32,7 +33,10 @@ const useStyles = makeStyles((t) => ({
     flex: 1,
     borderWidth: 0,
   },
-  inputError: { borderColor: t.color.danger },
+  inputError: {
+    borderColor: t.color.danger,
+    ...(t.look === "home" ? { borderWidth: t.size.hairline * 2 } : null),
+  },
   float: {
     position: "absolute" as const,
     top: -t.space.sm,
@@ -86,7 +90,11 @@ export function TextField({
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       placeholderTextColor={theme.color.textMuted}
       selectionColor={theme.color.accent}
-      style={[styles.input, trailing ? styles.inputInRow : null, error ? styles.inputError : null]}
+      // Inside a row the row carries the red edge, so the input draws none of its own.
+      style={[
+        styles.input,
+        trailing || floating ? styles.inputInRow : error ? styles.inputError : null,
+      ]}
     />
   );
   return (
@@ -133,15 +141,7 @@ export function TextField({
         </Text>
       ) : null}
       {error ? (
-        <Text
-          variant="caption"
-          tone="danger"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          testID={testID ? `${testID}-error` : undefined}
-        >
-          {error}
-        </Text>
+        <FieldError message={error} testID={testID ? `${testID}-error` : undefined} />
       ) : null}
     </View>
   );
