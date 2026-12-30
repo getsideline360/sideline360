@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Web guardrails: apps/web talks only to the Hono API. Skips cleanly when apps/web is absent.
-# Fails on database clients, PostgREST (supabase.from / .rpc), Server Actions, and secret names.
+# @supabase/supabase-js may be imported only in apps/web/src/lib/supabase/browser.ts, and that
+# file may export only the auth object. Also fails on database clients, .rpc(, Server Actions,
+# and secret names. A stored client can still call .from( under another name, so the import
+# rule is the check that keeps PostgREST out.
 set -euo pipefail
 
 root="${WEB_GUARDRAILS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
@@ -41,6 +44,23 @@ fi
 if grep -rEn --binary-files=without-match --exclude-dir=node_modules --exclude-dir=.next --exclude='*.md' \
     -e '@supabase/ssr' apps/web; then
   fail "@supabase/ssr cookie sessions are not allowed in apps/web"
+fi
+
+auth_file="apps/web/src/lib/supabase/browser.ts"
+while IFS= read -r file; do
+  [[ "$file" == "$auth_file" ]] && continue
+  fail "@supabase/supabase-js may be imported only in $auth_file ($file)"
+done < <(grep -rEl --binary-files=without-match --exclude-dir=node_modules --exclude-dir=.next --exclude='*.md' \
+  -e '@supabase/supabase-js' apps/web || true)
+
+if [[ -f "$auth_file" ]]; then
+  if grep -En --binary-files=without-match -e '^export ' "$auth_file" \
+    | grep -Ev 'export (async )?function (getBrowserAuth|getBrowserAccessToken)\b|export type '; then
+    fail "$auth_file may export only the auth object"
+  fi
+  if ! grep -q 'export function getBrowserAuth' "$auth_file"; then
+    fail "$auth_file must export getBrowserAuth"
+  fi
 fi
 
 if grep -rEn --binary-files=without-match --exclude-dir=node_modules --exclude-dir=.next \

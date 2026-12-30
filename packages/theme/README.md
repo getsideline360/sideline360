@@ -8,7 +8,7 @@ Tokens **1.5.0** sit beside that look, for the web scaffold and later clients:
 - `tokens-1.5/tokens.css` — CSS variables for Light, Dark, and Owner
 - `tokens-1.5/theme.ts` — `buildOrgTheme()`, `applyWebTheme()`, `resolvePreferredMode()`
 - `src/tokens15.ts` — re-exports those helpers from `@sm/theme`
-- `logos/*.svg` — approved Sideline360 logos, uncropped
+- `tokens-1.5/logos/*.svg` — approved Sideline360 logos, uncropped
 
 ## Changelog
 

@@ -59,7 +59,7 @@ The web app is a client of `apps/api` only (ADR 0001). Sign-in uses `supabase-js
 - **I Tenant isolation:** web never talks to Postgres or PostgREST; guardrails fail on database clients and `supabase.from` / `.rpc` in `apps/web`.
 - **II Data minimization:** the shell shows no children’s fields.
 - **V / sign-in:** same accounts; bearer token to the API after browser session establishment.
-- **IX:** no analytics or extra third-party SDKs in the scaffold.
+- **IX:** no analytics or extra third-party SDKs in the scaffold. The web build fetches Anton and Inter from Google Fonts through `next/font/google`; that call sends no user data.
 - **XI:** shell controls are keyboard-reachable and use token contrast (light/dark).
 - **XIII:** shell works at phone width; admin-heavy UI grows on web per ADR 0035.
 - **Secrets:** public keys only in the web bundle.
