@@ -73,6 +73,33 @@ CASE="unknown base"; repo a11
 n=$((n + 1)); "$here/$BRIEF" nowhere >/dev/null 2>&1; [[ $? -eq 2 ]] || { echo "FAIL $CASE: $BRIEF"; fail=1; }
 n=$((n + 1)); "$here/$BLOCKS" nowhere >/dev/null 2>&1; [[ $? -eq 2 ]] || { echo "FAIL $CASE: $BLOCKS"; fail=1; }
 
+CASE="stacked pull request uses the brief already on its base"; repo a12
+git checkout -q main
+git checkout -q -b shared
+put specs/060-thing/brief.md
+commit
+git update-ref refs/remotes/origin/main main
+git checkout -q -b app
+put apps/api/src/app.ts new
+commit
+n=$((n + 1))
+out=$("$here/$BRIEF" shared 2>&1); got=$?
+if [[ $got -ne 0 ]]; then echo "FAIL $CASE: $BRIEF exit $got, want 0"; echo "$out" | sed 's/^/    /'; fail=1; fi
+
+CASE="a base SHA equal to main's tip still needs a brief"; repo a13
+git checkout -q main
+put specs/060-thing/brief.md
+commit
+# origin/main is left on the earlier commit, so a brief already on main is not yet on origin/main.
+git update-ref refs/remotes/origin/main main~1
+git checkout -q -b app
+put apps/api/src/app.ts new
+commit
+main_sha=$(git rev-parse main)
+n=$((n + 1))
+out=$("$here/$BRIEF" "$main_sha" 2>&1); got=$?
+if [[ $got -ne 1 ]]; then echo "FAIL $CASE: $BRIEF exit $got, want 1"; echo "$out" | sed 's/^/    /'; fail=1; fi
+
 # ---- new building blocks named ----
 CASE="new component, no brief"; repo b1; put apps/mobile/src/ui/Chip.tsx; commit
 expect 1 $BLOCKS

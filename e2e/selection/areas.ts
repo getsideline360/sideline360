@@ -134,6 +134,12 @@ export const RULES: Rule[] = [
     "apps/*/.env.example",
     "apps/mobile/expo-env.d.ts",
   ),
+  ...rules(
+    "none",
+    "web app and shared API client: no phone flow covers the web app yet",
+    "apps/web/**",
+    "packages/api-client/**",
+  ),
 
   // ---- 2. plans ----
   ...rules(
