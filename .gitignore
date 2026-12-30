@@ -33,6 +33,8 @@ dist/
 # Next.js
 apps/web/.next/
 apps/web/out/
+apps/web/test-results/
+apps/web/playwright-report/
 
 # Expo generated native projects (CNG) and local state
 apps/mobile/ios/

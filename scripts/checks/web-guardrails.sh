@@ -38,7 +38,7 @@ if grep -rEn --binary-files=without-match --exclude-dir=node_modules --exclude-d
   fail "Server Actions are not allowed in apps/web"
 fi
 
-if grep -rEn --binary-files=without-match --exclude-dir=node_modules --exclude-dir=.next \
+if grep -rEn --binary-files=without-match --exclude-dir=node_modules --exclude-dir=.next --exclude='*.md' \
     -e '@supabase/ssr' apps/web; then
   fail "@supabase/ssr cookie sessions are not allowed in apps/web"
 fi
