@@ -15,4 +15,23 @@ describe("Light/Dark return path", () => {
     expect(sameOriginReturnUrl("not a url", here).pathname).toBe("/");
     expect(sameOriginReturnUrl(null, here).pathname).toBe("/");
   });
+
+  it("keeps a normal same-site path", () => {
+    const back = sameOriginReturnUrl("https://app.example/teams/1", here);
+    expect(back.origin).toBe("https://app.example");
+    expect(back.pathname).toBe("/teams/1");
+  });
+
+  it("falls back to / when the Referer path would leave this site", () => {
+    for (const path of [
+      "//evil.example",
+      "/\\evil.example",
+      "/%2F/evil.example",
+      "/%5C/evil.example",
+    ]) {
+      const back = sameOriginReturnUrl(`https://app.example${path}`, here);
+      expect(back.origin).toBe("https://app.example");
+      expect(back.pathname).toBe("/");
+    }
+  });
 });
