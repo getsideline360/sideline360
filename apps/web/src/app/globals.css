@@ -1,0 +1,265 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./primitives.css";
+
+:root {
+  --font-display: var(--font-display-loaded), Anton, Impact, sans-serif;
+  --font-ui: var(--font-ui-loaded), Inter, system-ui, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-ui-loaded), var(--font-ui);
+  font-size: var(--type-body-font-size);
+  line-height: var(--type-body-line-height);
+}
+
+a {
+  color: var(--color-link);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.logo {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
+.app-frame {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 64px;
+  padding: 0 var(--space-md);
+  background: var(--color-brand-surface);
+  color: var(--color-on-brand-surface);
+}
+
+.topbar .logo {
+  height: 36px;
+}
+
+.menubtn {
+  display: none;
+  width: var(--size-touch-target-min);
+  height: var(--size-touch-target-min);
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.menubtn span {
+  display: block;
+  height: 2px;
+  margin: 5px 8px;
+  background: currentColor;
+}
+
+.topbar .right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: nowrap;
+}
+
+.mode {
+  display: flex;
+  gap: var(--space-xs);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.mode button,
+.topbar .btn-ghost {
+  min-height: var(--size-touch-target-min);
+  border: 1px solid var(--color-on-brand-surface);
+  background: transparent;
+  color: var(--color-on-brand-surface);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-md);
+  white-space: nowrap;
+}
+
+.mode button.on {
+  background: var(--color-on-brand-surface);
+  color: var(--color-brand-surface);
+}
+
+.app-body {
+  display: grid;
+  grid-template-columns: 236px 1fr;
+  min-height: 0;
+}
+
+.side {
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border-subtle);
+  padding: var(--space-md) var(--space-sm);
+}
+
+.navlbl {
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  padding: 0 var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.side .nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.side .ni {
+  min-height: var(--size-touch-target-min);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--color-text-secondary);
+}
+
+.side .ni.on {
+  background: var(--color-primary-subtle);
+  color: var(--color-text-primary);
+}
+
+.app-main {
+  padding: var(--space-lg) var(--space-md);
+}
+
+.banner {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-warning-subtle);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+}
+
+.sign-in-page {
+  min-height: 100vh;
+  background: var(--color-bg);
+}
+
+.signinhero {
+  background: #081426;
+  color: #ffffff;
+  padding: var(--space-xl) var(--space-md);
+}
+
+.signinhero .logo {
+  height: 48px;
+}
+
+.signinhero h1 {
+  margin: var(--space-md) 0 var(--space-sm);
+  font-family: var(--type-h1-font-family);
+  font-size: var(--type-h1-font-size);
+  line-height: var(--type-h1-line-height);
+  text-transform: uppercase;
+}
+
+.signincard {
+  max-width: 28rem;
+  margin: calc(var(--space-xl) * -1) auto var(--space-xl);
+  padding: var(--space-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.signincard label {
+  display: block;
+  margin: var(--space-md) 0 var(--space-xs);
+  font-weight: 600;
+}
+
+.kit {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.kit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.signincard .mode button {
+  border-color: var(--color-border-control);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+
+.signincard .mode button.on {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.denied {
+  max-width: 32rem;
+}
+
+[data-theme] {
+  color: var(--color-text-primary);
+  background: var(--color-bg);
+}
+
+@media (max-width: 768px) {
+  .topbar .mode button,
+  .topbar .btn-ghost {
+    padding: 0 var(--space-sm);
+  }
+  .menubtn {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .app-body {
+    grid-template-columns: 1fr;
+  }
+
+  .side.desktop {
+    display: none;
+  }
+}
+
+.navdrawer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+
+.navpanel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(280px, 86vw);
+  background: var(--color-surface);
+  padding: var(--space-md);
+  z-index: 41;
+}
