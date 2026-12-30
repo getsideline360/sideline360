@@ -22,7 +22,7 @@ Names stay apart from the platform's own paid products. Tables, columns, routes 
 
 These are the implementation checks. This brief branch does not do them.
 
-- A1. An Org Admin sets, per season sign-up, optional extras: name, price, and an optional quantity limit. Per extra, the admin can turn on a custom-name option, with an added price and a max character count (default 15). The same admin can turn on a Sponsor a kid contribution with preset amounts and a custom amount. Families can skip every extra and the contribution.
+- A1. An Org Admin sets, per season, optional extras: name, price, and an optional quantity limit. Extras attach to the season as `organization_id` + `season_id`. Per extra, the admin can turn on a custom-name option, with an added price and a max character count (default 15). The same admin can turn on a Sponsor a kid contribution with preset amounts and a custom amount. Families can skip every extra and the contribution.
 - A2. Two club-level switches, Org Admin only, both off until the club turns them on: `club_extras_on` and `sponsorship_contribution_on`. Off hides that block at preview and rejects it at create with 422 `validation_failed`. Launch can open registration with both off.
 - A3. The Sponsor a kid contribution has **its own switch**, not the extras switch. A club can take contributions without selling extras, and sell extras without taking contributions. Sponsorship codes ride discount codes and work with either switch off.
 - A4. The server prices every extra, any custom-name price, and the contribution. The client never sends a total to charge: only ids, quantities, custom-name flags and text, and the chosen contribution amount. A client-supplied price, line total, subtotal or grand total is 422 `validation_failed`. At preview and at checkout create, the server validates the contribution amount: minimum, maximum, and whole cents. Below minimum, above maximum, or fractional cents is 422 `validation_failed` naming the field, before any Stripe call.
@@ -34,7 +34,7 @@ These are the implementation checks. This brief branch does not do them.
 - A10. A full refund removes the child from the roster and frees the division place. Capacity usage drops by one. Once the waitlist exists, that freed place is available for the next waitlist offer. A full refund also cancels any unpaid second installment.
 - A11. A sponsorship code is a kind on the discount code, not a second code system. It can lower the registration fee to any amount, including zero. When the checkout total is zero, checkout skips the card and makes no Stripe call, still records the registration and the signed waivers, and still counts toward division capacity. The same zero-total path still completes, with no Stripe call, while extras are switched off. If extras or a contribution remain after the code, those amounts are still due.
 - A12. Only that club's Org Admin manages extras, the contribution switch, and sponsorship codes. Coach, Team Manager and Parent cannot see the sponsorship fund. Cross-tenant access, and any resource the caller must not learn exists, returns 404 `not_found`. Coach, Team Manager, Parent and League Admin who open a refund or extras admin screen see the permission-denied state.
-- A13. Extras, custom-name text and the contribution show on the Sign-ups list and in the CSV export. Sign-ups has a Club extras column, with the custom name under its item, and a Has club extras filter. The Sign-ups CSV has a `custom_name` column. Finances shows a sponsorship fund total (contributions collected, and sponsorship codes redeemed) and a Club extras summary.
+- A13. Extras, custom-name text and the contribution show on the Sign-ups list and in the CSV export. Sign-ups has a Club extras column, with the custom name under its item, and a Has club extras filter. The CSV export uses the rev 1.4 approved columns, including `custom_name`. Finances shows a sponsorship fund total (contributions collected, and sponsorship codes redeemed) and a Club extras summary.
 - A14. Confirmation and receipt messages go only to the guardian who registered and paid. Receipts list extras, custom-name text, the contribution, and any sponsorship code. Refund emails state that processing fees are not refunded and, on a full refund, that the Sponsor a kid contribution is kept by the club.
 - A15. If installment 2 fails, retries run on day 30, then +1, +3 and +5 days. After the last retry fails, only the Org Admin is alerted. The child stays on the roster and eligibility does not change.
 - A16. Team Manager sees no medical information, not even a completion flag. A parent sees only their own children, with no team directory. Families see only their own waitlist position. A reminder goes 12 hours before a waitlist offer expires.
@@ -46,6 +46,8 @@ These are the implementation checks. This brief branch does not do them.
 - A22. Undo after removing an extra with no orders restores that same extra. If Undo fails, the control is replaced with the failure and Retry. Retry is a client call of the same restore. A second failure tells the Org Admin to add the item again or contact support. Restore is idempotent: the same extra id restored twice returns the restored row.
 - A23. Sign-ups CSV and bag-order CSV: Org Admin of that club only. Success is 200 with the file. Unauthenticated is 401. Cross-tenant or a caller who must not see the export is 404 `not_found`. Bad filters are 422 `validation_failed`. A failed export is 500 `internal`. The client keeps the filters, and fully refunded orders stay out of the bag-order CSV.
 - A24. Pay stays clickable so the page can check a custom Sponsor a kid amount. Motion and feedback follow the v1.3 approved interaction spec.
+- A25. Extras attach to the season: `organization_id` + `season_id`, with a foreign key that keeps both on the same club, and row-level security on `organization_id`. The attachment is named so a nullable `form_id` can be added later without changing the season key. The pilot does not create a registration-form table.
+- A26. When built, the backend ships first behind both club switches, both off by default, so pgTAP and API tests land before the screens. Screens follow.
 
 ## Out of scope
 
@@ -65,12 +67,6 @@ The later implementation, after approval:
 - **API:** Org Admin setup for extras (including custom name), the contribution, and the two switches. Preview and create accept extra ids, quantities, custom-name flags and text, and a contribution choice. Sign-ups list, CSV and Finances gain the fields in A13. New error codes only where named below.
 - **Screens:** the screens and states in the Plan, from the rev 1.4 approved screen set, on phone first and on web (`docs/design.md`, `apps/mobile/src/ui`, `packages/theme`). No new component unless this brief is amended to name it.
 
-## Open questions
-
-1. **Attach extras to the season or to a registration form.** Recommended: attach to `season_id`. `main` has one sign-up window per season (`app.registration_window`) and season questions (`app.season_questions`). There is no registration-form table. If a later checkout slice adds forms, extras move to that form without a second catalog.
-2. **CSV columns.** Recommended, added to the Sign-ups export: extra names, quantities, `custom_name`, contribution present or not, sponsorship code used or not. Contact and payment columns follow the Sign-ups export that exists at build time.
-3. **Screens in the same implementation.** Recommended: yes, the screens named below, so card #60 can be tried. The backend slice can land first behind the two switches, both off.
-
 ## Plan
 
 **Approach.** Price on the server, the same way discounts are priced. Keep extras, custom-name text, the contribution, and sponsorship codes as separate things: extras are sold items with an optional quantity limit and an optional custom-name price; the contribution is an optional amount the family chooses; a sponsorship code is a discount-code flag that lowers the registration fee only. Two club switches, both default off, so registration can open without either block. Each sold extra and the contribution is its own ledger line so a refund can pick lines. A zero total never calls Stripe.
@@ -81,8 +77,8 @@ The later implementation, after approval:
 
 **Data (proposed).**
 
-- `app.club_extra` (`id`, `organization_id`, `season_id`, `name`, `price_cents`, `quantity_limit` null = no limit, `sold_count`, `custom_name_allowed boolean not null default false`, `custom_name_price_cents`, `custom_name_max_chars integer not null default 15`, `active boolean not null default true`, `version`, `updated_by_adult_id`, `updated_at`). Unique name per season. `sold_count` never exceeds `quantity_limit` when the limit is set. When `custom_name_allowed` is false, the price and max are unused. Inactive extras stay on past orders and are hidden from new sign-ups.
-- `app.sponsorship_contribution_setting` (`season_id` pk, `organization_id`, `preset_cents integer[]`, `allow_custom boolean`, `version`, …).
+- `app.club_extra` (`id`, `organization_id`, `season_id`, `name`, `price_cents`, `quantity_limit` null = no limit, `sold_count`, `custom_name_allowed boolean not null default false`, `custom_name_price_cents`, `custom_name_max_chars integer not null default 15`, `active boolean not null default true`, `version`, `updated_by_adult_id`, `updated_at`). Attachment is `organization_id` + `season_id`, foreign key to `app.season (id, organization_id)`, same tenant enforced, RLS on `organization_id`. Unique name per club and season. A later nullable `form_id` can be added without changing this season key. No registration-form table in the pilot. `sold_count` never exceeds `quantity_limit` when the limit is set. When `custom_name_allowed` is false, the price and max are unused. Inactive extras stay on past orders and are hidden from new sign-ups.
+- `app.sponsorship_contribution_setting` (`season_id` pk, `organization_id`, `preset_cents integer[]`, `allow_custom boolean`, `version`, …). Same season attachment: `organization_id` + `season_id`, same-tenant foreign key, RLS on `organization_id`.
 - `app.discount_code` gains `is_sponsorship boolean not null default false`. A sponsorship code uses the same club, season, dates, stack and redemption rules as any other discount code. It applies only to registration-fee lines.
 - `app.checkout_line` (`id`, `checkout_id`, `organization_id`, `kind` in `registration_fee` | `club_extra` | `club_extra_custom_name` | `sponsorship_contribution`, `club_extra_id` null, `parent_line_id` null, `quantity`, `custom_name_text` null, `amount_cents`, `refunded_cents`). One line per extra, one custom-name line directly under that extra when the parent turned it on, and one line for the contribution. `club_extra_id` references `app.club_extra` with ON DELETE RESTRICT.
 - Quantity take, in the create transaction: `UPDATE app.club_extra SET sold_count = sold_count + $qty WHERE id = $id AND organization_id = $org AND active AND (quantity_limit IS NULL OR sold_count + $qty <= quantity_limit) RETURNING id`. No row because the extra is inactive or sold out: 409 `club_extra_sold_out` with `clubExtraId` and refreshed totals, no charge. Release on unpaid expiry or cancel, once.
@@ -95,7 +91,7 @@ The later implementation, after approval:
 - Sponsorship code: entered in the existing discount-code field. It reduces registration-fee lines only. Invalid or expired: the checkout slice's discount error, and the family can continue without it.
 - Zero total: create records registration and waivers, redeems the sponsorship code, counts capacity, returns no PaymentIntent, and makes no Stripe call. Card input and the refund-fee disclosure are not required.
 - Sign-ups list (`GET /v1/admin/orgs/:orgId/seasons/:seasonId/registrations`, today `registrations.read`) adds extras, the custom name under its item, and the contribution for that registration, plus a Has club extras filter.
-- CSV export, Org Admin only, same filters as the list, adds those columns including `custom_name`. Errors: A23.
+- CSV export, Org Admin only, same filters as the list, uses the rev 1.4 approved columns, including `custom_name`. Errors: A23.
 - Bag-order CSV (extras fulfilment export), Org Admin only: fully refunded orders are left out. Same error responses as A23.
 - Finances, Org Admin only: `sponsorshipFund` with contributions collected and sponsorship codes redeemed, plus a Club extras summary. Coach, Team Manager and Parent: 404 `not_found`.
 - Refunds: full and partial refunds keep the contribution line. Partial refund body names line ids. Contribution line id in that list: 422 `validation_failed`. Remaining refundable excludes the contribution and that charge's processing fee. Over remaining refundable: 422 `refund_exceeds_refundable`.
@@ -215,7 +211,7 @@ d-numbers are row labels only. States that belong to another brief are marked th
 
 **`scripts/verify` plan.** This brief: `scripts/verify --quick` (not a full pass). After approval: tests first, build, security review, then one full `scripts/verify`. `VERIFY_E2E=0` is not a pass. Report the tier that ran.
 
-**Rollout.** Owner approves this brief. Discount, checkout, installment and refund slices land first if they are not already on `main`. Implementation writes tests first. Owner merges. Owner applies migrations. Both switches stay off until a club turns them on. Nothing is applied to staging or production from this brief.
+**Rollout.** Owner approves this brief. Discount, checkout, installment and refund slices land first if they are not already on `main`. Implementation writes tests first. The backend ships first behind both club switches, both off by default, so pgTAP and API tests land before the screens. Screens follow. Owner merges. Owner applies migrations. Both switches stay off until a club turns them on. Nothing is applied to staging or production from this brief.
 
 ---
 
@@ -231,6 +227,7 @@ d-numbers are row labels only. States that belong to another brief are marked th
 - [x] Admin Deactivate/Reactivate states, and custom name kept for the sign-up session. No contract change.
 - [x] Rev 1.4 edge states d01–d40 mapped; sold-out, Undo restore, and CSV error responses named.
 - [x] Contribution amount validated on the server; Pay stays clickable; v1.3 interaction spec named for motion and feedback.
+- [x] Season attachment, rev 1.4 CSV columns, and backend-before-screens build order written as rules.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation
@@ -244,4 +241,4 @@ None yet.
 ### Deferred
 
 - Discount codes, checkout, installments, in-app refunds, CSV and Finances, if those slices are not on `main` at build time.
-- Screens, if the owner wants the backend slice to land first behind the two switches.
+- Screens, after the backend and its pgTAP and API tests.
