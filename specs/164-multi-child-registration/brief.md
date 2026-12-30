@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** specs 136, 137, and 139, already on `main`; spec 185 (card #85, pull request #87) merged; spec 102a (pull request #65) merged; and spec 146a (pull request #70) merged. Discount codes also need `specs/102d-discount-code-setup/` from pull request #65. Web screens also need pull requests #62 and #63. This brief does not repeat checkout, payment, hold, installment, or refund rules.
+**Depends on:** specs 136, 137, and 139 built and merged. Their briefs are on `main`; their code is not. Also spec 185 (card #85, pull request #87) merged; spec 102a (pull request #65) merged; and spec 146a (pull request #70) merged. Discount codes also need `specs/102d-discount-code-setup/` from pull request #65. Web screens also need pull requests #62 and #63. This brief does not repeat checkout, payment, hold, installment, or refund rules.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184.
 
