@@ -1,0 +1,232 @@
+# 102 — Registration checkout payments
+
+**Lane:** full — money (fees, charges, refunds, Stripe), who can read whose data, children's registration records, messages and consent, and audit (`docs/rules.md` risky areas; principles I, IV, V, VII, VIII, IX).
+
+**Card:** #2. Spec folder `specs/102-registration-checkout`.
+
+**This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
+
+**Approval:** waiting. Items under **Owner decisions needed** are proposals, not settled rules.
+
+## What and why
+
+A guardian pays a club's registration fee in the app. Today that path is one child, one season fee, one card payment: `POST /v1/children/:childId/registrations/:registrationId/payments` in `apps/api/src/routes/fees.ts`, Stripe Payment Sheet, and webhooks as the record of payment (`specs/013-registration-fees`, ADR 0024). Card #2 asks clubs to finish the money side of sign-up, including paying in two parts.
+
+This brief covers checkout payment: direct charges on the club's Stripe account, one open payment at a time, two installments, US-issued cards, refunds, a 30-minute checkout hold, and a server gate that keeps any added family fee off until that option is cleared. Club extras and sponsor amounts belong to a separate brief, spec 160. This brief only notes how those amounts sit on a checkout and a refund; it does not specify extras. Discount-code setup stays on card #2 unless the owner widens this slice.
+
+## Done when
+
+These are the later implementation checks. This brief does not do them.
+
+- A1. Every card charge is a Stripe Connect **direct charge** on the club's connected account (ADR 0024). The club is the merchant of record. Families' money does not pass through the platform (rule VIII). Hosted onboarding stays `POST /v1/admin/orgs/:orgId/stripe/connect` and `POST /v1/admin/orgs/:orgId/stripe/sync`. A full payment saves no card.
+- A2. Payment, checkout, pay-balance, and refund writes require a valid `Idempotency-Key`. A missing or invalid key returns 422 `validation_failed` and makes no Stripe call. The existing pay-start in `apps/api/src/routes/fees.ts` (the `attemptId` row, Stripe idempotency key, and replay of the same PaymentIntent) is reused and extended. At most one reserved, open, or processing PaymentIntent exists per registration, per checkout, and per installment.
+- A3. A family may pay in full or in two equal installments **30 days** apart. Each installment is its own charge, and each carries its own fee. Any leftover cent from the split sits on the first installment. The two installment amounts add back to the registration total. Clients display the server amounts and do not recompute them.
+- A4. Only US-issued cards are accepted, including wallet cards. The pay step shows that notice next to the card field. The server reads `payment_method.card.country` at checkout and again before installment 2. Any other country, or a missing country, returns 422 `card_country_not_supported`. Funds are not collected and the registration is not marked paid.
+- A5. If the total changes between preview and checkout create, the server returns 409 `price_changed` with the new preview and does not charge until the family confirms the new total. A declined card leaves the registration unpaid and keeps the draft.
+- A6. A zero-total registration completes with no card field, no refund disclosure, and no Stripe call. A replay of the same key returns the same completed result and does not redeem a discount twice.
+- A7. Any active linked guardian of every covered child may preview, pay in full, pay a remaining balance, or pay a failed installment. A guardian who pays another guardian's unpaid registration cannot see that other adult's saved cards or receipts. A caller who is not a guardian of a covered child gets 404 `not_found`. Another club cannot read or reuse a payment.
+- A8. Creating a paid checkout starts a **30-minute** hold on each covered division place, before the Stripe call. Preview creates no hold. An idempotent retry returns the original checkout and the original hold expiry. The hold is released only after the server confirms there is no successful or unresolved payment. A paid first installment keeps the place counted. While a pay attempt is `processing`, the hold stays held and must not expire.
+- A9. Passing a processing fee on to families stays off. A server gate, off by default, controls every fee-setting write, preview, checkout, and installment calculation. While the gate is off, checkout adds no family fee, and an attempt to turn pass-through on is refused. `specs/013-registration-fees/spec.md` FR-001 currently says the platform must not add any amount to the fee. That sentence conflicts with a later gated pass-through option. The gated option, once cleared, updates FR-001. Until then FR-001's "no extra amount on the family's charge" stays in force for the build.
+- A10. Before any paid checkout or pay-balance, the family sees the server's refund disclosure: processing fees are not returned if a refund is given. The payment request stores the disclosure version and the time it was shown. A missing disclosure returns 422 `refund_disclosure_required`. An outdated version returns 409 `refund_disclosure_changed`. Neither error creates a payment. A zero-total registration needs no disclosure.
+- A11. An org admin of that club may issue a full or partial refund. Refundable is computed per charge on the server from the saved charge record. A request above that amount returns 422 `refund_exceeds_refundable` with `refundableCents`, without calling Stripe. A missing, zero, negative, or non-integer amount returns 422 `validation_failed`. If the charge's actual fees cannot yet be read, the server returns 409 `payment_processing`. A repeated refund with the same key returns the original result and does not refund twice. The exact refundable rule is the proposal in Owner decisions needed, item 3.
+- A12. A full refund of the paid charges cancels an unpaid installment 2, including a scheduled, retrying, or waiting-for-authentication installment, and suppresses any unsent failed-installment notice. Example: a family paid installment 1 of 2 and gets a full refund; installment 2 is cancelled. The child is removed from the roster and the division place is freed. Capacity usage drops by one. Once the new waitlist exists, that freed place is available for the next waitlist offer.
+- A13. Related to spec 160, not specified here: extras and sponsor amounts are charged in full with installment 1 and refunded per ledger line. A custom name on an extra is its own order line under that item. Custom-name validation, sign-ups columns, CSV export, and deactivate-versus-delete rules belong to spec 160.
+- A14. Registration confirmation and payment receipt emails go only to the guardian who registered and paid, not to every linked guardian. Those emails are transactional and still send when optional email is off. Duplicate completion or webhook events send no second copy. The emails carry no medical details, insurance details, document contents, or signed file links. A receipt may show card brand and last four digits, never a full card number. A paid-in-full receipt and an installment-1 receipt show a custom-name line under its item when that extra was ordered.
+- A15. Stripe webhooks stay at `POST /stripe/webhooks/payments` and `POST /stripe/webhooks/accounts`, outside `/v1`. Handlers stay signature-verified, idempotent, and tolerant of out-of-order events, by re-fetching Stripe as today (`apps/api/src/payments/webhooks.ts`).
+- A16. Card numbers never reach our servers (rule VIII). What we send Stripe stays limited as ADR 0024 lists, plus only the extra Stripe fields this brief names after the owner answers the open decisions. No child data goes to Stripe. Team Manager and Coach have no access to family checkouts, balances, or club payment settings. Parents see payment records only for their own children.
+- A17. Web checkout, refund, and email screens follow the states in **Screens** below. Phone checkout uses the same states. Look follows `docs/design.md`.
+- A18. After Pay, the client polls that same attempt's status: every 2 seconds for 20 seconds, then every 5 seconds up to 2 minutes, and again on tab focus or reconnect. Every poll reads the same attempt and sends no new `Idempotency-Key`. Polling is read-only. The status read is scoped to the paying guardian and to linked guardians of the checkout. Another club, or a caller who is not a linked guardian of the checkout, gets 404 `not_found`.
+- A19. If the attempt is still unresolved after 2 minutes, it stays `processing` and the hold stays held. The Stripe webhook settles it. A reconciliation job queries Stripe for any attempt still `processing` after 15 minutes. When it settles, the paying guardian gets the receipt, or a "you were not charged" email. Pay is offered again only after the attempt is settled as not charged.
+- A20. After a refund returns 409 `payment_processing`, the client re-checks refund eligibility every 5 seconds for up to 2 minutes while the drawer is open, and again when the drawer is reopened. The client never auto-retries a refund. A refund is sent only on an explicit admin action, with its `Idempotency-Key`.
+- A21. After approval: tests first by a separate agent, then the build, a security review, and one full `scripts/verify`.
+
+## Out of scope
+
+- Specifying club extras, custom-name validation, sponsor amounts, sign-ups columns, CSV export, deactivate-versus-delete, or discount-code admin. Those belong to spec 160 and to later work on card #2. This brief only records that extras and sponsor amounts are charged in full with installment 1, that a custom name is its own line under its item, and that refunds follow the structure in Owner decisions needed, item 3.
+- The admin registrations list, document review, and waitlist join or offer flows. A full refund still frees the place as A12 says; offering that place waits for the waitlist slice.
+- Turning on live (real-money) Stripe. That is card #26.
+- Pay from Home (card #49).
+- Changing `docs/adr/` or `docs/rules.md` in this brief. An ADR 0024 update waits for the owner's answers below, and lands with the implementation after approval.
+- Applying anything to a hosted database, staging, or production.
+- Destination charges, holding funds, or a platform Stripe balance for family payments.
+- Non-card methods. Existing cash and pay-later marks stay as they are.
+
+## What changes
+
+This branch adds only this file.
+
+The later implementation, after approval:
+
+- **Data:** reuse `app.card_payment`, `app.org_stripe_account`, `app.stripe_event`, `app.begin_card_payment`, and `app.record_card_payment`. Add checkout, hold, installment, idempotency, disclosure, and (if the owner approves saved cards) consent rows. New tables join the persona × table matrix. RLS on, writes only through `app.*` commands. Exact columns are fixed in the implementation plan after approval.
+- **API:** keep the existing guardian pay route, admin Connect and sync, and both webhook paths. Add checkout preview and create, pay-balance for a remaining installment, a read-only pay-attempt status read, and an org-admin refund read and write. New organization-scoped routes use `:orgId` in the path. Existing child payment routes keep their paths. The server resolves the club from the resource. The API does not read organization or active-role headers.
+- **Screens:** web and phone checkout, web refunds, and the confirmation, receipt, and refund emails, as described under **Screens**. Reuse the existing Payment Sheet path in `apps/mobile/src/features/fees`. Look follows `docs/design.md`. No new shared component unless a later approved brief names it. Refunds for this slice may be web-only; the phone still lets a guardian pay.
+- **Reuse:** `apps/api/src/payments/stripe-gateway.ts`, the fake gateway, `apps/api/src/routes/stripe.ts`, `apps/api/src/routes/fees.ts`, `packages/contracts` fee and error envelopes, and `startMaintenance` in the API process for hold expiry and, if approved, the installment scheduler.
+
+## Screens
+
+These are the checkout, refund, and email states this brief covers. The approved screen set for this brief is the later revision that keeps the earlier checkout, refund, and email states and adds a custom-name line on receipts. Amounts on the screens come from the server. While fee pass-through is off, family checkout, consent, success, and receipt screens show no added fee line. Under Pay, the family sees that card processing fees are not refunded. A pass-through-on layout stays unused until that option is cleared.
+
+**Web checkout, step 5 (phone uses the same states).** Step labels stay Programs & Athletes, Contacts, Athlete Details, Waivers & E-Sign, Payment & Checkout.
+- Pay in full: order summary, pay-in-full selected, US-card notice, Stripe's card field, Pay.
+- Two installments, consent unchecked: installment 1 due now, installment 2 due in 30 days, consent box empty. Pay stays blocked until consent is given.
+- Two installments, consent given: the same summary with consent accepted.
+- Consent missing or stale: an error on the consent control; no payment starts.
+- Non-US card: the US-card error next to the card field; registration stays unpaid.
+- Processing: Pay disables on the first tap. After a short wait the button shows that payment is processing, and a helper asks the family not to refresh or close the page. Order controls lock. The browser asks before leaving. Leaving does not cancel the payment.
+- Checking: if the result is unknown, the screen says it is checking whether the payment went through, and asks the family not to pay again. Pay stays disabled. After 30 seconds the text says it is still checking, and a Check status control reads the same attempt. If the browser goes offline, checking pauses and resumes on reconnect. After 2 minutes, if still unresolved, the screen says the result cannot be confirmed yet and to check email before trying again. Pay stays disabled. Returning to checkout while the attempt is processing opens this checking state.
+- Paid after checking: the screen says the payment went through and offers See confirmation. It does not advance on its own.
+- Not charged: the screen says no charge was made, unlocks the controls, and offers Pay again.
+- Leave prompt: while processing or checking, the browser leave prompt is shown. It is removed when the attempt settles.
+- Sold out on Pay: no charge. Processing stops, the leave prompt clears, and step 5 returns with a banner naming the item that sold out. Totals update. Success is not shown, and payment is not retried on its own.
+- Card declined, and a generic payment error: a retryable message; the draft stays.
+- Card-field validation, loading, empty, generic error, and permission denied.
+- Second guardian: the same installment checkout, without the other guardian's saved card or receipts.
+- Success, paid in full, and success, installments: what was paid now, and what remains due later. Confirmation replaces checkout in history rather than stacking a second page.
+- Zero total: no card field, no Pay charge, a complete-registration action, and a confirmation that nothing was charged. Completing uses the same processing guard as Pay.
+
+Club extras and sponsor amounts, when spec 160 lands, appear on this step; this brief does not specify those controls. Sold-out-on-pay still applies to any item this checkout can sell.
+
+**Admin refunds (web).** Org Admin only. Coach, Team Manager, Parent, and League Admin see permission denied.
+- Refund drawer, full: each paid charge, the amount paid, the processing fee kept, any non-refundable sponsor contribution kept, and the refundable amount.
+- Refund drawer, partial: the same figures, with a partial amount the admin can enter. The sponsor contribution stays kept on a partial refund.
+- Confirm full refund on an installment plan: processing fees are not refunded; the sponsor contribution is not refunded; the refundable amount is what was paid on that charge minus that charge's processing fee minus the sponsor contribution; a full refund after installment 1 cancels unpaid installment 2; the child is removed from the division and the place opens.
+- Confirm partial refund: the amount to return, and what remains refundable.
+- Over-cap error: the entered amount is above refundable; the screen shows the remaining refundable amount and does not call Stripe. If the server later returns `refund_exceeds_refundable`, the same error uses the server's `refundableCents`.
+- In flight: Confirm becomes Refunding. Close, Escape, and Back are ignored until the request settles or falls back to reading status. Repeated Confirm does nothing.
+- Ten-second fallback: if the result is still unknown after 10 seconds, or the request times out, the drawer shows refund pending and reads the existing refund status once. It does not resend the refund. Unknown is not shown as failed.
+- After 409 `payment_processing`: an inline banner says the payment is still processing and refunds open once it settles. Confirm stays disabled. Close stays available. Amounts stay as entered. Eligibility is re-checked as A20 says. The refund is not sent again on its own.
+- Dirty close: if the admin typed an amount or reason and tries to close before submitting, the drawer asks Keep editing or Discard.
+- Pending, failed with retry, completed full (installment 2 cancelled, child removed), and completed partial. Reopening the drawer shows the current status.
+
+**Emails.** One primary action per email. Header names the club first. Footer has the club contact. Confirmation and receipts go only to the guardian who registered and paid.
+- Registration confirmation, with a way to view the registration.
+- Receipt, paid in full. When a custom name was ordered, that name is its own line under its item.
+- Receipt, installment 1 of 2, including the later installment amount and date. When a custom name was ordered, that name is its own line under its item. A text link may offer to manage the payment method; the primary action stays View receipt.
+- Receipt, installment 2 charged.
+- Installment 2 failed, with a signed-in action to update the card.
+- Partial refund issued, and full refund issued. Both show the processing fee kept and not refunded, and any sponsor contribution kept. The full-refund email says the child is removed and the place opens, and that an unpaid second installment is cancelled.
+
+Waitlist emails are out of this brief.
+
+## Owner decisions needed
+
+These are not settled. The build waits for the owner's answers.
+
+1. **Application fee on direct charges.** ADR 0024 currently creates a PaymentIntent with no `application_fee_amount`. `apps/api/test/unit/stripe-gateway-requests.test.ts` asserts that no application fee is sent. `apps/mobile/src/features/fees/adminWording.ts` tells admins the app takes nothing. FR-001 of spec 013 also says the platform must not take an application fee. **Proposal:** add the platform's per-charge application fee, configured on the server, on each direct charge. ADR 0024, that unit test, the admin wording, and FR-001 change together, and only after owner approval. Until then, charges stay as ADR 0024 describes.
+
+2. **How installment 2 is collected.** `docs/registration-plan.md` records that the first season has no saved card, and that the second payment is a reminder. **Proposal:** at installment 1, save the card on the club's connected account with stored consent (`setup_future_usage: off_session`). The consent control starts unchecked, shows the second-installment amount and the due date 30 days later, and must be accepted before payment. Missing consent returns 422 `off_session_consent_required`. A stale consent version or time returns 409 `off_session_consent_changed`. Neither error creates a payment. Full payment saves no card.
+
+   If that automatic path is approved, installment 2 is charged off-session 30 days after installment 1 succeeds, from an idempotent scheduler in the API process beside `startMaintenance`, using the same one-open-PaymentIntent guard. Failure handling in that proposal:
+   - Retry on day 30, then 1 day later, then 3 days later, then 5 days later.
+   - Before each attempt, reconcile with Stripe and reuse the same PaymentIntent.
+   - A permanent card decline stops automatic retries at once and sends a signed-in pay link.
+   - If the bank requires authentication, pause automatic charges and send the paying guardian a signed-in link to complete the same PaymentIntent. The link grants no access without sign-in.
+   - After the last retry fails, alert the Org Admin only. The child stays on the roster. Eligibility does not change. The manual pay-balance flow stays available.
+   - A succeeded installment 2 is never charged again, including after a scheduler rerun or a duplicate webhook.
+
+3. **Fee on refund.** **Proposal:** a refund returns what the family paid on a charge, minus that charge's processing fee, minus any non-refundable sponsor contribution on that charge, even while fee pass-through is off. Refundable is computed per charge on the server from the saved charge record, after earlier completed and pending refunds on that charge. Example: a family paid installment 1 of 2 and gets a full refund; they get installment 1 back minus its processing fee and minus the sponsor contribution, and installment 2 is cancelled. A request above the refundable amount returns 422 `refund_exceeds_refundable` with `refundableCents`. Refunds never return the platform's per-charge application fee. The server omits `refund_application_fee` and does not refund that fee separately. A client field that tries to change this returns 422 `validation_failed`. Spec 160 owns the sponsor-contribution ledger line; this brief only uses that structure on refunds.
+
+4. **One child or several in one checkout.** `docs/registration-plan.md` records one child and one season at a time for the first cart. This brief's payment guard and 30-minute hold still cover a checkout that later holds more than one registration. **Proposal:** the first payment slice may stay one child per checkout; the one-open-PaymentIntent rule is written so a later multi-child checkout cannot open a second charge for a registration that is already in an unpaid checkout.
+
+## Plan
+
+**Approach.** Keep ADR 0024's account shape: one connected account per club, `dashboard: "full"`, Stripe collects fees and owns losses, hosted onboarding. Charges stay on the connected account. Reuse the existing pay-start, webhook re-fetch, and Connect routes. Extend the same payment reservation to checkout and to each installment. Do not rebuild webhooks or onboarding. Do not add a second payment stack.
+
+**Direct charges.** `createPaymentIntent` already sets `stripeAccount` to the club's account. Checkout and installment charges use that same call. The platform does not receive the family's payment into its own account.
+
+**Hold.** Checkout create locks the covered divisions, checks capacity, and writes a 30-minute hold in the same transaction, before Stripe. Preview does not reserve. Hold expiry runs in the API process beside `startMaintenance`. The job never releases a hold whose payment succeeded or is still unresolved; it reconciles with Stripe first. While an attempt is `processing`, the hold stays held even after the original 30 minutes. A paid first installment keeps counting.
+
+**Pay-attempt polling.** Add a read-only status endpoint for the attempt. The client polls that same attempt on the schedule in A18. No poll creates a PaymentIntent or a new idempotency key. After 2 minutes unresolved, polling may stop; the attempt stays `processing`. The webhook settles it. After 15 minutes still `processing`, the reconciliation job queries Stripe, settles the attempt, and sends exactly one receipt or one not-charged email. Pay returns only after not charged.
+
+**Idempotency and one open PaymentIntent.** Require `Idempotency-Key` on payment, checkout, pay-balance, and refund writes. Store the key, a fingerprint of method, path, and body, and the response, scoped to the signed-in adult and the club, and re-check authorization before a replay. The same key and the same request return the stored response; the client secret is read again from Stripe. The same key with a different request returns 409 `idempotency_conflict` and does nothing. A duplicate while the first request is still running returns 409 `idempotency_in_progress` with `Retry-After`. During mobile rollout, the existing pay route may still accept body `attemptId` when the header is absent; if both are present and differ, 409 `idempotency_conflict`. Both paths use the same guard.
+
+At most one reserved, open, or processing PaymentIntent exists per registration, checkout, or installment. A different key for the same unpaid item returns the existing PaymentIntent. If Stripe reports it paid, 409 `already_paid` (today's `fee_already_paid` stays on the existing route until that route is aligned). If it is processing, 409 `payment_processing`. If an overlapping checkout, amount, or plan differs, 409 `payment_in_progress`, with no other family's data. Only a guardian of every covered registration may receive a reused client secret. If Stripe reports the previous intent canceled, release the reservation and create a replacement only if payment is still owed. If the Stripe result is unknown, retry or reconcile the same reservation; do not open a second intent. Paying installment 1 releases that reservation so installment 2 can open its own.
+
+**Installments.** After discounts that this slice actually applies, split the registration total into two equal parts, leftover cent on the first. Each installment carries its own charge and its own fee. The server stores the split. Changing a club setting later does not rewrite a saved plan. How installment 2 is collected stays the owner decision above.
+
+**US-issued cards.** Show that only US-issued cards are accepted, next to the card field. The server checks country at checkout and again for installment 2, including a replacement card. A rejected card returns 422 `card_country_not_supported`. A client-only check is not enough.
+
+**Fee gate.** Add a club flag for passing a fee to families, default false, plus a server gate that starts off. While the gate is off, preview, checkout, installment amounts, and receipts add no family fee, and an attempt to turn pass-through on is refused. FR-001 is updated only as A9 describes, and only when that option is cleared. This brief states no legal conclusion.
+
+**Refunds.** Org admin of that club only. Refundable is computed per charge on the server from the saved charge record. A request above that amount returns 422 `refund_exceeds_refundable` with `refundableCents`. The proposed refundable rule is Owner decisions needed, item 3: return what the family paid on that charge, minus that charge's processing fee, minus any non-refundable sponsor contribution, even while fee pass-through is off. Full refund of installment 1 cancels unpaid installment 2, removes the child from the roster, frees the division place, and drops capacity usage by one. Repeated refund requests with the same key do not create another refund. Webhook refund state still comes from the re-fetched charge, as ADR 0024 already requires. Extras and sponsor amounts, when spec 160 lands, are charged in full with installment 1 and refunded per ledger line; this brief does not specify those lines.
+
+**Email.** Confirmation and receipt mail goes only to the guardian who registered and paid. Failed-installment mail, if the automatic path is approved, follows that proposal: after the last retry, the Org Admin is alerted.
+
+**Webhooks.** Keep both host-root paths. Verify the signature on the raw body. Store each event id. Re-fetch current Stripe state under the payment or account lock so order does not matter. Unknown accounts or payments are acknowledged and recorded as ignored.
+
+**Not built here.** A second webhook tree under `/v1`. Destination charges. Card fields in our forms. Logging of card data, client secrets, or webhook bodies.
+
+### Rules kept
+
+- **I.** New payment tables are club-scoped, RLS on, two clubs in fixtures. Cross-tenant reads and writes fail.
+- **II.** Team Manager receives no medical fields from this change. Parents see only their own children's payment records. No team directory is added.
+- **IV.** Charges, refunds, fee-setting, hold release, roster removal after a full refund, consent for a saved card, and installment cancel write audit entries. Application roles cannot edit audit rows.
+- **V.** Every active linked guardian of the child may pay. Access is not routed through another guardian's saved card or receipt. Confirmation and receipt mail still go only to the guardian who registered and paid.
+- **VII.** Saving a card, if approved, stores the wording version, time, and adult. Optional email stays off until opt-in. Confirmation, receipt, refund, and failed-installment mail are transactional.
+- **VIII.** Card entry stays in Stripe's sheet. The club remains merchant of record. The platform does not hold family funds.
+- **IX.** Stripe still receives no child data. ADR 0024's list is updated in the implementation only after the owner approves any new Stripe field (Customer, saved card, application fee).
+- **XIII.** The pay step works on the phone first.
+
+### Tests first
+
+A separate agent writes these before any payment code or migration. Two clubs, two families, two guardians. Tests assert behaviour, not wording or layout.
+
+1. **Split.** Two equal installments; leftover cent on the first; the two parts add back to the registration total. Each installment is charged on its own, with its own fee.
+2. **Idempotency.** Missing key: 422, no Stripe call. Sequential replay of the same key returns the stored response and creates no second PaymentIntent. Concurrent duplicates: one proceeds, the other gets `idempotency_in_progress`. Same key and different body: `idempotency_conflict`, no charge. Replay after a Stripe timeout recovers the same intent.
+3. **One open intent.** Two different keys for one unpaid registration, checkout, or installment produce one PaymentIntent. A paid item cannot be charged again. Overlapping checkouts do not open a second charge. Another club cannot read or reuse the stored response. Only a guardian of every covered registration receives a reused secret.
+4. **US cards.** A US card succeeds. A non-US card, unknown country, and a non-US wallet card are refused at checkout with `card_country_not_supported`, without completing registration. Repeat the country check before installment 2, including a replacement card.
+5. **Hold.** Preview creates no hold. Checkout create holds the place for 30 minutes. A retry with the same key does not hold twice. Expiry releases the place only after Stripe shows no successful or unresolved payment. A paid first installment keeps the place counted. While an attempt is `processing`, the hold survives past the original expiry.
+6. **Zero total.** Completes with no Stripe call. Replay does not create a second registration.
+7. **Price change and decline.** A changed total returns `price_changed` and does not charge. A decline leaves the registration unpaid and keeps the draft.
+8. **Refunds.** Refundable is computed per charge from the saved charge record. A request above that amount returns 422 `refund_exceeds_refundable` with `refundableCents` and makes no Stripe call. If the owner approves item 3, a refund returns what the family paid on that charge, minus that charge's processing fee, minus any non-refundable sponsor contribution, even while fee pass-through is off, and `refund_application_fee` is not sent. A full refund after installment 1 cancels unpaid installment 2, removes the child from the roster, frees the division place, and drops capacity usage by one. A later scheduler run, retry, or pay-link does not charge a canceled installment. Duplicate refund events do not refund twice. When spec 160 exists, extras and sponsor amounts refund per ledger line; those tests belong to that brief.
+9. **Email.** Confirmation and receipt go only to the guardian who registered and paid. The other linked guardian does not receive them. Duplicate completion sends no second email.
+10. **Fee gate off.** Default is off. Turning pass-through on is refused. Preview, checkout, installments, and receipts add no family fee. After owner approval of an application fee, a separate test asserts the server-configured fee is sent; until that approval, the existing "never sends `application_fee_amount`" test stays.
+11. **Access.** A non-guardian, including an admin of the same club on a family pay route, gets 404 `not_found`. A co-guardian paying a balance cannot read the other guardian's saved card or receipt. Coach and Team Manager cannot open family checkout or club payment settings. Club B cannot refund or read club A's payment. Unauthenticated calls get 401.
+12. **Webhooks.** Bad signature refused. Replay of a seen event changes nothing. Reordered events leave the stored state equal to Stripe's current state.
+13. **Installment 2, only if the owner approves the automatic path.** No charge before day 30. Exactly one charge when due. Retries on day 30, then +1, +3, and +5 days. After the last failure, the Org Admin is alerted, the child stays on the roster, and eligibility is unchanged. Authentication required sends a signed-in pay link and stops automatic charges. Missing consent creates no installment checkout.
+14. **Polling.** Status polls never create a second PaymentIntent and never send a new `Idempotency-Key`. Cross-tenant and non-guardian reads of the attempt return 404 `not_found`. The hold survives past expiry while the attempt is `processing`. Reconciliation settles an attempt still `processing` after 15 minutes and sends exactly one receipt or one not-charged email. Pay is offered again only after not charged.
+15. **Refund 409.** After `payment_processing`, the drawer re-checks eligibility and does not auto-retry the refund. A later refund still needs an explicit admin action and its own `Idempotency-Key`.
+
+### Security review
+
+The implementation review checks: direct charges only; no card data on our servers; no family funds on the platform; webhook signatures; idempotency and one open intent under concurrency; US-card check on the server at both points; the hold cannot be released while a payment is successful or unresolved, including past the original 30 minutes while an attempt is `processing`; status polling is read-only and scoped to the paying or linked guardians; reconciliation cannot settle the same attempt twice or send two receipts; refunds cannot exceed the server cap; a 409 on refund does not auto-retry; a full refund removes the child and frees the place; installment 2 cannot be charged after a full refund; saved-card consent if that option is approved; confirmation and receipt mail go only to the paying guardian; no child data sent to Stripe; logs omit secrets, client secrets, and card details; RLS and the persona matrix on every new table; two-club denial.
+
+### `scripts/verify` plan
+
+- This brief: `scripts/verify --quick`. That is not a full pass.
+- After approval: tests first, then the build, `scripts/verify --quick` during the work, the slower API files for the fees area, a security review, and one full `scripts/verify`. `VERIFY_E2E=0` is not a pass. Phone flows for paying a fee run when a simulator is available; otherwise the report says they were not run.
+
+## Open questions
+
+See **Owner decisions needed**. Spec 160 is the related club-extras brief. Final wording of the refund disclosure and of any installment consent text is still open.
+
+---
+
+<!-- Below this line is the builder's working space. The user doesn't need to review it. -->
+
+## Work log
+
+- [x] Read `docs/rules.md`, ADR 0024, ADR 0014, spec 013 FR-001, `docs/registration-plan.md`, card #2, and the existing pay, Connect, and webhook code.
+- [x] Brief written for card #2. No application code, no migration, no tests.
+- [x] Full refund frees the roster place; confirmation and receipt mail go only to the guardian who registered and paid; 30-minute checkout hold; installment 2 retry and admin alert kept inside the open owner decision.
+- [x] Refundable is per charge from the saved charge record; the paid-minus-processing-fee rule is the owner-decision proposal; spec 160 noted for extras and sponsor amounts.
+- [x] Web checkout, refund, and email states written in plain words from the approved screen notes.
+- [x] Later screen revision: custom-name line on paid-in-full and installment-1 receipts; refund structure is paid minus that charge's processing fee minus the non-refundable sponsor contribution.
+- [x] Pay-attempt polling, hold held while processing, reconciliation after 15 minutes, and refund 409 eligibility recheck without auto-retry.
+- [ ] Owner approval
+- [ ] Tests first, by a separate agent, after approval
+- [ ] Implementation
+- [ ] Security review
+- [ ] Full `scripts/verify`
+
+### Changed after approval
+
+None yet.
+
+### Deferred
+
+- Club extras, custom-name validation, sponsor amounts, sign-ups columns, CSV export, deactivate-versus-delete, and discount-code admin: spec 160 and later card #2 work.
+- Waitlist join and offer, and the 12-hour offer reminder: later slices. A full refund still frees the place.
+- Live-money switch (card #26).
+- Pay from Home (card #49).
+- ADR 0024 wording, until the owner answers the application-fee, saved-card, and refund-fee proposals.
