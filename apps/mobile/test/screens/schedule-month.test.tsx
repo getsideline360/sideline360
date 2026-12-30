@@ -3,7 +3,7 @@
  * US1 AS-1 (switch and chips), AS-3 (the month of today: title, weekday letters, dots, today outlined, past days not buttons, today
  * chosen), AS-4 (a day's rows; "Nothing on this day"), AS-5 (‹ › and their limits, the first day with an event chosen, the month
  * announced, "Nothing scheduled this month"), AS-6 / FR-005 / SC-003 (paging to the month's end from the one family read), AS-7 (Back
- * keeps the month and day, focus on the row), AS-9 (one child: no chips; none: neither), AS-10 (hollow dot when all cancelled), FR-006
+ * keeps the month and day, focus on the row), AS-9 (one child: no chips; none: neither), AS-10 (a struck number and icon when all cancelled), FR-006
  * (a chosen child opens their own event page), the edge cases (chip of a child with no events, a child removed, equal names, a failed
  * next page under the grid), FR-009 (shape, not colour) and FR-010 (`expectAccessible`).
  * Today is Sat 2027-09-11 (`FAM.today`). Fixtures: `famEvents017()` in `schedules-support.ts`.
@@ -42,7 +42,7 @@ const monthRows = (r: R) =>
   testIdsIn(r.view.container)
     .filter((i) => i.startsWith("schedule-month-row-"))
     .map((i) => i.slice("schedule-month-row-".length));
-/** The days that show marks (children, game or cancelled icon): the grid's days with something on. */
+/** The days that show marks (children, a dot or the cancelled icon): the grid's days with something on. */
 const dots = (r: R) =>
   testIdsIn(r.view.container)
     .filter((i) => i.startsWith("schedule-month-marks-"))
@@ -62,20 +62,16 @@ const next = async (r: R, times = 1) => {
 };
 
 describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
-  it("List and Month under the heading, List selected; chips All, Ava, Ben in the Family list's order, All selected", async () => {
+  it("List and Month under the heading, List selected; the key Ava, Ben in the Family list's order, neither chosen", async () => {
     const r = await open();
     expect(textOf(r.byTestId("schedule-mode-list"))).toBe("List");
     expect(textOf(r.byTestId("schedule-mode-month"))).toBe("Month");
     expect(stateOf(r.byTestId("schedule-mode-list")).selected).toBe(true);
     expect(stateOf(r.byTestId("schedule-mode-month")).selected).toBe(false);
     const chips = testIdsIn(r.view.container).filter((i) => i.startsWith("schedule-chip-"));
-    expect(chips).toEqual([
-      "schedule-chip-all",
-      `schedule-chip-${FAM.ava}`,
-      `schedule-chip-${FAM.ben}`,
-    ]);
+    expect(chips).toEqual([`schedule-chip-${FAM.ava}`, `schedule-chip-${FAM.ben}`]);
     expect(textOf(r.byTestId(`schedule-chip-${FAM.ava}`))).toContain("Ava");
-    expect(stateOf(r.byTestId("schedule-chip-all")).selected).toBe(true);
+    expect(stateOf(r.byTestId(`schedule-chip-${FAM.ava}`)).selected).toBe(false);
     const ids = testIdsIn(r.view.container);
     expect(ids.indexOf("schedule-title")).toBeLessThan(ids.indexOf("schedule-mode-list"));
   });
@@ -83,7 +79,7 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
   it("[AS-9] one child: the switch, no chips", async () => {
     const r = await open(famApi({ events: famEvents017(), kids: famChildren017One() }));
     expect(r.queryByTestId("schedule-mode-month")).not.toBeNull();
-    expect(r.queryByTestId("schedule-chip-all")).toBeNull();
+    expect(r.queryByTestId("schedule-key")).toBeNull();
   });
 
   it("[042] no children: Month opens and shows its grid, empty", async () => {
@@ -96,7 +92,7 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
   it("[042] no children: the switch as for anyone, no chips, and no way to add a child from here", async () => {
     const r = await open(famApi({ children: false, events: [] }));
     expect(r.queryByTestId("schedule-mode-list")).not.toBeNull();
-    expect(r.queryByTestId("schedule-chip-all")).toBeNull();
+    expect(r.queryByTestId("schedule-key")).toBeNull();
     expect(r.view.queryByRole("button", { name: "Add a child" })).toBeNull();
   });
 
@@ -111,12 +107,12 @@ describe("[US1 AS-1] [FR-001] [FR-002] the switch and the chips", () => {
 });
 
 describe("[US1 AS-3] [FR-003] the month of today", () => {
-  it("'September', the weekday letters (Monday first), a cell per day; Month is selected and keeps focus", async () => {
+  it("'September', the weekdays (Monday first), a cell per day; Month is selected and keeps focus", async () => {
     const r = await open();
     await toMonth(r);
     expect(stateOf(r.byTestId("schedule-mode-month")).selected).toBe(true);
     expect(textOf(r.byTestId("schedule-month-title"))).toBe("September");
-    expect(allText(r)).toContain("MTWTFSS");
+    expect(allText(r)).toMatch(/Mon.*Sun/);
     for (let d = 1; d <= 30; d++)
       expect(r.queryByTestId(day(`2027-09-${String(d).padStart(2, "0")}`))).not.toBeNull();
     expect(r.queryByTestId(day("2027-09-31"))).toBeNull();
@@ -137,11 +133,11 @@ describe("[US1 AS-3] [FR-003] the month of today", () => {
     ]);
   });
 
-  it("today is chosen and its rows list under the grid under 'Sat, Sep 11'", async () => {
+  it("today is chosen and its rows list under the grid under the day's heading", async () => {
     const r = await open();
     await toMonth(r);
     expect(stateOf(r.byTestId(day("2027-09-11"))).selected).toBe(true);
-    expect(textOf(r.byTestId("schedule-month-day-heading"))).toBe("Sat, Sep 11");
+    expect(textOf(r.byTestId("schedule-month-day-heading"))).toContain("Sat, Sep 11");
     expect(monthRows(r)).toEqual([FAM_EV.f1, FAM_EV.f2]);
   });
 
@@ -167,6 +163,7 @@ describe("[US1 AS-3] [FR-003] the month of today", () => {
     const face = (iso: string) => styleOf(r.byTestId(day(iso)).children[0] as never);
     const today = face("2027-09-11");
     expect(Number(today.borderWidth ?? 0)).toBeGreaterThan(0);
+    expect(today.borderColor).not.toBe(face("2027-09-13").borderColor);
     const chosen = face("2027-09-16");
     expect(chosen.backgroundColor).toBeDefined();
     expect(chosen.backgroundColor).not.toBe(today.backgroundColor);
@@ -246,24 +243,65 @@ describe("[US1 AS-10] cancelled", () => {
     const r = await open();
     await toMonth(r);
     await next(r);
+    expect(hiddenById(r, "schedule-month-cancelled-2027-10-09")).toBeTruthy();
+    // No red fill (148 A4): unchosen, its face is as plain as any other day's.
     const face = (iso: string) => styleOf(r.byTestId(day(iso)).children[0] as never);
-    expect(face("2027-10-09").backgroundColor).toBeDefined();
-    expect(face("2027-10-16").backgroundColor).toBeUndefined();
+    expect(face("2027-10-09").backgroundColor).toBeUndefined();
     expect(labelOf(r.byTestId(day("2027-10-09")))).toBe("Saturday, October 9, all cancelled");
     await press(r, day("2027-10-09"));
     expect(textOf(r.byTestId(`schedule-month-row-${FAM_EV017.m2}`))).toContain("Cancelled");
   });
 
-  it("a day with only a cancelled event is cancelled; a day with live events is not, and shows the game mark", async () => {
+  it("a day with only a cancelled event is cancelled; a day with live events is not", async () => {
     const r = await open();
     await toMonth(r);
     // 9/14 holds only the cancelled f4. 9/11 holds a game for Ava and Ben.
-    const face = (iso: string) => styleOf(r.byTestId(day(iso)).children[0] as never);
+    const icon = (iso: string) =>
+      r.view.queryByTestId(`schedule-month-cancelled-${iso}`, { includeHiddenElements: true });
     expect(labelOf(r.byTestId(day("2027-09-14")))).toContain("all cancelled");
-    expect(face("2027-09-14").backgroundColor).toBeDefined();
+    expect(icon("2027-09-14")).not.toBeNull();
     expect(labelOf(r.byTestId(day("2027-09-11")))).not.toContain("cancelled");
-    expect(hiddenById(r, "schedule-month-game-2027-09-11")).toBeTruthy();
-    expect(r.queryByTestId("schedule-month-game-2027-09-14")).toBeNull();
+    expect(icon("2027-09-11")).toBeNull();
+  });
+});
+
+describe("[148] marks on a day", () => {
+  const marksOf = (r: R, iso: string) => textOf(hiddenById(r, `schedule-month-marks-${iso}`));
+  const dotOf = (r: R, iso: string) =>
+    r.view.queryByTestId(`schedule-month-dot-${iso}`, { includeHiddenElements: true });
+
+  it("[A2] [A6] two children: both marks; three: the first and '+2'; filtered, only the chosen child's", async () => {
+    const third = famChildren017Three()[2] as { id: string };
+    const [shared] = famEvents017().filter((e) => e.id === FAM_EV.f6);
+    if (!shared) throw new Error("no event for both children");
+    const all = { ...shared, children: [...shared.children, { id: third.id, name: "Ben Okafor" }] };
+    const events = famEvents017().map((e) => (e.id === FAM_EV.f6 ? all : e));
+    const r = await open(famApi({ events, kids: famChildren017Three() }));
+    await toMonth(r);
+    expect(marksOf(r, "2027-09-11")).toBe("AB");
+    expect(marksOf(r, "2027-09-16")).toBe("A+2");
+    expect(labelOf(r.byTestId(day("2027-09-16")))).toContain("Ben Okafor");
+    await press(r, `schedule-chip-${FAM.ben}`);
+    expect(marksOf(r, "2027-09-16")).toBe("B");
+  });
+
+  it("the children can't be read: a day counts them, never the one-child dot", async () => {
+    const api = famApi({ events: famEvents017() });
+    api.fail("GET", /^\/v1\/children$/, { status: 500, code: "internal" }, 10);
+    const r = await open(api);
+    await toMonth(r);
+    expect(dotOf(r, "2027-09-11")).toBeNull();
+    expect(marksOf(r, "2027-09-11")).toBe("+2");
+  });
+
+  it("[A7] one child: a dot and no letter on the day, and no mark on its row", async () => {
+    const events = famEvents017().filter((e) => e.children.every((c) => c.id === FAM.ava));
+    const r = await open(famApi({ events, kids: famChildren017One() }));
+    await toMonth(r);
+    expect(dotOf(r, "2027-09-12")).not.toBeNull();
+    expect(marksOf(r, "2027-09-12")).toBe("");
+    expect(dotOf(r, "2027-09-13")).toBeNull();
+    expect(labelOf(r.byTestId(day("2027-09-12")))).toContain("practice for Ava");
   });
 });
 
@@ -289,7 +327,7 @@ describe("[US1 AS-2] [FR-006] [SC-002] a chosen child in Month", () => {
     expect(textOf(r.byTestId("schedule-month-empty"))).toContain("Nothing scheduled this month");
   });
 
-  it("[Edge] a child removed from the adult: at the next refresh the chip is gone and All is chosen", async () => {
+  it("[Edge] a child removed from the adult: at the next refresh the chip is gone and everyone shows", async () => {
     const api = famApi({ events: famEvents017() });
     const r = await open(api);
     await press(r, `schedule-chip-${FAM.ben}`);
@@ -297,13 +335,13 @@ describe("[US1 AS-2] [FR-006] [SC-002] a chosen child in Month", () => {
     await r.nav.refocus();
     await r.settle();
     expect(r.queryByTestId(`schedule-chip-${FAM.ben}`)).toBeNull();
-    expect(r.queryByTestId("schedule-chip-all")).toBeNull(); // one child left: no chips at all
+    expect(r.queryByTestId("schedule-key")).toBeNull(); // one child left: no chips at all
     expect(testIdsIn(r.view.container)).toContain(`schedule-row-${FAM_EV.f1}`); // Ava's events, unfiltered
   });
 });
 
 describe("[Edge] a chosen child removed while others remain", () => {
-  it("the chip goes and All is chosen", async () => {
+  it("the chip goes and everyone shows", async () => {
     const api = famApi({ events: famEvents017(), kids: famChildren017Three() });
     const r = await open(api);
     await press(r, `schedule-chip-${FAM.ben}`);
@@ -311,7 +349,7 @@ describe("[Edge] a chosen child removed while others remain", () => {
     await r.nav.refocus();
     await r.settle();
     expect(r.queryByTestId(`schedule-chip-${FAM.ben}`)).toBeNull();
-    expect(stateOf(r.byTestId("schedule-chip-all")).selected).toBe(true);
+    expect(stateOf(r.byTestId(`schedule-chip-${FAM.ava}`)).selected).toBe(false);
     expect(testIdsIn(r.view.container)).toContain(`schedule-row-${FAM_EV.f1}`);
   });
 
@@ -343,6 +381,19 @@ describe("[US1 AS-7] Back keeps Month", () => {
     expect(textOf(r.byTestId("schedule-month-title"))).toBe("October");
     expect(stateOf(r.byTestId(day("2027-10-02"))).selected).toBe(true);
     expect(stateOf(r.byTestId("schedule-mode-month")).selected).toBe(true);
+  });
+
+  it("[148 A6] a child chosen in Month stays chosen in List and back in Month", async () => {
+    const r = await open();
+    await toMonth(r);
+    await press(r, `schedule-chip-${FAM.ben}`);
+    await press(r, "schedule-mode-list");
+    await r.settle();
+    expect(stateOf(r.byTestId(`schedule-chip-${FAM.ben}`)).selected).toBe(true);
+    expect(r.queryByTestId(`schedule-row-${FAM_EV.f1}`)).toBeNull(); // Ava's
+    await toMonth(r);
+    expect(stateOf(r.byTestId(`schedule-chip-${FAM.ben}`)).selected).toBe(true);
+    expect(monthRows(r)).toEqual([FAM_EV.f2]);
   });
 
   it("[AS-8] back to List: the chip stays", async () => {

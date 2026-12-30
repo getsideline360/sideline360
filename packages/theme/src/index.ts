@@ -40,7 +40,10 @@ export type ColorRole =
   | "onEmphasisMuted"
   | "emphasisTime"
   // 060: "New time · was …" on the emphasised block.
-  | "emphasisWarning";
+  | "emphasisWarning"
+  // 145: the chosen one of several (Schedule's child key).
+  | "chosen"
+  | "onChosen";
 export type SpaceStep = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl"; // none = 0
 /** `card` 22, `sheet` 28 (top corners), `bar` 34 (the floating tab bar). */
 export type RadiusStep = "none" | "sm" | "md" | "lg" | "card" | "sheet" | "bar" | "full";
@@ -143,6 +146,7 @@ const contrastPairs: Theme["contrastPairs"] = [
   { fg: "onEmphasisMuted", bg: "emphasis", use: "text" },
   { fg: "emphasisTime", bg: "emphasis", use: "text" },
   { fg: "emphasisWarning", bg: "emphasis", use: "text" },
+  { fg: "onChosen", bg: "chosen", use: "text" },
 ];
 
 // Platform default sans ("System" resolves to the OS font in React Native).
@@ -212,6 +216,8 @@ export const light: Theme = {
     onEmphasisMuted: "#C9CCD4",
     emphasisTime: "#FFFFFF",
     emphasisWarning: "#FFD078",
+    chosen: home.color.chosen,
+    onChosen: home.color.onChosen,
   },
   font,
   type,
@@ -327,6 +333,8 @@ export const homeTheme: Theme = {
     onEmphasisMuted: home.color.onNavySoft,
     emphasisTime: home.color.time,
     emphasisWarning: home.color.changedOnNavy,
+    chosen: home.color.chosen,
+    onChosen: home.color.onChosen,
   },
   font: {
     named: true,

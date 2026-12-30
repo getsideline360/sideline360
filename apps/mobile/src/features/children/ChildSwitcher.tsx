@@ -1,6 +1,6 @@
 import type { ChildSummary } from "@sm/contracts";
 import { View } from "react-native";
-import { chipNames } from "@/features/home/ChildChips";
+import { chipNames } from "@/features/home/chipNames";
 import { Button, FilterButton, makeStyles } from "@/ui";
 import { CHILD_PAGE } from "./wording";
 

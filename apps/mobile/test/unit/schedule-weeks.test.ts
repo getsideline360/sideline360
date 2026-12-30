@@ -1,14 +1,13 @@
-/** 032 [A7] The Schedule list's weeks: Monday start, headings, empty weeks dropped, the 4-week cut, the child filter, the hand-over month. */
+/** The Schedule list's reach (032 [A7]: weeks start on Monday, the 4-week cut, the hand-over month) and its days (145 [A1]). */
 import { describe, expect, it } from "@jest/globals";
 import type { FamilyEvent } from "@sm/contracts";
 import { forChild } from "@/features/home/homeEvents";
 import {
+  daysOf,
   handOverMonth,
   LIST_WEEKS,
   listEnd,
   mondayOf,
-  weekHeading,
-  weeksOf,
 } from "@/features/home/scheduleWeeks";
 import { FAM, famEvent } from "../schedules-support";
 
@@ -28,50 +27,37 @@ describe("weeks start on Monday", () => {
   });
 });
 
-describe("headings", () => {
-  const today = "2027-09-08";
-  it("this week, next week, then 'Week of'", () => {
-    expect(weekHeading("2027-09-06", today)).toBe("This week · Sep 6–12");
-    expect(weekHeading("2027-09-13", today)).toBe("Next week · Sep 13–19");
-    expect(weekHeading("2027-09-20", today)).toBe("Week of Sep 20");
-  });
-  it("a week crossing a month or a year names both ends", () => {
-    expect(weekHeading("2027-09-27", "2027-09-27")).toBe("This week · Sep 27–Oct 3");
-    expect(weekHeading("2027-12-27", "2027-12-20")).toBe("Next week · Dec 27–Jan 2");
-  });
-});
-
 describe("grouping and the 4-week cut", () => {
   const today = FAM.today; // Sat 2027-09-11: weeks of 9/6, 9/13, 9/20, 9/27 (ends Sun 10/3)
   it("the list ends on the Sunday of the 4th week", () => {
     expect(LIST_WEEKS).toBe(4);
     expect(listEnd(today)).toBe("2027-10-03");
   });
-  it("groups by week in order, leaves empty weeks out, and drops what is after the 4th week", () => {
+  it("groups by day in order, and drops what is after the 4th week", () => {
     const events = [
       ev(1, "hawks", "2027-09-11"),
-      ev(2, "hawks", "2027-09-12"),
+      ev(2, "comets", "2027-09-11"),
       ev(3, "hawks", "2027-09-14"),
       ev(4, "hawks", "2027-10-03"),
       ev(5, "hawks", "2027-10-04"),
     ];
-    const weeks = weeksOf(events, today);
-    expect(weeks.map((w) => w.monday)).toEqual(["2027-09-06", "2027-09-13", "2027-09-27"]);
-    expect(weeks.map((w) => w.events.length)).toEqual([2, 1, 1]);
-    expect(weeks[0]?.heading).toBe("This week · Sep 6–12");
+    const days = daysOf(events, today);
+    expect(days.map((d) => d.date)).toEqual(["2027-09-11", "2027-09-14", "2027-10-03"]);
+    expect(days.map((d) => d.events.length)).toEqual([2, 1, 1]);
   });
-  it("an event dated before this Monday sits in this week", () => {
-    const weeks = weeksOf([ev(1, "hawks", "2027-09-05")], today);
-    expect(weeks.map((w) => w.monday)).toEqual(["2027-09-06"]);
+  it("an event dated before today (another zone's evening) keeps its own day", () => {
+    const days = daysOf([ev(1, "hawks", "2027-09-10"), ev(2, "hawks", "2027-09-11")], today);
+    expect(days.map((d) => d.date)).toEqual(["2027-09-10", "2027-09-11"]);
   });
-  it("orders a week by the org's date even when the server's start order differs (time zones)", () => {
+  it("orders days by the org's date when the server's start order differs, and keeps the server's order in a day", () => {
     const wed = ev(1, "hawks", "2027-09-15");
     const tue = ev(2, "comets", "2027-09-14");
-    const weeks = weeksOf([wed, tue], today);
-    expect(weeks[0]?.events.map((e) => e.id)).toEqual([tue.id, wed.id]);
+    const wed2 = ev(3, "comets", "2027-09-15");
+    const days = daysOf([wed, tue, wed2], today);
+    expect(days.map((d) => d.events.map((e) => e.id))).toEqual([[tue.id], [wed.id, wed2.id]]);
   });
-  it("nothing in the weeks is no weeks", () => {
-    expect(weeksOf([], today)).toEqual([]);
+  it("nothing to show is no days", () => {
+    expect(daysOf([], today)).toEqual([]);
   });
   it("follows the child filter: a sibling event stays under either child", () => {
     const events = [
@@ -79,7 +65,7 @@ describe("grouping and the 4-week cut", () => {
       ev(2, "comets", "2027-09-14"), // Ben
       ev(3, "rangers", "2027-09-16"), // both
     ];
-    const ben = weeksOf(forChild(events, FAM.ben), today).flatMap((w) => w.events.map((e) => e.id));
+    const ben = daysOf(forChild(events, FAM.ben), today).flatMap((d) => d.events.map((e) => e.id));
     expect(ben).toEqual([events[1]?.id, events[2]?.id]);
   });
 });

@@ -1,4 +1,3 @@
-import { dayLabel } from "@sm/domain";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef } from "react";
@@ -14,35 +13,36 @@ import { SCHEDULE_EMPTY_BODY } from "@/features/schedules/wording";
 import {
   Button,
   EmptyState,
-  FilterButton,
   Heading,
-  IconButton,
+  HomeThemeProvider,
   makeStyles,
   Banner as NoticeBanner,
   Placeholder,
   Screen,
-  Text,
   useFrameInsets,
   useTheme,
 } from "@/ui";
 import { AddToCalendar } from "./AddToCalendar";
+import { ChildKey } from "./ChildKey";
+import { DayHeading } from "./DayHeading";
 import type { FamilyEvent } from "./familyApi";
-import { HomeFilter } from "./HomeFilter";
+import { ModeSwitch } from "./ModeSwitch";
+import { MonthDay } from "./MonthDay";
 import { MonthView } from "./MonthView";
 import { addMonths, type DayContents, dayContents, lastDay, monthHeading, monthOf } from "./month";
 import { eventTarget } from "./openEvent";
 import { calendarSupported } from "./phoneCalendar";
-import { handOverMonth, listEnd, type Week, weeksOf } from "./scheduleWeeks";
+import { ScheduleRow } from "./ScheduleRow";
+import { type Day, daysOf, handOverMonth, listEnd } from "./scheduleWeeks";
 import { useFamilyEvents } from "./useFamilyEvents";
 import { useOpeners } from "./useOpeners";
 import { useScheduleView } from "./useScheduleView";
-import { WeekRow } from "./WeekRow";
 import { HOME, isoOfDate, SCHEDULE_VIEW } from "./wording";
 
 type DaySection = { date: string; data: FamilyEvent[] };
 const NO_SECTIONS: DaySection[] = [];
 
-/** Each day of `month` from `today` on with events: what the grid shows for it (marks, game, all cancelled). */
+/** Each day of `month` from `today` on with events: what the grid shows for it (marks, all cancelled). */
 function contentsOf(
   events: readonly FamilyEvent[],
   month: string,
@@ -80,29 +80,34 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.space.lg,
     paddingVertical: t.space.lg,
   },
-  head: { gap: t.space.lg, paddingBottom: t.space.md },
-  titleRow: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm },
-  title: { flex: 1 },
-  day: { gap: t.space.sm },
-  modes: { flexDirection: "row" as const, gap: t.space.sm },
-  cell: { paddingBottom: t.space.sm },
-  foot: { gap: t.space.md },
-  weeks: { gap: t.space.lg },
-  week: { gap: t.space.sm },
-  block: {
-    backgroundColor: t.color.surface,
-    borderRadius: t.radius.lg,
-    overflow: "hidden" as const,
+  head: { gap: t.space.md, paddingBottom: t.space.md },
+  titleRow: {
+    flexDirection: "row" as const,
+    flexWrap: "wrap" as const,
+    alignItems: "center" as const,
+    columnGap: t.space.md,
+    rowGap: t.space.xs,
   },
+  title: { flexGrow: 1 },
+  day: { gap: t.space.sm },
+  foot: { gap: t.space.md },
+  days: { gap: t.space.md },
 }));
 
 /**
- * The Schedule tab (015 US2; 017 US1): the heading, a List / Month switch, child chips, then either every upcoming event under day
- * headings (more loading as you scroll) or a month grid with the chosen day's rows under it. One list serves both modes, so the
- * heading, switch, chips and grid stay mounted when a control changes them and focus stays on the control (017 plan D10). A row opens
+ * The Schedule tab (015 US2; 017 US1; look 145): the heading, a List / Month switch, the child key, then either the next 4 weeks'
+ * events under day headings or a month's card with the chosen day's rows under it (148). One list serves both modes, so the heading, switch, key and grid stay mounted when a control changes them and focus stays on the control (017 plan D10). A row opens
  * the event page over this tab; Back returns to the same list instance with the same mode, month and day, and focus goes to the row.
  */
 export function ScheduleScreen() {
+  return (
+    <HomeThemeProvider>
+      <Schedule />
+    </HomeThemeProvider>
+  );
+}
+
+function Schedule() {
   const styles = useStyles();
   const t = useTheme();
   const insets = useFrameInsets();
@@ -154,7 +159,7 @@ export function ScheduleScreen() {
     incomplete,
   } = useFamilyEvents({ fillThrough: month ? lastDay(view.month) : listEnd(today) });
   const mine = useMemo(() => all.filter(matches), [all, matches]);
-  const weeks = useMemo<Week[]>(() => (month ? [] : weeksOf(mine, today)), [month, mine, today]);
+  const days = useMemo<Day[]>(() => (month ? [] : daysOf(mine, today)), [month, mine, today]);
   // US2 AS-1: List's "these" are the not cancelled events the list shows; Month's, the shown month's from today on.
   const toAdd = useMemo(
     () =>
@@ -162,8 +167,8 @@ export function ScheduleScreen() {
         ? mine.filter(
             (e) => e.cancelled === null && monthOf(e.date) === view.month && e.date >= today,
           )
-        : weeks.flatMap((w) => w.events).filter((e) => e.cancelled === null),
-    [mine, month, view.month, today, weeks],
+        : days.flatMap((d) => d.events).filter((e) => e.cancelled === null),
+    [mine, month, view.month, today, days],
   );
   const { refetch, fetchNextPage, isFetchNextPageError } = query;
   useRefreshOnFocus(refetch);
@@ -192,35 +197,33 @@ export function ScheduleScreen() {
     announce(monthHeading(next, thisYear));
   };
 
-  const shown = weeks.length;
-  const none = loaded && shown === 0 && !incomplete;
+  const none = loaded && days.length === 0 && !incomplete;
 
+  const open = (e: FamilyEvent) => {
+    opened(rowId(e));
+    router.push(eventTarget(e, "schedule", childId) as never);
+  };
   const rowId = (e: FamilyEvent) => (month ? `schedule-month-row-${e.id}` : `schedule-row-${e.id}`);
 
   const listFooter = (
     <>
       {(!loaded && !query.isError) || filling ? <Placeholder rows={3} /> : null}
-      {weeks.length > 0 ? (
-        <View style={styles.weeks}>
-          {weeks.map((w) => (
-            <View key={w.monday} style={styles.week} testID={`schedule-week-${w.monday}`}>
-              <Heading level="heading">{w.heading}</Heading>
-              <View style={styles.block}>
-                {w.events.map((e, i) => (
-                  <WeekRow
-                    key={e.id}
-                    event={e}
-                    last={i === w.events.length - 1}
-                    slots={slots}
-                    rowRef={refFor(rowId(e))}
-                    testID={rowId(e)}
-                    onPress={() => {
-                      opened(rowId(e));
-                      router.push(eventTarget(e, "schedule", childId) as never);
-                    }}
-                  />
-                ))}
-              </View>
+      {days.length > 0 ? (
+        <View style={styles.days}>
+          {days.map((d) => (
+            <View key={d.date} style={styles.day} testID={`schedule-day-${d.date}`}>
+              <DayHeading date={d.date} today={today} />
+              {d.events.map((e) => (
+                <ScheduleRow
+                  key={e.id}
+                  event={e}
+                  marks={chips}
+                  slots={slots}
+                  rowRef={refFor(rowId(e))}
+                  testID={rowId(e)}
+                  onPress={() => open(e)}
+                />
+              ))}
             </View>
           ))}
         </View>
@@ -243,57 +246,29 @@ export function ScheduleScreen() {
       ) : null}
     </>
   );
-  const monthFooter = (
-    <>
-      {month && chosenDay !== null && dayRows.length > 0 ? (
-        <View style={styles.day}>
-          <Heading level="heading" testID="schedule-month-day-heading">
-            {dayLabel(chosenDay)}
-          </Heading>
-          <View style={styles.block}>
-            {dayRows.map((e, i) => (
-              <WeekRow
-                key={e.id}
-                event={e}
-                last={i === dayRows.length - 1}
-                slots={slots}
-                rowRef={refFor(rowId(e))}
-                testID={rowId(e)}
-                onPress={() => {
-                  opened(rowId(e));
-                  router.push(eventTarget(e, "schedule", childId) as never);
-                }}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {month && chosenDay !== null && contents.size > 0 && dayRows.length === 0 && !incomplete ? (
-        <Heading level="heading" testID="schedule-month-day-heading">
-          {dayLabel(chosenDay)}
-        </Heading>
-      ) : null}
-      {(!loaded && !query.isError) || (filling && !isFetchNextPageError) ? (
-        <Placeholder rows={3} />
-      ) : null}
-      {loaded && !incomplete && (chosenDay === null || contents.size === 0) ? (
-        <View testID="schedule-month-empty">
-          <Text tone="muted">{SCHEDULE_VIEW.nothingThisMonth}</Text>
-        </View>
-      ) : null}
-      {loaded && !incomplete && chosenDay !== null && contents.size > 0 && dayRows.length === 0 ? (
-        <View testID="schedule-month-empty">
-          <Text tone="muted">{SCHEDULE_VIEW.nothingThisDay}</Text>
-        </View>
-      ) : null}
-    </>
-  );
   const footer = (
     <View style={styles.foot}>
       {isFetchNextPageError ? (
         <LoadError error={query.error} onRetry={() => void fetchNextPage()} />
       ) : null}
-      {month ? monthFooter : listFooter}
+      {month ? (
+        <MonthDay
+          day={chosenDay}
+          today={today}
+          rows={dayRows}
+          empty={contents.size === 0}
+          loading={!loaded && !query.isError}
+          filling={filling && !isFetchNextPageError}
+          known={loaded && !incomplete}
+          marks={chips}
+          slots={slots}
+          refFor={(e) => refFor(rowId(e))}
+          rowId={rowId}
+          onOpen={open}
+        />
+      ) : (
+        listFooter
+      )}
     </View>
   );
 
@@ -317,58 +292,22 @@ export function ScheduleScreen() {
               <View style={styles.title}>
                 <Heading
                   ref={titleRef}
-                  level="display"
-                  testID={month ? "schedule-month-title" : "schedule-title"}
+                  level="title"
+                  caps
+                  maxFontSizeMultiplier={2}
+                  testID="schedule-title"
                 >
-                  {month ? monthHeading(view.month, thisYear) : HOME.scheduleHeading}
+                  {HOME.scheduleHeading}
                 </Heading>
               </View>
-              {month ? (
-                <>
-                  <IconButton
-                    icon="back"
-                    label={SCHEDULE_VIEW.previousMonth}
-                    onPress={() => goMonth(-1)}
-                    disabled={view.month <= thisMonth}
-                    testID="schedule-month-prev"
-                  />
-                  <IconButton
-                    icon="chevron"
-                    label={SCHEDULE_VIEW.nextMonth}
-                    onPress={() => goMonth(1)}
-                    disabled={view.month >= lastMonth}
-                    testID="schedule-month-next"
-                  />
-                </>
-              ) : null}
+              <ModeSwitch mode={view.mode} onMode={view.setMode} />
             </View>
             {goneNotice ? <NoticeBanner kind="info" message={goneNotice} /> : null}
             {/* A failed first read or refresh: above the list, so cached rows stay under it (014); a failed next page shows at the end. */}
             {query.isError && !isFetchNextPageError ? (
               <LoadError error={query.error} onRetry={() => void refetch()} />
             ) : null}
-            <View style={styles.modes}>
-              <FilterButton
-                label={SCHEDULE_VIEW.list}
-                selected={!month}
-                onPress={() => view.setMode("list")}
-                testID="schedule-mode-list"
-              />
-              <FilterButton
-                label={SCHEDULE_VIEW.month}
-                selected={month}
-                onPress={() => view.setMode("month")}
-                testID="schedule-mode-month"
-              />
-            </View>
-            {chips ? (
-              <HomeFilter
-                kids={kids}
-                chosen={childId}
-                onChoose={setChild}
-                idPrefix="schedule-chip"
-              />
-            ) : null}
+            {chips ? <ChildKey kids={kids} chosen={childId} onChoose={setChild} /> : null}
             {/* US2: iOS 17+ only (ADR 0022); in Month only once the month is whole (spec US2 AS-2). */}
             {loaded && calendarSupported() && !incomplete ? (
               <AddToCalendar events={toAdd} complete failed={isFetchNextPageError} />
@@ -376,10 +315,15 @@ export function ScheduleScreen() {
             {month ? (
               <MonthView
                 month={view.month}
+                heading={monthHeading(view.month, thisYear)}
                 today={today}
                 day={chosenDay}
                 contents={contents}
+                // Children not read (yet): how many is unknown, so days say "+N".
+                dots={kids !== undefined && !chips}
                 onDay={view.setDay}
+                onPrevious={view.month > thisMonth ? () => goMonth(-1) : undefined}
+                onNext={view.month < lastMonth ? () => goMonth(1) : undefined}
               />
             ) : null}
           </View>
