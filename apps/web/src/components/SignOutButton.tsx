@@ -1,7 +1,7 @@
 "use client";
 
 import { clearDevSession } from "@/lib/dev-session";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { getBrowserAuth } from "@/lib/supabase/browser";
 
 export function SignOutButton() {
   return (
@@ -10,8 +10,8 @@ export function SignOutButton() {
       type="button"
       onClick={() => {
         clearDevSession();
-        void createBrowserSupabase()
-          .auth.signOut()
+        void getBrowserAuth()
+          .signOut()
           .finally(() => {
             window.location.assign("/sign-in");
           });

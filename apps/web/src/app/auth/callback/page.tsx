@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { getBrowserAuth } from "@/lib/supabase/browser";
 
 /** Lets the browser client read a magic-link session from the URL. */
 export default function AuthCallbackPage() {
   useEffect(() => {
-    void createBrowserSupabase()
-      .auth.getSession()
+    void getBrowserAuth()
+      .getSession()
       .finally(() => {
         window.location.replace("/");
       });

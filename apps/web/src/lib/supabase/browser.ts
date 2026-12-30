@@ -3,8 +3,7 @@ import { getPublicConfig } from "../config";
 
 let client: SupabaseClient | null = null;
 
-/** Browser Supabase client: Auth only. Session stays in the browser, not in SSR cookies. */
-export function createBrowserSupabase(): SupabaseClient {
+function browserClient(): SupabaseClient {
   const { supabaseUrl, supabasePublishableKey } = getPublicConfig();
   client ??= createClient(supabaseUrl, supabasePublishableKey, {
     auth: {
@@ -16,7 +15,12 @@ export function createBrowserSupabase(): SupabaseClient {
   return client;
 }
 
+/** Browser Supabase Auth only. The session stays in the browser, not in SSR cookies. */
+export function getBrowserAuth() {
+  return browserClient().auth;
+}
+
 export async function getBrowserAccessToken(): Promise<string | null> {
-  const { data } = await createBrowserSupabase().auth.getSession();
+  const { data } = await getBrowserAuth().getSession();
   return data.session?.access_token ?? null;
 }

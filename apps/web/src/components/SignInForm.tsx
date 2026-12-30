@@ -1,7 +1,8 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { changeSignInEmail, resendSignInCode } from "@/lib/sign-in";
+import { getBrowserAuth } from "@/lib/supabase/browser";
 
 export function SignInForm() {
   const [email, setEmail] = useState("");
@@ -11,16 +12,25 @@ export function SignInForm() {
   const [message, setMessage] = useState<string | null>(null);
   const inFlight = useRef(false);
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function run(action: () => Promise<void>) {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
     setMessage(null);
-    const supabase = createBrowserSupabase();
     try {
+      await action();
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      const auth = getBrowserAuth();
       if (!sent) {
-        const { error } = await supabase.auth.signInWithOtp({
+        const { error } = await auth.signInWithOtp({
           email,
           options: { shouldCreateUser: true },
         });
@@ -31,16 +41,13 @@ export function SignInForm() {
         setSent(true);
         return;
       }
-      const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
+      const { error } = await auth.verifyOtp({ email, token: code, type: "email" });
       if (error) {
         setMessage("That code did not work. Try again.");
         return;
       }
       window.location.assign("/");
-    } finally {
-      inFlight.current = false;
-      setPending(false);
-    }
+    });
   }
 
   return (
@@ -54,7 +61,7 @@ export function SignInForm() {
         autoComplete="email"
         required
         value={email}
-        disabled={pending}
+        disabled={pending || sent}
         onChange={(e) => setEmail(e.target.value)}
       />
       {sent ? (
@@ -79,6 +86,36 @@ export function SignInForm() {
           {sent ? "Verify" : "Send code"}
         </button>
       </p>
+      {sent ? (
+        <p>
+          <button
+            className="btn btn-ghost"
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              void run(async () => {
+                const { error } = await resendSignInCode(getBrowserAuth(), email);
+                if (error) setMessage("Could not send a code. Try again.");
+              });
+            }}
+          >
+            Resend code
+          </button>{" "}
+          <button
+            className="btn btn-ghost"
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              const next = changeSignInEmail();
+              setSent(next.sent);
+              setCode(next.code);
+              setMessage(next.message);
+            }}
+          >
+            Use a different email
+          </button>
+        </p>
+      ) : null}
     </form>
   );
 }
