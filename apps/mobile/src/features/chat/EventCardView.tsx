@@ -82,6 +82,7 @@ export function EventCard({
   event,
   today,
   kids,
+  going = 0,
   onPress,
   onLongPress,
   onHeight,
@@ -90,6 +91,8 @@ export function EventCard({
   event: CardEvent;
   today: string;
   kids: readonly TeamKid[];
+  /** 157: how many children on the team are going; 0: nothing is said. */
+  going?: number;
   onPress?: (() => void) | undefined;
   onLongPress?: (() => void) | undefined;
   /** How tall the card is, so the line left in its place keeps it (036 A2). */
@@ -167,7 +170,9 @@ export function EventCard({
       </Text>
       {full && !cancelled ? (
         <Text variant="caption" tone="muted">
-          {full.location}
+          {going > 0 && state !== "ended"
+            ? `${full.location} · ${EVENT_CARD.going(going)}`
+            : full.location}
         </Text>
       ) : null}
     </View>
@@ -198,7 +203,7 @@ export function EventCard({
   if (!onPress) return content;
   return (
     <Tappable
-      label={cardSpoken(event)}
+      label={cardSpoken(event, going)}
       accessible={false}
       onPress={onPress}
       onLongPress={onLongPress}

@@ -652,6 +652,23 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     return err(404, "not_found");
   };
 
+  /** 157: the family world's answers, for the events with a post in the room; the newest such post carries the bar. */
+  const eventAnswers = async (teamId: string, read: () => Promise<unknown>) => {
+    const room = gate(teamId);
+    if ("ok" in room) return room;
+    const res = (await read()) as { ok: boolean; json: () => Promise<unknown> };
+    if (!res.ok) return res;
+    const { items } = (await res.json()) as { items: Array<{ eventId: string }> };
+    return reply(200, {
+      items: items.flatMap((item) => {
+        const last = room.entries.findLast(
+          (e) => !e.post.removed && e.post.event?.id === item.eventId,
+        );
+        return last ? [{ ...item, barPostId: last.post.id }] : [];
+      }),
+    });
+  };
+
   const mineRe = /^\/v1\/(chat\/.*|admin\/orgs\/[^/]+\/chat-reports\/.*)$/;
   impl.handle = async (input: unknown, opts: { method?: string; body?: unknown } = {}) => {
     const method = (opts.method ?? "GET").toUpperCase();
@@ -661,12 +678,15 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     const body = typeof opts.body === "string" ? JSON.parse(opts.body) : undefined;
     await Promise.resolve();
     if (offline) throw new TypeError("Network request failed");
+    // 157: the answers live in the base fake's family world, which logs that read itself.
+    const answersOf = /^\/v1\/chat\/rooms\/([^/]+)\/event-answers$/.exec(path);
     // The base fake logs what it answers; log these here so `api.callsTo` sees them.
-    (base.calls as { method: string; path: string; body?: unknown }[]).push({
-      method,
-      path: `${path}${url.search}`,
-      ...(body !== undefined ? { body } : null),
-    });
+    if (!answersOf)
+      (base.calls as { method: string; path: string; body?: unknown }[]).push({
+        method,
+        path: `${path}${url.search}`,
+        ...(body !== undefined ? { body } : null),
+      });
     if (method === "GET") chat.reads.push(`${path}${url.search}`);
     else chat.requests.push({ path: `${method} ${path}`, body });
     const hit = failures.find(
@@ -688,7 +708,9 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
     if (method === "POST" && /\/posts$/.test(path) && chat.hold) await chat.hold;
     const held = method === "GET" && heldReads.find((h) => h.path.test(path));
     if (held) await held.until;
-    const res = answer(method, path, url.searchParams, body);
+    const res = answersOf
+      ? await eventAnswers(answersOf[1] as string, () => inner(input, opts))
+      : answer(method, path, url.searchParams, body);
     if (method !== "GET" && chat.dropReplies > 0) {
       chat.dropReplies -= 1;
       throw new TypeError("Network request failed");

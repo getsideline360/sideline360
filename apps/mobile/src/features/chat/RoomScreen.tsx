@@ -27,6 +27,7 @@ import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { AlertText, LoadError } from "@/features/common/errors";
 import { useIsScreenFocused } from "@/features/common/useIsFocused";
+import { EventAnswerSheet, type SheetHost } from "@/features/home/AnswerBar";
 import {
   ConfirmDialog,
   HomeThemeProvider,
@@ -42,6 +43,7 @@ import { AdminBanner } from "./AdminBanner";
 import { Composer, type OutgoingPost } from "./Composer";
 import { type ChatPeopleData, chatApi } from "./chatApi";
 import { chatErrorMessage, isArchivedRefusal, isEventGoneRefusal } from "./errors";
+import { answerEvent } from "./eventCard";
 import { eventTagLabel } from "./eventTag";
 import { lostRoom, type RoomContext } from "./lostAccess";
 import { nextTarget } from "./nextEvent";
@@ -59,6 +61,7 @@ import { type TaggedEvent, takeHandedEvent } from "./roomBelow";
 import { TypingLine } from "./TypingLine";
 import { useAdultId } from "./useAdultId";
 import { useChatLive } from "./useChatLive";
+import { useEventAnswers } from "./useEventAnswers";
 import { usePeople } from "./usePeople";
 import { useRoomHeader } from "./useRoomHeader";
 import { useRoomPosts } from "./useRoomPosts";
@@ -266,12 +269,54 @@ function Room({
     onTyping,
   });
 
+  /* ---- the cards' answers (157) ---- */
+  const cards = posts.posts.flatMap((p) => (p.event ? [{ postId: p.id, event: p.event }] : []));
+  const eventAnswers = useEventAnswers(
+    teamId,
+    [...new Set(cards.map((c) => c.event.id))],
+    // A card arriving, going or saying something else (a new time clears the answers).
+    cards
+      .map(({ postId, event: e }) =>
+        [postId, e.id, e.date, e.startTime, e.endsAt, e.cancelled, e.ended].join(),
+      )
+      .join(";"),
+  );
+
+  // The "Answer separately" sheet is kept here, so it stays open when the bar moves to a newer message.
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
+  const barFocus = useRef(new Map<string, () => void>());
+  const sheetHost = useMemo<SheetHost>(
+    () => ({
+      open: setSheetFor,
+      register: (eventId, restoreFocus) => {
+        barFocus.current.set(eventId, restoreFocus);
+        return () => {
+          barFocus.current.delete(eventId);
+        };
+      },
+    }),
+    [],
+  );
+  const sheetCard = cards.findLast((c) => c.event.id === sheetFor)?.event;
+  const sheetAnswer = sheetCard ? eventAnswers.answers.get(sheetCard.id) : undefined;
+  const sheetEvent =
+    sheetCard && !sheetCard.cancelled && !sheetCard.ended && sheetAnswer?.children.length
+      ? answerEvent(sheetCard, sheetAnswer)
+      : null;
+  // Cancelled, ended or gone while the sheet was open: it closes and stays closed.
+  const sheetLost = sheetFor !== null && sheetEvent === null;
+  useEffect(() => {
+    if (sheetLost) setSheetFor(null);
+  }, [sheetLost]);
+
   // Read again on focus. The callback must stay the same function: `useFocusEffect` runs it again whenever its identity changes.
   const refetchKids = useRef(() => {});
+  const { refetch: refetchAnswers } = eventAnswers;
   const refresh = useCallback(() => {
     void refetchHeader();
     refetchKids.current();
-  }, [refetchHeader]);
+    refetchAnswers();
+  }, [refetchHeader, refetchAnswers]);
   useRefreshOnFocus(refresh);
 
   // The first page is in: a room that had something unread is read through its newest post (the divider stays for this visit).
@@ -661,6 +706,8 @@ function Room({
           own={v.pending !== undefined || p.sender.adultId === adultId}
           today={header?.today ?? ""}
           kids={kids}
+          answers={eventAnswers.answers}
+          sheetHost={sheetHost}
           startsGroup={(startsGroup[i] ?? true) || dividerHere}
           actions={allowedActions(p, { readOnly, canPost, now })}
           readOnly={readOnly}
@@ -818,6 +865,17 @@ function Room({
             </View>
           </MaxFontScaleContext.Provider>
         </SystemFontAbove>
+        {sheetEvent ? (
+          <EventAnswerSheet
+            key={sheetEvent.id}
+            event={sheetEvent}
+            slots={new Map(kids.map((k) => [k.id, k.colorSlot]))}
+            onClose={() => {
+              setSheetFor(null);
+              barFocus.current.get(sheetEvent.id)?.();
+            }}
+          />
+        ) : null}
         {menuPost ? (
           <PostMenuSheet
             post={menuPost}

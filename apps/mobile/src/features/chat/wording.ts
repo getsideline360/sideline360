@@ -59,6 +59,8 @@ export const EVENT_CARD = {
   /** For an admin who is not in the room: it may also be their own access to the schedule that ended. */
   unavailable: "This event is no longer available.",
   open: "Open the event",
+  /** 157: the children on the team who are going, after the place. */
+  going: (n: number) => `${n} going`,
 } as const;
 
 export const COMPOSER = {

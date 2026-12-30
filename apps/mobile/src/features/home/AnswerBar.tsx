@@ -6,7 +6,7 @@ import { focusNode } from "@/a11y/focus";
 import { ChildMark, Icon, makeStyles, Tappable, Text } from "@/ui";
 import { AnswerSheet } from "./AnswerSheet";
 import type { FamilyEvent } from "./familyApi";
-import { useAnswer } from "./useAnswer";
+import { type AnswerEvent, useAnswer } from "./useAnswer";
 import { ANSWER, cardName } from "./wording";
 
 /** The bar stops growing here, as the row above it does. */
@@ -72,8 +72,10 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /** "Sat, Sep 11, 9:00 AM": when, as the bar and the sheet say it. */
-export const answerWhen = (e: FamilyEvent): string =>
+export const answerWhen = (e: AnswerEvent): string =>
   `${dayLabel(e.date)}, ${timeLabel(e.startTime)}`;
+
+export const answerName = (e: AnswerEvent): string => ("name" in e ? e.name : cardName(e));
 
 /** True from the event's start on; the screen need not be read again for the bar to lock. */
 function useStarted(startsAt: string): boolean {
@@ -87,6 +89,39 @@ function useStarted(startsAt: string): boolean {
     return () => clearTimeout(id);
   }, [at, started, waits]);
   return started;
+}
+
+/**
+ * For a screen that keeps the "Answer separately" sheet itself (157: a chat room, where the bar moves to a newer
+ * message): the bar asks for it, and says how to put focus back on the bar once it closes.
+ */
+export type SheetHost = {
+  open: (eventId: string) => void;
+  register: (eventId: string, restoreFocus: () => void) => () => void;
+};
+
+/** The sheet for one event, saving as the bar does. */
+export function EventAnswerSheet({
+  event,
+  slots,
+  onClose,
+}: {
+  event: AnswerEvent;
+  slots: ReadonlyMap<string, number>;
+  onClose: () => void;
+}) {
+  const { answer, failed } = useAnswer(event.id, event.startsAt);
+  const locked = useStarted(event.startsAt);
+  return (
+    <AnswerSheet
+      event={event}
+      slots={slots}
+      locked={locked}
+      failed={failed && !locked}
+      onAnswer={(childId, going) => answer([{ childId, going }])}
+      onClose={onClose}
+    />
+  );
 }
 
 /** The line that says a save didn't happen. */
@@ -236,16 +271,18 @@ export function AnswerHalves({
 }
 
 /**
- * The Going / Not going bar along the bottom of an event on Schedule's list (146). Children who share the event are
+ * The Going / Not going bar along the bottom of an event on Schedule's list (146) and on a chat's event card (157). Children who share the event are
  * answered with one tap; "Answer separately" opens a sheet that names each. When their answers differ or one is
  * missing, each half shows whose it is and the bar opens the sheet. Locked once the event starts.
  */
 export function AnswerBar({
   event,
   slots,
+  host,
 }: {
-  event: FamilyEvent;
+  event: AnswerEvent;
   slots: ReadonlyMap<string, number>;
+  host?: SheetHost | undefined;
 }) {
   const styles = useStyles();
   const { answer, failed } = useAnswer(event.id, event.startsAt);
@@ -262,18 +299,23 @@ export function AnswerBar({
   const agreed = kids.every((c) => c.going === first);
   const missing = kids.filter((c) => c.going === null);
   const open = missing.length === kids.length;
-  const name = cardName(event);
+  const name = answerName(event);
   const when = answerWhen(event);
 
   const openSheet = (from: typeof linkRef) => {
     opener.current = from;
-    setSheet(true);
+    if (host) host.open(event.id);
+    else setSheet(true);
   };
+  // The link goes once the answers differ or the event starts; the Going half is always there.
+  const restoreFocus = () => focusNode(opener.current.current ?? goingRef.current);
   const close = () => {
     setSheet(false);
-    // The link goes once the answers differ or the event starts; the Going half is always there.
-    focusNode(opener.current.current ?? goingRef.current);
+    restoreFocus();
   };
+  const register = host?.register;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `restoreFocus` reads only refs.
+  useEffect(() => register?.(event.id, restoreFocus), [register, event.id]);
 
   const half = (going: boolean): HalfProps => {
     const whose = kids.filter((c) => c.going === going);

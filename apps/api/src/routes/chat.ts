@@ -1,6 +1,7 @@
 import {
   ChatChangesQuery,
   ChatConsentAsksQuery,
+  ChatEventAnswersQuery,
   ChatEventPostsParams,
   ChatEventPostsQuery,
   ChatPostParams,
@@ -23,6 +24,7 @@ import {
   chatBadge,
   chatChanges,
   chatConsentAsks,
+  chatEventAnswers,
   chatEventPosts,
   chatPeople,
   chatPostRoom,
@@ -129,6 +131,17 @@ export function chatRoutes(deps: AppDeps): Hono<AppEnv> {
       await asCaller(deps.sql, c, async (tx) => {
         await requireChatRoom(tx, teamId);
         return chatEventPosts(tx, teamId, eventId, q.limit ?? 3);
+      }),
+    );
+  });
+
+  app.get("/chat/rooms/:teamId/event-answers", async (c) => {
+    const { teamId } = parseChat(ChatRoomParams, c.req.param());
+    const q = parseChat(ChatEventAnswersQuery, c.req.query());
+    return c.json(
+      await asCaller(deps.sql, c, async (tx) => {
+        await requireChatRoom(tx, teamId);
+        return chatEventAnswers(tx, teamId, q.eventIds);
       }),
     );
   });

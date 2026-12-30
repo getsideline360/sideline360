@@ -1,6 +1,7 @@
 import type { ChatPostEvent } from "@sm/contracts";
 import { dayLabel, reasonLabel, timeLabel, weekdayName } from "@sm/domain";
 import type { TaggedEvent } from "./roomBelow";
+import type { EventAnswer } from "./useEventAnswers";
 import { EVENT_CARD } from "./wording";
 
 /** What a card draws: a post's event, or only the tag of a post still being sent (its time and place come with the answer). */
@@ -23,6 +24,16 @@ export function cardLine(e: ChatPostEvent): CardLine {
   return { state: "place", text: e.location };
 }
 
+/** What the bar and the sheet read of a card's event and its answers (157). */
+export const answerEvent = (e: ChatPostEvent, answer: EventAnswer) => ({
+  id: e.id,
+  startsAt: answer.startsAt,
+  date: e.date,
+  startTime: e.startTime,
+  name: EVENT_CARD.kind[e.kind],
+  children: answer.children,
+});
+
 /** The tile of a post still being sent, which has no time yet: "Thu" and "9". */
 export const cardDay = (date: string): { weekday: string; day: string } => ({
   weekday: weekdayName(date).slice(0, 3),
@@ -33,8 +44,8 @@ export const cardDay = (date: string): { weekday: string; day: string } => ({
 export const cardDate = (date: string, today: string): string =>
   date === today ? EVENT_CARD.today : dayLabel(date);
 
-/** All of it, for a screen reader: "Practice, Thu, Sep 9, 6:00 PM, Field 3, Since cancelled · Lightning". */
-export function cardSpoken(e: CardEvent): string {
+/** All of it, for a screen reader: "Practice, Thu, Sep 9, 6:00 PM, Field 3, 14 going". No count at zero. */
+export function cardSpoken(e: CardEvent, going = 0): string {
   const head = `${EVENT_CARD.kind[e.kind]}, ${dayLabel(e.date)}`;
   if (!isFull(e)) return head;
   const line = cardLine(e);
@@ -44,5 +55,6 @@ export function cardSpoken(e: CardEvent): string {
       : line.state === "place"
         ? []
         : [EVENT_CARD[line.state]];
-  return [head, timeLabel(e.startTime), e.location, ...status].join(", ");
+  const count = going > 0 ? [EVENT_CARD.going(going)] : [];
+  return [head, timeLabel(e.startTime), e.location, ...count, ...status].join(", ");
 }

@@ -32,6 +32,8 @@ export interface FamilyEventRow extends SchEvent {
 }
 export interface FamilyWorld {
   events: FamilyEventRow[];
+  /** 157: other families' children going, by event id; added to the chat cards' count. */
+  othersGoing?: Record<string, number>;
   /** 016: the items of `GET /v1/family/needs-you` in the service's order (`needs-you.ts`). Absent: none. */
   needsYou?: import("./needs-you").NeedsYouFakeItem[];
   /** Largest page this fake sends whatever `limit` asks (default: none). */
@@ -91,6 +93,24 @@ export function installFamilyEvents(t: RouteTable): void {
     return ok({
       items: page.map(withInstants),
       nextCursor: rest.length > size && last ? cursorFor(last) : null,
+    });
+  });
+
+  // 157: what `chat.ts` asks this world for a room's cards; it adds `barPostId` and drops events with no post in the room.
+  t.route("GET", "/v1/chat/rooms/:teamId/event-answers", ({ world, params, query }) => {
+    const ids = (query.get("eventIds") ?? "").split(",");
+    const events = (world.family?.events ?? []).filter(
+      (e) => e.team.id === params.teamId && ids.includes(e.id) && !e.cancelled && !e.ended,
+    );
+    return ok({
+      items: events.map((e) => ({
+        eventId: e.id,
+        startsAt: instant(e.date, e.startTime),
+        going:
+          (world.family?.othersGoing?.[e.id] ?? 0) +
+          e.children.filter((c) => c.going === true).length,
+        children: e.children,
+      })),
     });
   });
 

@@ -226,6 +226,7 @@ Tabs: `tab-home`, `tab-schedule`, `tab-chat`, `tab-family`, `tab-manage`. NOTE t
 Home: `home-title`, `home-avatar` (spoken "Account"), `home-bell` (spoken "Activity"), `home-filter-<childId|all>`, `home-next`, `home-next-card`, `home-next-chat`, `home-next-empty`, `home-week`, `home-week-row-<eventId>`, `home-week-empty`, `home-full-schedule`.
 Schedule: `schedule-title`, `schedule-day-<yyyy-mm-dd>` (a day's heading and rows, 145), `schedule-row-<eventId>`, `schedule-see-more` ("See more in Month"), `schedule-empty`. Manage: `manage-my-teams`, `manage-admin-row`.
 Going / Not going (146, on each row of `schedule-list` that isn't cancelled): `answer-bar-<eventId>`, `answer-going-<eventId>`, `answer-not-going-<eventId>` (buttons exposing `selected`, and `disabled` once started), `answer-separately-<eventId>` (shared events; also "Answer for <names>"), `answer-failed-<eventId>`. The sheet: `answer-sheet`, `answer-sheet-title`, `answer-sheet-going-<childId>`, `answer-sheet-not-going-<childId>`, `answer-sheet-failed`, `answer-sheet-done`.
+The same ids are on a chat room's event card (157), inside the newest message about the event only (`chat-event-card-<postId>` above it).
 The 015 flows (`home-015-*`, `manage-015-*`) are journeys; their single-screen checks are in `apps/mobile/test/screens/{home,schedule-list,tab-bar-015,manage-root,manage-gate}.test.tsx`.
 
 ## 017 Schedule Month view and child chips test ids
