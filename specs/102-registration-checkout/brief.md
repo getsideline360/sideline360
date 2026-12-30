@@ -66,7 +66,7 @@ The later implementation, after approval:
 
 ## Screens
 
-These are the checkout, refund, and email states this brief covers. The screens come from the rev 1.4 approved screen set. Amounts on the screens come from the server. While fee pass-through is off, family checkout, consent, success, and receipt screens show no added fee line. Under Pay, the family sees that card processing fees are not refunded. A pass-through-on layout stays unused until that option is cleared.
+These are the checkout, refund, and email states this brief covers. The screens come from the rev 1.4 approved screen set. Motion and feedback follow the v1.3 approved interaction spec. Amounts on the screens come from the server. While fee pass-through is off, family checkout, consent, success, and receipt screens show no added fee line. Under Pay, the family sees that card processing fees are not refunded. A pass-through-on layout stays unused until that option is cleared.
 
 **Web checkout, step 5 (phone uses the same states).** Step labels stay Programs & Athletes, Contacts, Athlete Details, Waivers & E-Sign, Payment & Checkout.
 - Pay in full: order summary, pay-in-full selected, US-card notice, Stripe's card field, Pay.
@@ -86,7 +86,7 @@ These are the checkout, refund, and email states this brief covers. The screens 
 - Success, paid in full, and success, installments: what was paid now, and what remains due later. Confirmation replaces checkout in history rather than stacking a second page.
 - Zero total: no card field, no Pay charge, a complete-registration action, and a confirmation that nothing was charged. Completing uses the same processing guard as Pay.
 
-Club extras and sponsor amounts, when spec 160 lands, appear on this step; this brief does not specify those controls. Sold-out-on-pay still applies to any item this checkout can sell. If a custom name is turned off and on again in the same session, the typed name is kept; paying while the toggle is off does not save the name. Deactivate and Reactivate for extras belong to spec 160.
+Club extras and sponsor amounts, when spec 160 lands, appear on this step; this brief does not specify those controls. Sold-out-on-pay still applies to any item this checkout can sell. If a custom name is turned off and on again in the same session, the typed name is kept; paying while the toggle is off does not save the name. Deactivate and Reactivate for extras belong to spec 160. Pay stays clickable so the page can check a custom Sponsor a kid amount. The server rejects an invalid contribution with 422 `validation_failed` before any Stripe call. Spec 160 owns those details.
 
 **Admin refunds (web).** Org Admin only. Coach, Team Manager, Parent, and League Admin see permission denied.
 - Refund drawer, full: each paid charge, the amount paid, the processing fee kept, any non-refundable sponsor contribution kept, and the refundable amount.
@@ -241,8 +241,9 @@ See **Owner decisions needed**. Spec 160 is the related club-extras brief. Final
 - [x] Web checkout, refund, and email states written in plain words from the approved screen notes.
 - [x] Later screen revision: custom-name line on paid-in-full and installment-1 receipts; refund structure is paid minus that charge's processing fee minus the non-refundable sponsor contribution.
 - [x] Pay-attempt polling, hold held while processing, reconciliation after 15 minutes, and refund 409 eligibility recheck without auto-retry.
-- [x] Multi-child checkout is a rule; owner decision 4 removed. Rev 1.3 receipt and refund lines kept. Checkout and refund states aligned with the later interaction spec.
+- [x] Multi-child checkout is a rule; owner decision 4 removed. Rev 1.3 receipt and refund lines kept. Checkout and refund states aligned with the v1.3 approved interaction spec.
 - [x] Rev 1.4 edge-state table for checkout and refunds; sold-out-at-Pay returns 409 `club_extra_sold_out`; spec 160 undo and CSV error responses noted.
+- [x] Motion and feedback now follow the v1.3 approved interaction spec. Pay stays clickable for a custom Sponsor a kid amount; an invalid contribution is 422 `validation_failed` before Stripe.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation
