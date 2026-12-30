@@ -261,5 +261,5 @@ a {
   width: min(280px, 86vw);
   background: var(--color-surface);
   padding: var(--space-md);
-  z-index: 31;
+  z-index: 41;
 }
