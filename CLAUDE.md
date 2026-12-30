@@ -1,13 +1,13 @@
 # sports-mgmt
 
-Youth sports management platform: leagues, organizations, teams, players, registration, multi-guardian access, communications, sideline tracking, coach compliance, scheduling and payments. **Mobile-first:** the phone app is the product, admin work included. Private notes (git-ignored): `docs/beginnings.md`, `docs/research/` (read before briefs; never quote).
+Youth sports management platform: leagues, organizations, teams, players, registration, multi-guardian access, communications, sideline tracking, coach compliance, scheduling and payments. **Mobile-first:** everyday work stays on the phone; admin-heavy work may be web-first. Private notes (git-ignored): `docs/beginnings.md`, `docs/research/` (read before briefs; never quote).
 
 ## Stack
 
 Each folder below has its own `CLAUDE.md`.
 
-- **Mobile (the only client):** Expo SDK 58 + Expo Router, React Native 0.88, TypeScript ~6.0 — `apps/mobile`. Development/Release builds, not Expo Go.
-- **API:** Node 22 + Hono 4 — `apps/api`. Verifies Supabase JWTs and runs each request in Postgres as `authenticated` with the caller's claims, so RLS applies. The app never calls PostgREST; all reads and writes go through the API.
+- **Mobile:** Expo SDK 58 + Expo Router, React Native 0.88, TypeScript ~6.0 — `apps/mobile`. Development/Release builds, not Expo Go.
+- **API:** Node 22 + Hono 4 — `apps/api`. Verifies Supabase JWTs and runs each request in Postgres as `authenticated` with the caller's claims, so RLS applies. Clients never call PostgREST; all reads and writes go through the API.
 - **Database/Auth:** Supabase (Postgres + Auth: email OTP/magic link) — `supabase/`. Schemas `app`/`authz`/`audit`, RLS on every table, writes only via `app.*` command functions. `supabase/` is not a pnpm workspace package; Turbo hashes it through `inputs` in `turbo.json`. CLI config is `supabase/config.jsonc`.
 - **Shared:** `packages/contracts` (zod contracts), `packages/domain`, `packages/theme`, `packages/eslint-plugin-local`.
 - **Tooling:** pnpm 12 workspaces (corepack) + Turborepo; Biome; ESLint only for the mobile token/a11y rules; Vitest; jest-expo; Maestro for phone flows (needs JDK 21).

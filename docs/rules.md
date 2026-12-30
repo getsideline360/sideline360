@@ -1,8 +1,8 @@
 # sports-mgmt project rules (the constitution)
 
-Rules that hold on every change, whichever lane the work is on. Principles I–XIII and the
+Rules that hold on every change, whichever lane the work is on. Principles I–XII and the
 constraints are unchanged from v1.0.0; v2.0.0 replaced the workflow section and moved this file
-from `.specify/memory/constitution.md`.
+from `.specify/memory/constitution.md`. v3.0.0 redefines Principle XIII.
 
 ## Risky areas
 
@@ -144,12 +144,13 @@ fast lane (`/leanflow:quick`).
 
 ### XIII. Mobile-First
 
-- Every user-facing capability, admin work included, MUST ship usable on a phone first. The
-  browser portal is an extra surface, never the only place a task can be done.
+- Everyday user-facing capabilities MUST ship usable on a phone. Admin-heavy work MAY be
+  web-first; the phone MUST keep a light version of that work.
 - Exceptions (e.g. very large imports) MUST be named in the feature's spec with the reason.
-- Admin flows get a phone design (step-by-step flows, queues, summary cards, share-sheet
-  exports), not a shrunken desktop page.
-- *Check:* the spec's acceptance scenarios run on a phone-sized screen.
+- Admin flows on the phone get a phone design (step-by-step flows, queues, summary cards,
+  share-sheet exports), not a shrunken desktop page.
+- *Check:* phone acceptance scenarios run on a phone-sized screen. Web-first admin work is
+  checked in the browser; its light phone version is checked on a phone-sized screen.
 
 ## Additional Constraints
 
@@ -196,4 +197,4 @@ fast lane (`/leanflow:quick`).
 - Legal questions (COPPA operator status, money transmission, fee pass-through, retention
   periods) are settled by counsel. Where counsel's answer changes a principle, it is amended.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-20 (2.1.0: the admin multi-factor constraint removed, owner-approved; specs/026-no-second-sign-in, ADR 0026)
+**Version**: 3.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-29 (3.0.0: Principle XIII redefined so admin-heavy work may be web-first; ADR 0035)

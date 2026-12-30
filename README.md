@@ -1,6 +1,6 @@
 # sports-mgmt (Sideline360)
 
-A youth sports management app for leagues, organizations, teams and families: registration, rosters, schedules, team chat and fees. The phone app is the product, admin work included. A browser portal for some admin tasks comes later.
+A youth sports management app for leagues, organizations, teams and families: registration, rosters, schedules, team chat and fees. The phone app is the everyday client. Admin-heavy work may be web-first; the phone keeps a light version (ADR 0035).
 
 **Status:** in development, not released. A small staging copy runs for the owner's TestFlight beta with demo data only (`docs/staging.md`). What must happen before real users is listed in `docs/release-blockers.md`.
 
@@ -34,8 +34,9 @@ Open work as of 2026-12-19:
 
 ## Stack
 
-- **Mobile (the only client):** Expo SDK 58 with Expo Router, React Native 0.88, TypeScript, in `apps/mobile`. It runs as a development or release build, not in Expo Go.
-- **API:** Node 22 with Hono 4, in `apps/api`. It verifies Supabase sign-ins and runs each request in Postgres as the caller, so row-level security applies. The app never talks to the database directly.
+- **Mobile:** Expo SDK 58 with Expo Router, React Native 0.88, TypeScript, in `apps/mobile`. It runs as a development or release build, not in Expo Go.
+- **Web (ADR 0035):** Next.js with React and TypeScript, in `apps/web`. Public pages render on the server; signed-in pages run in the browser. It talks only to the API.
+- **API:** Node 22 with Hono 4, in `apps/api`. It verifies Supabase sign-ins and runs each request in Postgres as the caller, so row-level security applies. Clients never talk to the database directly.
 - **Database and sign-in:** Supabase (Postgres and Auth with emailed codes). Row-level security is on every table and writes go through `app.*` functions. Migrations are in `supabase/migrations`, database tests in `supabase/tests/database`.
 - **Shared packages:** `packages/contracts` (zod API contracts), `packages/domain`, `packages/theme` (every colour and size the app uses), `packages/eslint-plugin-local`.
 - **Tooling:** pnpm workspaces with Turborepo, Biome, Vitest, jest-expo, and Maestro for phone tests.
@@ -47,6 +48,7 @@ The reasons behind these choices are in `docs/adr/`.
 ```
 apps/api          the API and the operator CLI
 apps/mobile       the phone app
+apps/web          the web app (ADR 0035)
 packages/         contracts, domain, theme, lint rules
 supabase/         migrations, database tests, local stack config
 e2e/              Maestro phone flows, their runner, test selection, demo seed
