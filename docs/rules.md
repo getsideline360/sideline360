@@ -1,8 +1,8 @@
 # sports-mgmt project rules (the constitution)
 
-Rules that hold on every change, whichever lane the work is on. Principles I–XIII and the
+Rules that hold on every change, whichever lane the work is on. Principles I–XII and the
 constraints are unchanged from v1.0.0; v2.0.0 replaced the workflow section and moved this file
-from `.specify/memory/constitution.md`.
+from `.specify/memory/constitution.md`. v3.0.0 redefines Principle XIII.
 
 ## Risky areas
 
@@ -197,5 +197,4 @@ fast lane (`/leanflow:quick`).
 - Legal questions (COPPA operator status, money transmission, fee pass-through, retention
   periods) are settled by counsel. Where counsel's answer changes a principle, it is amended.
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-20 (2.1.0: the admin multi-factor constraint removed, owner-approved; specs/026-no-second-sign-in, ADR 0026)
-**Proposed**: 2026-12-30 — Principle XIII, pending owner approval (ADR 0035)
+**Version**: 3.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-29 (3.0.0: Principle XIII redefined so admin-heavy work may be web-first; ADR 0035)

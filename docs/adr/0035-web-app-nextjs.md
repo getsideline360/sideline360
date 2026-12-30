@@ -1,14 +1,14 @@
 # 0035. Web app: Next.js beside the phone app
 
-- Status: Proposed
-- Date: 2026-12-30
+- Status: Accepted (2026-12-29)
+- Date: 2026-12-29
 - Supersedes: the web part of [0005](0005-client-platform-expo-router-and-theme-tokens.md) (Expo Router web; a separate web app rejected). The rest of 0005 stands.
 
 ## Context
 
 - ADR 0005 chose one Expo client and said a later browser portal would be Expo Router web. It rejected a separate Next.js admin app, and said a Next.js app for searchable public league pages would need its own ADR.
-- Rule XIII (mobile-first) currently requires every user-facing capability, admin work included, to ship usable on a phone first. The owner has agreed a different split: heavy admin work is web-first, and the phone keeps a light version. That rule change is proposed with this ADR and needs the owner's approval.
-- `CLAUDE.md` and `README.md` said the phone is the only client. This proposal updates them.
+- Rule XIII (mobile-first) requires everyday user-facing capabilities to ship usable on a phone. Admin-heavy work may be web-first; the phone keeps a light version of that work.
+- `CLAUDE.md` and `README.md` no longer describe the phone as the only client.
 - Public pages (marketing, and club and league pages) must be indexable.
 - The web app is for everyone with access to a league or club: admins first, then families, coaches and treasurers.
 - ADR 0001: every client talks only to the Hono API. The API verifies the Supabase access token and runs each request as that user, so row-level security applies. Clients do not call Postgres or PostgREST.
@@ -46,7 +46,7 @@
 ## Consequences
 
 - Two clients share contracts, domain rules, theme tokens and, after the extract, the API client. A contracts change has to keep both clients working.
-- Rule XIII, `CLAUDE.md` and `README.md` need the matching wording. Those edits are proposed with this ADR and take effect only when the owner accepts them.
+- Rule XIII, `CLAUDE.md` and `README.md` carry the matching wording.
 - Sign-in, children's data, money and access-rule work on the web stays on the full lane (`/leanflow:feature`).
 - Each later web brief maps its new files in `e2e/selection/areas.ts` (ADR 0012). Until `apps/web` exists, this ADR adds no source files.
 
@@ -54,6 +54,7 @@
 
 These are known gaps the web work will meet. Each needs its own decision or brief. This ADR does not change them.
 
+- **Older phone-only records:** ADR 0001, ADR 0004 and ADR 0034, ADR 0024, ADR 0028, ADR 0026, ADR 0033, ADR 0006, and the secrets rule in `docs/rules.md` still assume a phone-only client in places. Each is updated later, with the first brief that touches it.
 - **ADR 0028 public listings:** public club and league listings are readable only by signed-in adults. Indexable public pages need an ADR change, new no-sign-in endpoints limited to the same public fields, a security review, and new wording on the admin's Public setting.
 - **CORS:** the API has no CORS setup for a browser origin.
 - **Browser links:** `apps/api/src/routes/links.ts` returns 404 to browsers for the current link paths, and Stripe return pages redirect only to the app scheme.

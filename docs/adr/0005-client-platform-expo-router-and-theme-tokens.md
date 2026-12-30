@@ -1,6 +1,6 @@
 # 0005. Client platform: Expo Router, theme tokens, later web target
 
-- Status: Accepted (2026-11-29). The web part is superseded by [0035](0035-web-app-nextjs.md) (Proposed).
+- Status: Accepted (2026-11-29). The web part is superseded by [0035](0035-web-app-nextjs.md).
 - Date: 2026-11-28
 - Feature: specs/001-family-profiles
 - Web target superseded by: [0035](0035-web-app-nextjs.md) (Expo Router web, and the rejection of a separate web app). The rest of this ADR stands.
