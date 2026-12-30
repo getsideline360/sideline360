@@ -6,7 +6,9 @@
 
 **This branch:** brief only. No application code, no migration, no tests. This brief is approved before any build.
 
-**Depends on:** `specs/102a-pay-in-full/brief.md`, and the ADR 0024 amendment in this pull request, which allows the agreed application fee, a saved card and Customer on the club's account, and the updated rule IX list of what Stripe receives.
+**Depends on:** `specs/102a-pay-in-full/brief.md` merged, and the ADR 0024 amendment in this pull request, which allows the agreed application fee, a saved card and Customer on the club's account, and the updated rule IX list of what Stripe receives.
+
+**Build gate:** Building starts only when this brief is approved and every dependency above is merged.
 
 ## What and why
 

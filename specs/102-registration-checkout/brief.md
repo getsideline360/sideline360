@@ -6,6 +6,8 @@
 
 **This branch:** briefs only. No application code, no migration, no tests. Each lettered brief is approved before its build.
 
+**Depends on:** 102a depends on the ADR 0024 amendment in this pull request and on spec 185 (card #85) being merged. 102b, 102c, and 102d depend on 102a. Building starts only when that brief is approved and every dependency it lists is merged.
+
 ## Briefs
 
 | Brief | Path | What it covers |

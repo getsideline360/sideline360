@@ -6,7 +6,9 @@
 
 **Status:** not ready to build until counsel answers. No application code, no migration, no tests.
 
-**Depends on:** `specs/102a-pay-in-full/brief.md`. Installment cancel after a refund also depends on `specs/102b-installments/brief.md`. Web-only refunds depend on #61 (ADR 0035) being accepted. This brief does not edit `docs/adr/`.
+**Depends on:** `specs/102a-pay-in-full/brief.md` merged. Installment cancel after a refund also depends on `specs/102b-installments/brief.md` merged. Web-only refunds depend on #61 (ADR 0035) being accepted. This brief does not edit `docs/adr/`.
+
+**Build gate:** Building starts only when this brief is approved, counsel has answered, and every dependency above is merged.
 
 ## What and why
 

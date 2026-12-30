@@ -6,7 +6,9 @@
 
 **This branch:** brief only. No application code, no migration, no tests. This brief is approved before any build.
 
-**Depends on:** the ADR 0024 amendment in this pull request, which allows the agreed application fee and updates the rule IX list of what Stripe receives.
+**Depends on:** the ADR 0024 amendment in this pull request, which allows the agreed application fee and updates the rule IX list of what Stripe receives; and spec 185 (card #85, pull request #87), merged, so checkout can return the club's contact email.
+
+**Build gate:** Building starts only when this brief is approved and every dependency above is merged.
 
 ## What and why
 
@@ -36,8 +38,9 @@ These are the later implementation checks. This brief does not do them.
 - A13. Card numbers never reach our servers (rule VIII). What we send Stripe stays limited as ADR 0024 lists after the amendment, plus the ConfirmationToken or PaymentMethod id needed for the country check. No child data goes to Stripe. Team Manager and Coach have no access to family checkouts or club payment settings. Parents see payment records only for their own children.
 - A14. After Pay, the client polls that same attempt's status: every 2 seconds for 20 seconds, then every 5 seconds up to 2 minutes, and again on tab focus or reconnect. Every poll reads the same attempt and sends no new `Idempotency-Key`. Polling is read-only. The status read is scoped to the paying guardian and to linked guardians of the checkout. Another club, or a caller who is not a linked guardian of the checkout, gets 404 `not_found`.
 - A15. If the attempt is still unresolved after 2 minutes, it stays `processing` and the hold stays held. Automatic polling stops. Check status remains and reads the same attempt. The Stripe webhook settles it. A reconciliation job queries Stripe for any attempt still `processing` after 15 minutes. When it settles, the paying guardian gets the receipt, or a "you were not charged" email. Pay is offered again only after the attempt is settled as not charged. A failed status read, going offline, or reaching 2 or 15 minutes never enables Pay.
-- A16. One checkout may cover more than one child. Each child has a register or waitlist intent. The response returns a result for each child. One Pay action uses one `Idempotency-Key` for the whole checkout. Only register items take a hold or a charge. A waitlisted child creates no payment. A full division never blocks a sibling. The response is a 200 with a per-child result: the full child is marked "full, contact the club", and the same Pay goes ahead for the others.
-- A17. **Decision: product owner, 2026-12-30.** If every child is in a full division, the response is still a 200 with each child marked "full, contact the club", no Stripe call is made, and nothing is charged.
+- A16. One checkout may cover more than one child. Each child has a register or waitlist intent. The response returns a result for each child. One Pay action uses one `Idempotency-Key` for the whole checkout. Only register items take a hold or a charge. A waitlisted child creates no payment. A full division never blocks a sibling. The response is a 200 with a per-child result. A full child has status `full` and a `clubEmail` field. The phone and web apps word the contact message. The same Pay goes ahead for the children whose divisions still have a place. When that club's new-waitlist switch is on, each full child is offered that division's waitlist. The child joins only after the parent confirms. Joining charges no card. When the switch is off, the full child is not offered a waitlist.
+- A17. **Decision: product owner, 2026-12-30.** If every child is in a full division, the response is still a 200. Each child has status `full` and a `clubEmail` field. No Stripe call is made, and nothing is charged. No place is held. The parent sees the checkout result screen, which says none of the children could be registered, with each child marked full. The apps word the contact message from `clubEmail`. The sign-up draft from the earlier steps stays saved, and the parent can come back to it. No registration is created for a full child. The club is not sent a notice. When that club's new-waitlist switch is on, each child is offered the waitlist and joins only after the parent confirms. When the switch is off, no child is offered a waitlist.
+- A17b. `clubEmail` is the club's contact email from spec 185, or null. Spec 185 requires a contact email before a season opens. A season that is already open may still have a null email until an admin sets one. When `clubEmail` is null, the apps show a generic contact-the-club message and no address. The API returns the status and the field. It does not return a built English sentence.
 - A18. If a club extra sells out at Pay, checkout create runs the quantity-limit update in the same transaction. If that update fails, the server returns 409 `club_extra_sold_out` with the item id and refreshed totals, creates no charge, and the screen shows the sold-out-on-Pay state. Spec 160 owns extras.
 - A19. After approval: tests first by a separate agent, then the build, a security review, and one full `scripts/verify`.
 
@@ -61,8 +64,8 @@ This branch adds briefs only.
 The later implementation, after approval:
 
 - **Data:** reuse `app.card_payment`, `app.org_stripe_account`, `app.stripe_event`, `app.begin_card_payment`, and `app.record_card_payment`. Add checkout, hold, idempotency, and disclosure rows. 102a owns the checkout-hold tables. New tables join the persona × table matrix. RLS on, writes only through `app.*` commands.
-- **API:** keep the existing guardian pay route, admin Connect and sync, and both webhook paths. Add checkout preview, checkout create, and a read-only pay-attempt status read. New organization-scoped routes use `:orgId` in the path. The server resolves the club from the resource.
-- **Screens:** web and phone pay-in-full checkout, and the confirmation and receipt messages. Card collection uses the deferred-intent or client PaymentMethod path in A4, not phone-side confirmation. Look follows `docs/design.md`.
+- **API:** keep the existing guardian pay route, admin Connect and sync, and both webhook paths. Add checkout preview, checkout create, and a read-only pay-attempt status read. A full child is returned as status `full` with `clubEmail` (string or null). New organization-scoped routes use `:orgId` in the path. The server resolves the club from the resource.
+- **Screens:** web and phone pay-in-full checkout, the checkout result screen, and the confirmation and receipt messages. The apps word the full-division message from status `full` and `clubEmail`. Card collection uses the deferred-intent or client PaymentMethod path in A4, not phone-side confirmation. Look follows `docs/design.md`.
 - **Reuse:** `apps/api/src/payments/stripe-gateway.ts`, the fake gateway, `apps/api/src/routes/stripe.ts`, `apps/api/src/routes/fees.ts`, `packages/contracts` fee and error envelopes, and `startMaintenance` for hold expiry.
 
 ## Screens
@@ -71,7 +74,7 @@ Set 31 rev 1.4.1. Motion and feedback follow the v1.3 approved interaction spec.
 
 **Required wording.** Under Pay on c01–c12 and c17: "Card processing fees are not refunded." Pay in full: "The card processing fee comes out of the club's payout."
 
-**Web checkout, step 5 (phone uses the same states).** Pay in full, non-US card, processing, checking, paid after checking, not charged, leave prompt, sold out on Pay, card declined, zero total, and multi-child results including "full, contact the club".
+**Web checkout, step 5 (phone uses the same states).** Pay in full, non-US card, processing, checking, paid after checking, not charged, leave prompt, sold out on Pay, card declined, zero total, and multi-child results. A full child is marked full. The apps word the contact message from `clubEmail`, or show a generic contact-the-club message when that field is null. When every child is full, the result screen says none of the children could be registered.
 
 **Messages.** The "your child is registered" confirmation and the payment receipt are two separate messages, with the recipients in A11.
 
@@ -94,7 +97,7 @@ Set 31 rev 1.4.1. Motion and feedback follow the v1.3 approved interaction spec.
 
 **Hold.** Checkout create locks the covered divisions, checks capacity, and writes a 30-minute hold in the same transaction, before Stripe. A full child's division takes no hold. Preview does not reserve. Hold expiry runs beside `startMaintenance`. The job never releases a hold whose payment succeeded or is still unresolved.
 
-**Multi-child checkout.** One Pay, one `Idempotency-Key`, a result per child. Register items that can take a place share one PaymentIntent. A full division never blocks a sibling. The response is a 200 with a per-child result: the full child is marked "full, contact the club", and the same Pay goes ahead for the others. If every child is in a full division, A17 applies.
+**Multi-child checkout.** One Pay, one `Idempotency-Key`, a result per child. Register items that can take a place share one PaymentIntent. A full division never blocks a sibling. The response is a 200 with a per-child result: a full child has status `full` and `clubEmail`, and the same Pay goes ahead for the others. The apps word the message. If every child is in a full division, A17 applies. The new-waitlist switch is per club and defaults off. Code and tests read that club's switch.
 
 **Idempotency.** As A2. Store the key, a fingerprint of method, path, and body, and the response, scoped to the signed-in adult and the club.
 
@@ -130,8 +133,8 @@ A separate agent writes these before any payment code or migration. Two clubs, t
 9. **Access.** A non-guardian gets 404 `not_found`. Coach and Team Manager cannot open family checkout. Club B cannot read club A's payment. Unauthenticated calls get 401.
 10. **Webhooks.** Bad signature refused. Replay of a seen event changes nothing. Reordered events leave the stored state equal to Stripe's current state.
 11. **Polling.** Status polls never create a second PaymentIntent and never send a new `Idempotency-Key`. The hold survives past expiry while the attempt is `processing`. Reconciliation settles an attempt still `processing` after 15 minutes.
-12. **Multi-child.** One checkout with two children uses one `Idempotency-Key` and returns a result per child. A waitlist item creates no charge. A full division never blocks a sibling. The response is a 200 with a per-child result: the full child is marked "full, contact the club", and the same Pay goes ahead for the others. A guardian who is not linked to every covered child gets 404 `not_found`.
-13. **All children full.** **Decision: product owner, 2026-12-30.** If every child is in a full division, the response is still a 200 with each child marked "full, contact the club", no Stripe call is made, and nothing is charged. The test asserts no Stripe call is made.
+12. **Multi-child.** One checkout with two children uses one `Idempotency-Key` and returns a result per child. A waitlist item creates no charge. A full division never blocks a sibling. The response is a 200 with a per-child result: the full child has status `full` and `clubEmail`, and the same Pay goes ahead for the others. The response contains no built English contact sentence. A guardian who is not linked to every covered child gets 404 `not_found`. With that club's waitlist switch off, the full child is not offered a waitlist. With the switch on, that child is offered the waitlist and is joined only after the parent confirms.
+13. **All children full.** **Decision: product owner, 2026-12-30.** If every child is in a full division, the response is a 200, each child has status `full` and `clubEmail`, no Stripe call is made, nothing is charged, and no hold is created. The draft stays saved. No club notice is sent. The test asserts no Stripe call is made. A null `clubEmail` is returned as null.
 14. **Sold out at Pay.** Two checkouts racing for the last unit of an extra: one succeeds, the other gets 409 `club_extra_sold_out`, and no PaymentIntent is created for the loser.
 
 ### Security review
@@ -146,6 +149,8 @@ The implementation review checks: direct charges only; the agreed application fe
 ## Open questions
 
 - The ADR 0024 amendment must land before this build.
+- Owner to confirm: when a club's waitlist switch is on, a full child joins only after the parent confirms. The child is not added to the line automatically.
+- Owner to confirm: an all-full checkout keeps the draft, shows that none of the children could be registered, and sends the club no notice.
 
 ---
 
@@ -154,6 +159,7 @@ The implementation review checks: direct charges only; the agreed application fe
 ## Work log
 
 - [x] Brief written as the pay-in-full and hold slice of card #2.
+- [x] Full-division result is status `full` plus `clubEmail`. Apps word the message. All-full answers for card #64 recorded. Depends on spec 185.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation

@@ -6,6 +6,8 @@
 
 **This branch:** brief only. No application code, no migration, no tests. This brief is approved before any build.
 
+**Depends on:** `specs/102a-pay-in-full/brief.md` merged. Building starts only when this brief is approved and that dependency is merged.
+
 ## What and why
 
 An Org Admin creates and stores discount codes for a club. Today the app has no discount-code table and no admin API for codes. This brief adds that table and the admin API so a later checkout can apply a stored code. It does not specify the family checkout field.
