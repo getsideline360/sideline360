@@ -6,7 +6,7 @@
 
 **This branch:** briefs only. No application code, no migration, no tests. Each lettered brief is approved before its build.
 
-**Depends on:** 102a depends on specs 136, 137, and 139, on spec 185 (card #85) being merged, and on an owner-approved ADR 0024 amendment. 102b, 102c, and 102d depend on 102a. Building starts only when that brief is approved and every dependency it lists is merged.
+**Depends on:** 102a depends on specs 136, 137, and 139 built and merged. Their briefs are on `main`; their code is not. 102a also depends on spec 185 (card #85) being merged, and on an owner-approved ADR 0024 amendment. 102b, 102c, and 102d depend on 102a. Building starts only when that brief is approved and every dependency it lists is merged.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184.
 

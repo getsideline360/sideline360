@@ -6,7 +6,7 @@
 
 **This branch:** brief only. No application code, no migration, no tests. This brief is approved before any build.
 
-**Depends on:** specs 136, 137, and 139, already on `main`; spec 185 (card #85, pull request #87), merged, so checkout can return the club's contact email; and an owner-approved ADR 0024 amendment, which allows the agreed application fee and updates the rule IX list of what Stripe receives. This brief does not write that ADR.
+**Depends on:** specs 136, 137, and 139 built and merged. Their briefs are on `main`; their code is not. Also spec 185 (card #85, pull request #87), merged, so checkout can return the club's contact email; and an owner-approved ADR 0024 amendment, which allows the agreed application fee and updates the rule IX list of what Stripe receives. This brief does not write that ADR.
 
 **Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184.
 
