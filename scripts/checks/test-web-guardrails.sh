@@ -47,4 +47,12 @@ if WEB_GUARDRAILS_ROOT="$tmp" "$script" >/dev/null 2>&1; then
   exit 1
 fi
 
+# A Supabase import in next.config.ts is still a leak, outside apps/web/src.
+rm "$tmp/apps/web/src/lib/other.ts"
+printf '%s\n' 'import { createClient } from "@supabase/supabase-js";' > "$tmp/apps/web/next.config.ts"
+if WEB_GUARDRAILS_ROOT="$tmp" "$script" >/dev/null 2>&1; then
+  echo "FAIL: guardrail should fail on @supabase/supabase-js import in apps/web/next.config.ts" >&2
+  exit 1
+fi
+
 echo "web-guardrails self-test: ok"
