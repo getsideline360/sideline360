@@ -39,7 +39,8 @@ These are the later implementation checks. This brief does not do them.
 - A19. If the attempt is still unresolved after 2 minutes, it stays `processing` and the hold stays held. Automatic polling stops. Check status remains and reads the same attempt. The Stripe webhook settles it. A reconciliation job queries Stripe for any attempt still `processing` after 15 minutes. When it settles, the paying guardian gets the receipt, or a "you were not charged" email. Pay is offered again only after the attempt is settled as not charged. A failed status read, going offline, or reaching 2 or 15 minutes never enables Pay.
 - A20. After a refund returns 409 `payment_processing`, the client re-checks refund eligibility every 5 seconds for up to 2 minutes while the drawer is open, and again when the drawer is reopened. Confirm stays disabled until the server says the charge is refundable. If it is still blocked after 2 minutes, the drawer shows a pending state that asks the admin to try again shortly. The client never auto-retries a refund. A refund is sent only on an explicit admin action, with its `Idempotency-Key`.
 - A21. One checkout may cover more than one child. Each child has a register or waitlist intent. The response returns a result for each child. One Pay action uses one `Idempotency-Key` for the whole checkout. Only register items take a hold or a charge. A waitlisted child creates no payment. If any register child's division is full, the checkout creates nothing.
-- A22. After approval: tests first by a separate agent, then the build, a security review, and one full `scripts/verify`.
+- A22. If a club extra sells out at Pay, checkout create runs the quantity-limit update in the same transaction. If that update fails, the server returns 409 `club_extra_sold_out` with the item id and refreshed totals, creates no charge, and the screen shows the sold-out-on-Pay state.
+- A23. After approval: tests first by a separate agent, then the build, a security review, and one full `scripts/verify`.
 
 ## Out of scope
 
@@ -65,7 +66,7 @@ The later implementation, after approval:
 
 ## Screens
 
-These are the checkout, refund, and email states this brief covers. The approved screen set for this brief is the later revision that keeps the earlier checkout, refund, and email states and adds a custom-name line on receipts. Amounts on the screens come from the server. While fee pass-through is off, family checkout, consent, success, and receipt screens show no added fee line. Under Pay, the family sees that card processing fees are not refunded. A pass-through-on layout stays unused until that option is cleared.
+These are the checkout, refund, and email states this brief covers. The screens come from the rev 1.4 approved screen set. Amounts on the screens come from the server. While fee pass-through is off, family checkout, consent, success, and receipt screens show no added fee line. Under Pay, the family sees that card processing fees are not refunded. A pass-through-on layout stays unused until that option is cleared.
 
 **Web checkout, step 5 (phone uses the same states).** Step labels stay Programs & Athletes, Contacts, Athlete Details, Waivers & E-Sign, Payment & Checkout.
 - Pay in full: order summary, pay-in-full selected, US-card notice, Stripe's card field, Pay.
@@ -78,7 +79,7 @@ These are the checkout, refund, and email states this brief covers. The approved
 - Paid after checking: the screen says the payment went through and offers See confirmation. It does not advance on its own.
 - Not charged: the screen says no charge was made, unlocks the controls, and offers Pay again. Retrying the same amount, plan, and card reuses the same `Idempotency-Key`. Changing amount, plan, or card starts a new key.
 - Leave prompt: while processing or checking, the browser leave prompt is shown. It is removed when the attempt settles.
-- Sold out on Pay: no charge. Processing stops, the leave prompt clears, and step 5 returns with a banner naming the item that sold out. Totals update. Success is not shown, and payment is not retried on its own.
+- Sold out on Pay: checkout create returns 409 `club_extra_sold_out`. No charge. Processing stops, the leave prompt clears, and step 5 returns with a banner naming the item that sold out. Totals update from the response. Success is not shown, and payment is not retried on its own.
 - Card declined, and a generic payment error: a retryable message; the draft stays.
 - Card-field validation, loading, empty, generic error, and permission denied.
 - Second guardian: the same installment checkout, without the other guardian's saved card or receipts.
@@ -109,6 +110,23 @@ Club extras and sponsor amounts, when spec 160 lands, appear on this step; this 
 
 Waitlist emails are out of this brief.
 
+### Edge states in this brief
+
+The rev 1.4 approved screen set adds edge states. This table maps the ones that belong to checkout, refunds, or emails. Other states belong to spec 160 or to the registration brief.
+
+| Id | State | This brief |
+|---|---|---|
+| d01 | Checking a payment | A18, A19 |
+| d02 | Still checking after 30 seconds | A18, A19 |
+| d03 | Offline while checking payment | A18, A19 |
+| d04 | Unresolved after 2 minutes | A19 |
+| d05 | Checking status after 2 minutes | A19 |
+| d14 | Refunding a full refund | A11, A20 |
+| d15 | Refunding a partial refund | A11, A20 |
+| d16 | Refund refused because the payment is still processing | A20, 409 `payment_processing` |
+| d17 | Refund timeout, pending | A11, A20 |
+| d29 | Club extra sells out at Pay | A22, 409 `club_extra_sold_out` |
+
 ## Owner decisions needed
 
 These are not settled. The build waits for the owner's answers.
@@ -137,6 +155,8 @@ These are not settled. The build waits for the owner's answers.
 
 **Multi-child checkout.** One checkout may cover more than one child. Each item is register or waitlist. Preview and create return a result per child. One Pay action uses one `Idempotency-Key`. Register items share one PaymentIntent. Waitlist items create no charge. The one-open-PaymentIntent rule covers every registration in that checkout.
 
+**Sold out at Pay.** Inside checkout create, the server updates the extra's remaining quantity with a conditional update that succeeds only while stock remains. If that update fails, the transaction rolls back, no PaymentIntent is created, and the API returns 409 `club_extra_sold_out` with `itemId` and the refreshed totals. The client shows the sold-out-on-Pay state.
+
 **Pay-attempt polling.** Add a read-only status endpoint for the attempt. The client polls that same attempt on the schedule in A18. No poll, Check status, focus, reconnect, or reload creates a PaymentIntent or a new idempotency key. After 2 minutes unresolved, automatic polling stops; Check status remains; the attempt stays `processing`. The webhook settles it. After 15 minutes still `processing`, the reconciliation job queries Stripe, settles the attempt, and sends exactly one receipt or one not-charged email. Pay returns only after not charged.
 
 **Idempotency and one open PaymentIntent.** Require `Idempotency-Key` on payment, checkout, pay-balance, and refund writes. Store the key, a fingerprint of method, path, and body, and the response, scoped to the signed-in adult and the club, and re-check authorization before a replay. The same key and the same request return the stored response; the client secret is read again from Stripe. The same key with a different request returns 409 `idempotency_conflict` and does nothing. A duplicate while the first request is still running returns 409 `idempotency_in_progress` with `Retry-After`. During mobile rollout, the existing pay route may still accept body `attemptId` when the header is absent; if both are present and differ, 409 `idempotency_conflict`. Both paths use the same guard.
@@ -150,6 +170,11 @@ At most one reserved, open, or processing PaymentIntent exists per registration,
 **Fee gate.** Add a club flag for passing a fee to families, default false, plus a server gate that starts off. While the gate is off, preview, checkout, installment amounts, and receipts add no family fee, and an attempt to turn pass-through on is refused. FR-001 is updated only as A9 describes, and only when that option is cleared. This brief states no legal conclusion.
 
 **Refunds.** Org admin of that club only. Refundable is computed per charge on the server from the saved charge record. A request above that amount returns 422 `refund_exceeds_refundable` with `refundableCents`. The proposed refundable rule is Owner decisions needed, item 3: return what the family paid on that charge, minus that charge's processing fee, minus any non-refundable sponsor contribution, even while fee pass-through is off. Full refund of installment 1 cancels unpaid installment 2, removes the child from the roster, frees the division place, and drops capacity usage by one. Repeated refund requests with the same key do not create another refund. Webhook refund state still comes from the re-fetched charge, as ADR 0024 already requires. Extras and sponsor amounts, when spec 160 lands, are charged in full with installment 1 and refunded per ledger line; this brief does not specify those lines.
+
+**Spec 160 server rules this checkout depends on.** Spec 160 owns these; they are stated here so checkout and refunds stay consistent.
+- Deactivate and Reactivate apply only to an extra that already has orders. Deactivate hides it from new sign-ups. Existing orders, receipts, refunds, and the extras export keep it. Reactivate shows it to families again.
+- An extra with no orders is removed. The remove response includes an undo token. Undo restores that same item. If restore fails, the item stays removed and the client may retry restore once. A second failure leaves it removed; the admin adds it again. Restore of an already restored item succeeds and changes nothing. Restore of an unknown or foreign item returns 404 `not_found`.
+- The extras CSV export is Org Admin only. A bad filter returns 422 `validation_failed`. Another club or a non-admin returns 404 `not_found`. If the file cannot be created, the API returns 500 `internal` and the client keeps the filters and offers Retry. Fully refunded orders stay out of the bag-order export.
 
 **Email.** Confirmation and receipt mail goes only to the guardian who registered and paid. Failed-installment mail, if the automatic path is approved, follows that proposal: after the last retry, the Org Admin is alerted.
 
@@ -188,6 +213,7 @@ A separate agent writes these before any payment code or migration. Two clubs, t
 14. **Polling.** Status polls never create a second PaymentIntent and never send a new `Idempotency-Key`. Cross-tenant and non-guardian reads of the attempt return 404 `not_found`. The hold survives past expiry while the attempt is `processing`. Reconciliation settles an attempt still `processing` after 15 minutes and sends exactly one receipt or one not-charged email. Pay is offered again only after not charged.
 15. **Refund 409.** After `payment_processing`, the drawer re-checks eligibility and does not auto-retry the refund. Confirm enables only when the server says the charge is refundable. Reopening checks again. A later refund still needs an explicit admin action and its own `Idempotency-Key`.
 16. **Multi-child.** One checkout with two children uses one `Idempotency-Key` and returns a result per child. A waitlist item creates no charge. A full register division creates no checkout. A guardian who is not linked to every covered child gets 404 `not_found`.
+17. **Sold out at Pay.** Two checkouts racing for the last unit of an extra: one succeeds, the other gets 409 `club_extra_sold_out` with the item id and refreshed totals, and no PaymentIntent is created for the loser.
 
 ### Security review
 
@@ -216,6 +242,7 @@ See **Owner decisions needed**. Spec 160 is the related club-extras brief. Final
 - [x] Later screen revision: custom-name line on paid-in-full and installment-1 receipts; refund structure is paid minus that charge's processing fee minus the non-refundable sponsor contribution.
 - [x] Pay-attempt polling, hold held while processing, reconciliation after 15 minutes, and refund 409 eligibility recheck without auto-retry.
 - [x] Multi-child checkout is a rule; owner decision 4 removed. Rev 1.3 receipt and refund lines kept. Checkout and refund states aligned with the later interaction spec.
+- [x] Rev 1.4 edge-state table for checkout and refunds; sold-out-at-Pay returns 409 `club_extra_sold_out`; spec 160 undo and CSV error responses noted.
 - [ ] Owner approval
 - [ ] Tests first, by a separate agent, after approval
 - [ ] Implementation
@@ -228,7 +255,7 @@ None yet.
 
 ### Deferred
 
-- Club extras, custom-name validation, sponsor amounts, sign-ups columns, CSV export, deactivate-versus-delete, and discount-code admin: spec 160 and later card #2 work.
+- Club extras screens, custom-name validation, sponsor amounts, sign-ups columns, CSV export UI, deactivate-versus-delete UI, and discount-code admin: spec 160. Server rules those screens need are noted above.
 - Waitlist join and offer, and the 12-hour offer reminder: later slices. A full refund still frees the place.
 - Live-money switch (card #26).
 - Pay from Home (card #49).
