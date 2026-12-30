@@ -1,0 +1,61 @@
+appId: com.example.sportsmgmt.e2e
+name: "[146 A2] a guardian taps Going on a practice, switches to Not going, reopens the app and the answer is still there"
+tags: [home, schedules]
+---
+# Covers: [146 A2] the answer is saved on the server, so it is there after the app is closed and opened again. The bar's other states (shared events, locked, failed saves) are component
+#   tests: apps/mobile/test/screens/schedule-answers.test.tsx.
+# RUNNER: seed (plans-015.ts): 011's guardian seed; Priya Ortega (EMAIL) is the guardian of Leo Ortega (on 3rd–4th Navy); E2 is a Navy practice three days ahead.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- tapOn:
+    id: tab-schedule
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: answer-going-${E2_ID}
+- tapOn:
+    id: answer-going-${E2_ID}
+- assertVisible:
+    id: answer-going-${E2_ID}
+    selected: true
+- tapOn:
+    id: answer-not-going-${E2_ID}
+- assertVisible:
+    id: answer-not-going-${E2_ID}
+    selected: true
+# A tap shows before it is saved and nothing on screen says when it has been: give the two saves time before the app is closed.
+- extendedWaitUntil:
+    visible: "a line that never shows, to wait"
+    timeout: 5000
+    optional: true
+- assertNotVisible:
+    id: answer-failed-${E2_ID}
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: home-title
+    timeout: 20000
+- tapOn:
+    id: tab-schedule
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: answer-not-going-${E2_ID}
+- assertVisible:
+    id: answer-not-going-${E2_ID}
+    selected: true
+- assertVisible:
+    id: answer-going-${E2_ID}
+    selected: false

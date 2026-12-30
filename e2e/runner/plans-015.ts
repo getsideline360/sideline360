@@ -52,6 +52,10 @@ export const PLANS_015: Record<string, Plan> = {
   "home-015-04-bell-notice": {
     seed: urgentNoticeSeed,
   },
+  // 146: a practice three days ahead (E2), still to answer.
+  "home-146-01-going-answer": {
+    seed: async (c) => seedOf(PLANS_011, "sched-011-us5-guardian")(c),
+  },
   "manage-015-01-coach-team": {
     seed: async (c) => seedOf(PLANS_011, "sched-011-us4-head-coach")(c),
   },

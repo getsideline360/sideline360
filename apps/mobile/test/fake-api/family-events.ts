@@ -10,15 +10,19 @@
  *    repeats or loses an event (two events at one start included);
  *  - `limit` 1 to 100 (default 50), further capped by `pageSize` (a test's way to get several pages from a short list);
  *  - a bad cursor or limit answers 400 `validation_failed`.
+ * `PUT /v1/family/events/:eventId/answers` (146) saves into the same world and refuses as the service does: 404 for an unknown
+ * event or a child not on it, 409 `event_cancelled`, `event_ended` (ended or started) and `edit_conflict` (the start moved).
  * Fixtures are in `schedules-support.ts` ("015 family world").
  */
 
-import { fail, ok, type RouteTable } from "./engine";
+import { fail, noContent, ok, type RouteTable } from "./engine";
 import type { SchEvent } from "./schedules";
 
 export interface FamilyChildRef {
   id: string;
   name: string;
+  /** 146: the family's answer; `null` = not answered. */
+  going: boolean | null;
 }
 /** One `FamilyEvent` of the contract: a `ScheduleEvent` plus the team, its org's today and the caller's children on the team. */
 export interface FamilyEventRow extends SchEvent {
@@ -88,5 +92,27 @@ export function installFamilyEvents(t: RouteTable): void {
       items: page.map(withInstants),
       nextCursor: rest.length > size && last ? cursorFor(last) : null,
     });
+  });
+
+  t.route("PUT", "/v1/family/events/:eventId/answers", ({ world, params, body }) => {
+    const family = world.family;
+    const event = family?.events.find((e) => e.id === params.eventId);
+    const { startsAt, answers } = body as {
+      startsAt: string;
+      answers: { childId: string; going: boolean }[];
+    };
+    if (!family || !event || answers.some((a) => !event.children.some((c) => c.id === a.childId)))
+      return fail(404, "not_found");
+    const starts = instant(event.date, event.startTime);
+    if (event.cancelled) return fail(409, "event_cancelled");
+    if (event.ended || Date.parse(starts) <= Date.now()) return fail(409, "event_ended");
+    if (starts !== startsAt) return fail(409, "edit_conflict");
+    // New objects: fixtures share their children lists between events.
+    const children = event.children.map((c) => {
+      const a = answers.find((x) => x.childId === c.id);
+      return a ? { ...c, going: a.going } : c;
+    });
+    family.events = family.events.map((e) => (e === event ? { ...event, children } : e));
+    return noContent();
   });
 }

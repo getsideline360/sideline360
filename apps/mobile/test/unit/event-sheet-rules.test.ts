@@ -87,8 +87,8 @@ describe("[030 A3] sheetChildren", () => {
   it("is the children on the event in the family events, each with its colour", () => {
     const event = {
       children: [
-        { id: "a", name: "Ava" },
-        { id: "b", name: "Ben" },
+        { id: "a", name: "Ava", going: null },
+        { id: "b", name: "Ben", going: null },
       ],
     };
     expect(sheetChildren(event, { id: "a", name: "Ava" }, slots)).toEqual([

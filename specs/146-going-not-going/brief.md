@@ -1,6 +1,7 @@
 # 146 — Going / Not going on Schedule
 
 **Lane:** full — children's data, a new stored field and a new access rule. **Only the owner approves this.**
+Approved by the owner (jaqqqie) on 2026-12-29.
 
 Board card #55 (called brief 155 there). Look: `docs/design.md` and "Every situation" in
 `.leanflow/state/design/schedule/chosen.html` (git-ignored).
@@ -110,15 +111,35 @@ The builder writes the component tests (A1, A4, A6, A7, A8) and one phone flow f
 
 ## Work log
 
-- [ ] Tests first: pgTAP (new file, plus the matrix and the function lists in `010_catalog_guards.sql`) and
-      API integration (`// areas:` on line 1)
-- [ ] Migration, contracts, route and query
-- [ ] Theme colours and contrast pairs; `AnswerBar`, `AnswerSheet`, `useAnswer`; `ScheduleRow`; fake API and fixtures
-- [ ] Component tests, phone flow, `e2e/flows/TESTIDS.md`, `e2e/selection/areas.ts`
-- [ ] `scripts/verify --quick`; look at it on a simulator, at normal and 2× text
-- [ ] `/code-review` and `security-reviewer`, one fix round, then the full `scripts/verify`
-- [ ] `docs/release-blockers.md`: how long answers are kept; not with real families before #56; VoiceOver pass
+- [x] Tests first: pgTAP (new file, plus the matrix and the function lists in `010_catalog_guards.sql`) and
+      API integration (`// areas:` on line 1). Excluded until built (marked `TEMPORARY (tests-first, brief 146)`):
+      rename `supabase/tests/database/137_event_answers.sql.tests-first` to `.sql` and drop its marker line; make
+      the guarded additions unconditional in `00001_helpers.sql` (matrix column 69) and `010_catalog_guards.sql`
+      (table list, function list). `event-answers.test.ts` is not excluded (not run by `--quick`).
+- [x] Migration, contracts, route and query
+- [x] Theme colours and contrast pairs; `AnswerBar`, `AnswerSheet`, `useAnswer`; `ScheduleRow`; fake API and fixtures
+- [x] Component tests, phone flow, `e2e/flows/TESTIDS.md`, `e2e/selection/areas.ts`
+      - App lane: `home-146-01-going-answer` is written, not run. Not yet seen on a simulator. No test loosened or
+        deleted; `going: null` added to fixtures (`schedules-support.ts`, `event-sheet*.test.ts*`).
+- [x] `scripts/verify --quick` passes (2026-12-29, after the fix round). `home-146-01-going-answer` passed on the
+      iPhone 15 before the fix round. NOT done: looking at it by eye on a simulator at normal and 2× text.
+- [x] `/code-review` (high) and `security-reviewer`, one fix round: child lock in `set_event_answers`; at most 20
+      answers; a bad `startsAt` is refused as bad input; focus returns to the bar when the sheet closes.
+- [x] The full `scripts/verify` passed once on 2026-12-29 (uncommitted tree on `7191c16`, after the fix round):
+      every step, all integration files, and the selected phone flows on the iPhone 15, light and dark, none retried.
+- [x] `docs/release-blockers.md`: items 67 (not before #56), 68 (how long answers are kept), 69 (screen-reader pass)
 
 ### Changed after approval
 
+- "Not saved. Try again." also shows when the event's time changed meanwhile (A7 asked only for the new time).
+- More new colours than planned: the bar's lines and two locked-text roles, besides Not going and the locked halves.
+- The two halves stack from 1.5× text on any width.
+- One request holds at most 20 answers (`SET_ANSWERS_MAX`); a longer list is refused (`SM009`, 422).
+- `set_event_answers` locks the children after the event, then checks guardianship again (security review).
+- `089_schedule_invariants.sql` lists the new `team_event_clear_answers` trigger.
+
 ### Deferred
+
+- Answers stay after a child withdraws or moves team (the family no longer sees them). #56 must show only
+  children with an active registration; how long rows are kept is release blocker 68.
+- A by-eye look at 2× text on a 320-wide phone, and the VoiceOver pass (release blocker 69).

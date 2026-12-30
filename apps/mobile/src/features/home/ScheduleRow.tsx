@@ -3,6 +3,7 @@ import { home } from "@sm/theme";
 import { useWindowDimensions, View } from "react-native";
 import { cancelledLine } from "@/features/schedules/wording";
 import { Icon, makeStyles, Tappable, Text } from "@/ui";
+import { AnswerBar } from "./AnswerBar";
 import { ChildMarks } from "./ChildMarks";
 import type { FamilyEvent } from "./familyApi";
 import { rowLabel } from "./HomeRow";
@@ -50,6 +51,8 @@ const useStyles = makeStyles((t) => ({
 /**
  * One event on Schedule's list (145), a card under its day's heading: the start-time tile, the name, what changed in words with an icon,
  * one line with the arrive time and place, and the children's marks when `marks`. The names are spoken, not shown. A row opens the event.
+ * Under it, outside what a tap opens, the Going / Not going bar (146); a cancelled event has none. Where children share an event
+ * the bar shows their marks, so the row does not.
  */
 export function ScheduleRow({
   event,
@@ -101,9 +104,11 @@ export function ScheduleRow({
       </Text>
     </View>
   );
-  const childMarks = marks ? (
-    <ChildMarks event={event} slots={slots} size={home.size.mark} shaped grows />
-  ) : null;
+  const inBar = !cancelled && event.children.length > 1;
+  const childMarks =
+    marks && !inBar ? (
+      <ChildMarks event={event} slots={slots} size={home.size.mark} shaped grows />
+    ) : null;
   const words = (
     <View style={stacked ? styles.textStacked : styles.text}>
       <Text variant="label" struck={cancelled !== null} {...hide}>
@@ -147,29 +152,32 @@ export function ScheduleRow({
     </View>
   );
   return (
-    <Tappable
-      ref={rowRef}
-      label={rowLabel(event, cardName(event))}
-      onPress={onPress}
-      testID={testID}
-    >
-      <View style={[card.card, styles.row, stacked && styles.stack]}>
-        {stacked ? (
-          <>
-            <View style={styles.head}>
+    <View style={card.card}>
+      <Tappable
+        ref={rowRef}
+        label={rowLabel(event, cardName(event))}
+        onPress={onPress}
+        testID={testID}
+      >
+        <View style={[styles.row, stacked && styles.stack]}>
+          {stacked ? (
+            <>
+              <View style={styles.head}>
+                {tile}
+                {childMarks}
+              </View>
+              {words}
+            </>
+          ) : (
+            <>
               {tile}
+              {words}
               {childMarks}
-            </View>
-            {words}
-          </>
-        ) : (
-          <>
-            {tile}
-            {words}
-            {childMarks}
-          </>
-        )}
-      </View>
-    </Tappable>
+            </>
+          )}
+        </View>
+      </Tappable>
+      {cancelled ? null : <AnswerBar event={event} slots={slots} />}
+    </View>
   );
 }

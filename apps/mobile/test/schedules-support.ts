@@ -179,12 +179,12 @@ const TEAM_NAME: Record<FamTeam, string> = {
   comets: "Comets K–2",
   rangers: "Riverside Rangers",
 };
-const CHILDREN: Record<FamTeam, { id: string; name: string }[]> = {
-  hawks: [{ id: FAM.ava, name: "Ava" }],
-  comets: [{ id: FAM.ben, name: "Ben" }],
+const CHILDREN: Record<FamTeam, { id: string; name: string; going: null }[]> = {
+  hawks: [{ id: FAM.ava, name: "Ava", going: null }],
+  comets: [{ id: FAM.ben, name: "Ben", going: null }],
   rangers: [
-    { id: FAM.ava, name: "Ava" },
-    { id: FAM.ben, name: "Ben" },
+    { id: FAM.ava, name: "Ava", going: null },
+    { id: FAM.ben, name: "Ben", going: null },
   ],
 };
 
