@@ -1,6 +1,7 @@
 # 0032. Places and the waitlist: a separate record, offers that run out when read
 
 - Status: Accepted (2026-12-23, 050 plan gate; takes effect when 050 merges)
+- Amended: 2026-12-30 (waitlist offers — auto-advance, timed offers, position-only visibility)
 - Date: 2026-12-23
 - Feature: specs/050-places-and-waitlist
 - Extends: [0016](0016-registration-links-and-sharing-child-data.md); related: [0009](0009-consent-records.md)
@@ -31,3 +32,11 @@
 
 - Automatic offers, reminders and "a place opened" alerts can be added later on the same records, with a job.
 - A forgotten line keeps a division closed to new families until the admin offers or removes; the Sign-ups page must make that visible.
+
+## Amendment (2026-12-30)
+
+**Decision:** product owner
+
+- When an offer is not taken up, the system advances to the next family in line automatically. The Org Admin can pause automatic advancement for the division or season, as the waitlist brief defines.
+- An offer lasts 24–168 hours (48 hours by default), not calendar days to end-of-day. An expiry job ends offers that are not accepted in time. The family receives a reminder email before expiry and an expiry email when the offer ends without acceptance.
+- A family sees only their own place in the line (position relative to themselves), never how many families are waiting or the full length of the queue.
