@@ -38,6 +38,16 @@ export const home = {
     /** Schedule (145): the start-time tile of an event with a new time, and of a cancelled one. */
     changedTile: "#FFF0D2",
     cancelledTile: "#EDF1F6",
+    /** Schedule (146): the Going / Not going bar. The chosen "Not going" half, and both halves once the event has started. */
+    notGoing: "#DDE4ED",
+    notGoingEdge: onboarding.color.muted,
+    locked: "#EDF1F6",
+    onLocked: "#334155",
+    lockedOther: onboarding.color.background,
+    onLockedOther: onboarding.color.subtle,
+    /** The bar's own lines, and the outline of the two halves in the sheet. */
+    barLine: "#CBD5E1",
+    segmentLine: onboarding.color.lineStrong,
     switchTrack: onboarding.color.line,
     shadow: "#0F172A",
   },
@@ -116,6 +126,11 @@ export const HOME_PAIRS: ReadonlyArray<{
   { fg: onboarding.color.text, bg: c.changedTile, use: "text" },
   { fg: onboarding.color.muted, bg: c.cancelledTile, use: "text" },
   { fg: onboarding.color.muted, bg: c.switchTrack, use: "text" },
+  { fg: onboarding.color.text, bg: c.notGoing, use: "text" },
+  { fg: c.notGoingEdge, bg: c.notGoing, use: "ui" },
+  { fg: c.onLocked, bg: c.locked, use: "text" },
+  { fg: c.onLockedOther, bg: c.lockedOther, use: "text" },
+  { fg: c.link, bg: onboarding.color.surface, use: "text" },
   // Schedule's month (148): a past day, the chosen day's number and icon, its outline, the one-child dot.
   { fg: c.control, bg: onboarding.color.surface, use: "text" },
   { fg: onboarding.color.onPrimary, bg: onboarding.color.primary, use: "text" },

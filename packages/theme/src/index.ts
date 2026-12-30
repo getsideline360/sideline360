@@ -43,7 +43,10 @@ export type ColorRole =
   | "emphasisWarning"
   // 145: the chosen one of several (Schedule's child key).
   | "chosen"
-  | "onChosen";
+  | "onChosen"
+  // 146: words on a Going / Not going bar that is locked: the answered half, and the other one.
+  | "onLocked"
+  | "onLockedMuted";
 export type SpaceStep = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl"; // none = 0
 /** `card` 22, `sheet` 28 (top corners), `bar` 34 (the floating tab bar). */
 export type RadiusStep = "none" | "sm" | "md" | "lg" | "card" | "sheet" | "bar" | "full";
@@ -218,6 +221,8 @@ export const light: Theme = {
     emphasisWarning: "#FFD078",
     chosen: home.color.chosen,
     onChosen: home.color.onChosen,
+    onLocked: home.color.onLocked,
+    onLockedMuted: home.color.onLockedOther,
   },
   font,
   type,
@@ -335,6 +340,8 @@ export const homeTheme: Theme = {
     emphasisWarning: home.color.changedOnNavy,
     chosen: home.color.chosen,
     onChosen: home.color.onChosen,
+    onLocked: home.color.onLocked,
+    onLockedMuted: home.color.onLockedOther,
   },
   font: {
     named: true,

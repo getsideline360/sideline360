@@ -7,6 +7,7 @@ export const LOCATION_MAX = 120;
 export const OPPONENT_MAX = 60;
 export const NOTES_MAX = 500;
 export const REASON_TEXT_MAX = 60;
+export const SET_ANSWERS_MAX = 20; // answers in one save (146); configured, not measured
 
 /** 24-hour "HH:MM", org-local wall time (ADR 0013 amendment). */
 export const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -61,13 +62,29 @@ export const FamilyEvent = ScheduleEvent.extend({
   team: z.strictObject({ id: Uuid, name: z.string() }),
   /** The event's org's today (ADR 0013): the banner is the events whose `date` equals it. */
   orgToday: IsoDate,
-  /** The caller's children on the team, by display name; at least one. */
-  children: z.array(z.strictObject({ id: Uuid, name: z.string() })).min(1),
+  /**
+   * The caller's children on the team, by display name; at least one. `going` (146): the family's answer for
+   * that child, `null` until a guardian answers.
+   */
+  children: z
+    .array(z.strictObject({ id: Uuid, name: z.string(), going: z.boolean().nullable() }))
+    .min(1),
   /** 017 (FR-008): the start and end instants, computed on the server from the org's wall times (ADR 0013); for the phone calendar. */
   startsAt: IsoDateTime,
   endsAt: IsoDateTime,
 });
 export type FamilyEvent = z.infer<typeof FamilyEvent>;
+
+/** `PUT /v1/family/events/:eventId/answers` (146). `startsAt` is the start the parent saw: a changed time refuses the save. */
+export const SetEventAnswers = z.strictObject({
+  // Postgres has no year 0000 and refuses very long text: refused here, not as a failed cast.
+  startsAt: IsoDateTime.max(40).refine((v) => !v.startsWith("0000")),
+  answers: z
+    .array(z.strictObject({ childId: Uuid, going: z.boolean() }))
+    .min(1)
+    .max(SET_ANSWERS_MAX),
+});
+export type SetEventAnswers = z.infer<typeof SetEventAnswers>;
 
 export const FamilyEventsResponse = z.object({
   items: z.array(FamilyEvent),

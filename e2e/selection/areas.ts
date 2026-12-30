@@ -249,6 +249,7 @@ export const RULES: Rule[] = [
     `${Q}/family.ts`,
     "packages/contracts/src/api/family.ts",
     `${MIG}/*_{74,75}_*.sql`,
+    `${MIG}/*_102_*.sql`, // 146: a family's Going / Not going answers, and the family events read that returns them
   ),
   // fees (013)
   ...rules(

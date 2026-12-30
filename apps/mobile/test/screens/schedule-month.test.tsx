@@ -182,6 +182,13 @@ describe("[US1 AS-4] [FR-004] a day", () => {
     expect(labelOf(r.byTestId(`schedule-month-row-${FAM_EV.f6}`))).toContain("Ava and Ben");
   });
 
+  it("[146] a day's rows have no Going / Not going bar: it is on the list only", async () => {
+    const r = await open();
+    await toMonth(r);
+    expect(monthRows(r).length).toBeGreaterThan(0);
+    expect(testIdsIn(r.view.container).filter((i) => i.startsWith("answer-bar-"))).toEqual([]);
+  });
+
   it("a day without events: 'Nothing on this day'", async () => {
     const r = await open();
     await toMonth(r);
@@ -274,7 +281,10 @@ describe("[148] marks on a day", () => {
     const third = famChildren017Three()[2] as { id: string };
     const [shared] = famEvents017().filter((e) => e.id === FAM_EV.f6);
     if (!shared) throw new Error("no event for both children");
-    const all = { ...shared, children: [...shared.children, { id: third.id, name: "Ben Okafor" }] };
+    const all = {
+      ...shared,
+      children: [...shared.children, { id: third.id, name: "Ben Okafor", going: null }],
+    };
     const events = famEvents017().map((e) => (e.id === FAM_EV.f6 ? all : e));
     const r = await open(famApi({ events, kids: famChildren017Three() }));
     await toMonth(r);

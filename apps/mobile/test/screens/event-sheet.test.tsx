@@ -28,7 +28,7 @@ const navy = { id: ID.navy, name: "3rd–4th Navy" };
 const navyEvent = (n: number, over = {}) => ({
   ...famEvent(n, "hawks", over),
   team: navy,
-  children: [{ id: FID.c1, name: "Leo" }],
+  children: [{ id: FID.c1, name: "Leo", going: null }],
 });
 
 async function open(

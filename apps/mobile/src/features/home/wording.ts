@@ -158,6 +158,18 @@ export const SCHEDULE_VIEW = {
   nothingInWeeks: "Nothing in the next 4 weeks",
 } as const;
 
+/** Going / Not going on Schedule's list (specs/146-going-not-going). */
+export const ANSWER = {
+  going: "Going",
+  notGoing: "Not going",
+  separately: "Answer separately",
+  answerFor: (names: string): string => `Answer for ${names}`,
+  forNames: (names: string): string => `for ${names}`,
+  opensSheet: "Opens each child's answer",
+  notSaved: "Not saved. Try again.",
+  done: "Done",
+} as const;
+
 /** "Add these to my phone's calendar" (specs/017-schedule-month US2, plan "Wording"). */
 export const CALENDAR = {
   link: "Add these to my phone's calendar",

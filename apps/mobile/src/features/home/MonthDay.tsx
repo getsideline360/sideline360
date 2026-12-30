@@ -59,6 +59,7 @@ export function MonthDay({
               event={e}
               marks={marks}
               slots={slots}
+              answers={false}
               rowRef={refFor(e)}
               testID={rowId(e)}
               onPress={() => onOpen(e)}

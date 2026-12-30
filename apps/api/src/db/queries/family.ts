@@ -1,4 +1,4 @@
-import type { FamilyEventsResponse, NeedsYouResponse } from "@sm/contracts";
+import type { FamilyEventsResponse, NeedsYouResponse, SetEventAnswers } from "@sm/contracts";
 import type { Tx } from "../pool.js";
 import { decodeCursor, encodeCursor, MICROS_FORMAT } from "./cursor.js";
 import { type EventRow, toEvent } from "./schedules.js";
@@ -10,7 +10,7 @@ import { type EventRow, toEvent } from "./schedules.js";
 interface FamilyRow extends EventRow {
   team_name: string;
   org_today: string;
-  children: { id: string; name: string }[];
+  children: { id: string; name: string; going: boolean | null }[];
   at_key: string;
   starts_at_iso: string;
   ends_at_iso: string;
@@ -52,6 +52,17 @@ export async function familyEvents(
     nextCursor:
       rows.length > q.limit && last ? encodeCursor({ t: last.at_key, id: last.id }) : null,
   };
+}
+
+/** 146: one call to `app.set_event_answers`, which checks everything and saves all the answers or none. */
+export async function setEventAnswers(
+  tx: Tx,
+  eventId: string,
+  body: SetEventAnswers,
+): Promise<void> {
+  await tx`
+    select app.set_event_answers(${eventId}::uuid, ${body.startsAt}::text::timestamptz,
+                                 ${JSON.stringify(body.answers)}::text::jsonb)`;
 }
 
 /**

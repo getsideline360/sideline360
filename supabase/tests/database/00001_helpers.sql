@@ -2747,7 +2747,9 @@ language sql immutable as $$
          -- feature 050 (ADR 0032)
          (66, 'app.season_waitlist'), (67, 'app.waitlist_entry'),
          -- feature 058
-         (68, 'app.terms_acceptance')
+         (68, 'app.terms_acceptance'),
+         -- feature 146
+         (69, 'app.event_answer')
 $$;
 
 truncate tests.matrix;
@@ -2913,6 +2915,14 @@ select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role
   from (select distinct persona from tests.matrix) p
   cross join tests.matrix_tables() t
  where t.ord = 68;
+
+-- 146 (column 69 = app.event_answer): SELECT is granted and RLS limits it to the caller's own children. The seeded world holds no
+-- answer, so every persona with a session counts 0 (137 proves who reads which row once rows exist).
+insert into tests.matrix (persona, tbl, op, expect)
+select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role', 'sm_operator', 'api_service') then '42501' else '0' end
+  from (select distinct persona from tests.matrix) p
+  cross join tests.matrix_tables() t
+ where t.ord = 69;
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
 -- 42501, except the dispatcher's rights for api_service: update+delete on push_outbox, delete on push_registration.
