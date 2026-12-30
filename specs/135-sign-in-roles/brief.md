@@ -11,12 +11,12 @@ Today sign-in already offers an email code, and Apple or Google when the build c
 ## Done when
 
 - A1. Sign-in still offers the email code, and Apple or Google when that build can show them. Create account’s push switch still starts off. SMS and push stay off until the person opts in (`POST /v1/consent`).
-- A2. `/join/:slug` is the canonical join link. It loads public branding and themes the signed-out screens with tokens 1.5.0 and `buildOrgTheme()`. Existing `/r` links keep working: the app still reads the code from the fragment and lands on the same sign-up screen as today. Family search is unchanged. Once a join link has been shared, the club slug must not change. The user’s Light/Dark choice wins. Club colours are accents only. Logos are PNG at @2x/@3x.
+- A2. `/join/:slug#code` is the canonical join link. The sign-up code rides in the fragment, as `/r` does today, and the code does the joining for every club. The slug is in the path only. Branding loads only when the club is approved and Public; otherwise `GET /v1/public/orgs/:slug/branding` returns 404 and the phone keeps the plain Sideline look and still opens the same sign-up screen with the fragment code. When branding returns 200, signed-out screens theme from it with tokens 1.5.0 and `buildOrgTheme()`. Existing `/r` links keep working. Family search is unchanged. Once a join link has been shared, the club slug must not change. The user’s Light/Dark choice wins. Club colours are accents only. Logos are PNG at @2x/@3x when a URL is present.
 - A3. After sign-in, a Parent lands on Home until a For You brief exists. Other roles land on that role’s first tab. The profile menu lists only roles from `GET /v1/me/workspaces`, for the current club only. Each role shows the stored label from the API, with no special case on the phone. League Admin stays off the pilot switcher.
 - A4. Role tab shells: Parent keeps Home, Schedule, Chat, Family. Coach: For You, Schedule, Chat, Game Day, Team. Team Manager: For You, Schedule, Chat, Volunteers, Team. Org Admin: Overview, Registrations, Teams, Comms, More. Screens those tabs do not yet have show a real empty or unavailable state, never TODO.
 - A5. A deep link calls `POST /v1/me/deep-links/resolve` before any target data is shown. If the user holds the role, the app switches and shows a toast. Otherwise it shows Permission-Denied and Back to Home. A deep link into a club the caller is not in returns 404. A caller who is in the club but does not hold the role returns 403.
 - A6. Permission-Denied uses HTTP 403 `{ "error": { "code": "forbidden", "message": "You don't have access to this page." } }`. `not_managing` and `not_admin` use the same screen. The screen shows no child, team, or club data. The 403 body is the same for every resource id. The 404 body is the same for every resource id.
-- A7. A non-member who opens a join link sees the club’s public page or sign-up. Public branding never creates or implies membership.
+- A7. A non-member who opens a join link lands on the existing sign-up screen (the same screen `/r` uses), themed when the club is Public and branding returns 200. Public branding never creates or implies membership.
 
 ## Out of scope
 
@@ -34,12 +34,7 @@ Today sign-in already offers an email code, and Apple or Google when the build c
   - `GET /v1/me/workspaces` returns only the caller’s own memberships and roles.
   - `POST /v1/me/deep-links/resolve` reveals nothing to a non-member beyond public branding. A deep link into a club the caller isn’t in returns 404. A caller in the club without the role returns 403.
   - The resolve body may include `currentRole` and `currentOrganizationId` from the phone. The server ignores those fields for access and decides only from the caller’s stored memberships.
-- **Dependencies, in order:**
-  1. brief 136 / #40 (org foundation, BE-1)
-  2. brief 137 / #41 (clubs and roles, BE-3)
-  3. brief 138 / #42 (child-data access, BE-31 foundation, related to BE-16)
-  4. #71 (spec 168, branch `168-member-club-landing`) for the branding, workspaces and deep-link endpoints
-  5. #66 for tokens, which in turn builds on #62
+- **Build order:** spec **136** / #40 → spec **137** / #41 → spec **168** / #71 → brief **135** (this brief), with #66 for design tokens (#66 builds on #62). Spec **138** is related child-data foundation but is not in this phone sequence.
 - **Backend mapping (Backend Dev):**
   - BE-2 (derived branding and the public join link): spec 136 stores the slug and branding. Spec 137 returns stored branding with `derived: null`. Spec 168 adds `GET /v1/public/orgs/:slug/branding` and branding on a join resolve. No brief exists yet for derived themes, admin branding edits or logo upload.
   - BE-16 (pagination, permission errors, family profiles, notifications): spec 137 adds `forbidden`. Spec 168 uses it for resolve: 403 for a member without the role, 404 otherwise. No brief exists yet for shared pagination, Family Profile routes or notifications.
@@ -47,12 +42,13 @@ Today sign-in already offers an email code, and Apple or Google when the build c
   - `/r` handling in 168 matches 135. The stored `team_manager` label string `Team Manager` is data owned by spec **136** / #40 (BE-1); this brief does not change it.
 - **If endpoints slip:** flag it to the Business Manager early.
 - **Screens:** join route; profile menu role list on Account; Permission-Denied; role tab shells. Reuse `Screen`, `Text`, `Button`, `Row`, `ListCard`, `EmptyState`, `Sheet`, `TabBar`, `Avatar`.
-- **Links:** `parseIncomingUrl` gains `/join/:slug`. `/r` keeps today’s handling: the app reads the code from the fragment and lands on the same sign-up screen. Existing invite links stay. Family search is unchanged.
+- **Theme:** one mapper, `orgBrandColorsForTheme`, feeds `buildOrgTheme()`. Signed-out join uses `colors.primary` and `colors.accent` from public branding (spec 168); signed-in screens use `brand_primary_hex` and `brand_secondary_hex` from spec 137 workspaces. Accent is the secondary colour. Both API shapes stay; only the mapper is shared.
+- **Links:** `parseIncomingUrl` handles `/join/:slug` and reads `#code` from the fragment. Opening the link also needs `/join` in the Apple association file (`apps/api/src/links/aasa.ts`), Android intent filters (`apps/mobile/app.config.ts`), and a `/join` route in `apps/api/src/routes/links.ts`. That is a small API change plus a new app build; builds already installed will not open `/join` links. `/r` keeps today’s handling. Existing invite links stay. Family search is unchanged.
 - **New, named here:** `Toast.tsx` for the role-switch toast (no toast control exists; `Banner` is inline). Join and Permission-Denied routes.
 
 ## Plan
 
-**Approach.** Keep today’s email, Apple, and Google sign-in. Theme `/join/:slug` from public branding after #34’s tokens. Drive the profile menu and tabs from `GET /v1/me/workspaces` for the current club. Resolve deep links before fetch. Not built: payments, web, Owner screens, mock data, `packages/api-client`, multi-club switching.
+**Approach.** Keep today’s email, Apple, and Google sign-in. Theme the sign-up screen on `/join/:slug#code` from public branding when the club is Public; use `orgBrandColorsForTheme` after #66’s tokens. Drive the profile menu and tabs from `GET /v1/me/workspaces` for the current club. Resolve deep links before fetch. Not built: payments, web, Owner screens, mock data, `packages/api-client`, multi-club switching.
 
 **Interfaces.** `apps/mobile/src/api/client.ts` gains `publicOrgBranding(slug)`, `myWorkspaces()`, `resolveDeepLink(body)`. Workspaces uses the response body from spec **137** (`app.my_workspaces()`). Switcher keys: `parent`, `coach`, `team_manager`, `org_admin`. If several roles qualify: `coach`, `team_manager`, `parent`, `org_admin`. Permission-Denied: `EmptyState` with Back to Home. No target fetch on 403 or 404. When resolve returns `needsRoleSwitch: true`, the phone switches role and shows a toast; wording stays in this brief, not in the API.
 
@@ -66,29 +62,35 @@ Brief 135 and spec **168** use the same request and response. The API does not r
 
 `DeepLinkResolveResponse` is one of:
 
-- `{ kind: "public", branding: PublicOrgBranding }` — only for `targetType: "join"` when the club is published and approved.
-- `{ kind: "member", organizationId, teamId: uuid | null, activeRole, needsRoleSwitch, targetType }` — only when the caller is in that club and holds a role that can open the target. `activeRole` is a role the caller holds, read from stored memberships or from parent family access. `needsRoleSwitch` is decided from that held access and the role the target needs.
+- `{ kind: "public", branding: PublicOrgBranding }` — only for `targetType: "join"` when the caller is not a member and the club is approved and Public.
+- `{ kind: "member", organizationId, teamId: uuid | null, activeRole, needsRoleSwitch, targetType }` — when the caller is in that club and holds a role that can open the target. `activeRole` is a role the caller holds, read from stored memberships or from parent family access. `needsRoleSwitch` is decided from that held access and the role the target needs. A member resolving `join` for their own club gets `kind: "member"` pointed at home, not public branding.
 
-`PublicOrgBranding`: `{ slug, name, logoUrl: string | null, colors: { primary: string | null, accent: string | null } }`. Hex colours when set. No other key.
+`PublicOrgBranding`: `{ slug, name, logoUrl: string | null, colors: { primary: string | null, accent: string | null } }`. Hex colours when set. No other key. `colors.accent` is the club secondary colour. `logoUrl` stays null until a storage brief resolves `logo_path`.
 
-A non-member calling resolve for `join` learns the same public branding as `GET /v1/public/orgs/:slug/branding`, and nothing more. A non-member calling resolve for any other target gets 404. A caller in the club without the needed role gets 403. Resolve does not create a membership.
+Whether the club is approved and Public decides only whether a **non-member** receives public branding on `join` or from the branding route. A member of a private or not-yet-approved club resolves member targets for that club normally; unpublished or non-Public does not force 404 for every target for members.
+
+The role check runs before resource lookup. A member in the club who does not hold the role the target needs gets 403 `forbidden` for every `resourceId`, real or unknown.
+
+A `resourceId` that belongs to another club, sent together with the caller's own `organizationId` or slug, returns 404 `not_found`, the same as a missing resource.
+
+A non-member calling resolve for `join` on an approved Public club learns the same public branding as `GET /v1/public/orgs/:slug/branding`, and nothing more. A non-member calling resolve for any other target gets 404. A caller in the club without the needed role gets 403. Resolve does not create a membership.
 
 A caller is in the club when they hold an active `app.membership` there, or parent family access: an active guardianship and an active registration in that club, the same parent access spec 137 lists on workspaces.
 
 **Rules.** I and V: only held roles; a chosen view never grants access; two-club fixtures; a non-member learns no more than public branding. II: no child data on denied or join screens. VI: no minor accounts. VII: SMS and push stay off until opt-in. XI: 44 pt targets, Light and Dark contrast, screen-reader labels. XIII: phone first.
 
-**Tests first** (separate agent): held-role list only; League Admin hidden; Team Manager label; deep link with and without the role; resolve before target fetch; 403 shows no child, team, or club data; unknown slug 404; branding has no member counts; workspaces omit other people’s memberships; deep link into a club the caller isn’t in returns 404; in the club without the role returns 403; 403 bodies are identical across resource ids; 404 bodies are identical across resource ids; the phone sending an incorrect role does not change access; `/r` still opens the same sign-up screen; Family search unchanged; consent defaults stay off; Light/Dark from the user’s choice; non-member join creates no membership.
+**Tests first** (separate agent; phone behaviour only — API status and body rules are spec **168**’s tests): held-role list only; League Admin hidden; role labels from the API; deep link with and without the role on the phone; resolve before target fetch; Permission-Denied shows no child, team, or club data; join link reads `#code` from the fragment and opens the sign-up screen; branding 200 themes the sign-up screen; branding 404 keeps the plain Sideline look and still opens sign-up with the fragment code; `/r` still opens the same sign-up screen; `orgBrandColorsForTheme` maps public and workspace shapes; the phone sending an incorrect role does not change access; workspaces UI lists only the caller’s roles for the current club; Family search unchanged; consent defaults stay off; Light/Dark from the user’s choice; non-member join creates no membership on the phone.
 
 **Unmeasured.** Phone flows and a real join link: this machine has no simulator.
 
-## Decided (BM decision, 2026-12-29)
+## Decided
 
-4. `/join/:slug` is the canonical join link. Existing `/r` links keep working: the app still handles `/r` as it does now and lands on the same sign-up screen. Family search is unchanged. Once a join link has been shared, the club slug must not change.
-5. A non-member who opens a join link sees the club’s public page or sign-up. Public branding never creates or implies membership.
-6. The role switch covers the current club only. Multi-club switching stays in MOB-17.
-7. Parents land on Home until a For You brief exists. UX can change this.
-8. Role labels on screen match the stored label from the API; the key for Team Manager stays `team_manager`. The label string change to `Team Manager` is in spec **136** / #40.
-9. No mock layer. Mobile waits for the real endpoints.
+1. Canonical join link is `/join/:slug#code`. The fragment code does the joining for every club, as `/r` does today. Existing `/r` links keep working. Family search is unchanged. Once a join link has been shared, the club slug must not change.
+2. Branding shows only when the club is approved and Public. On branding 404 the phone keeps the plain Sideline look and still opens the existing sign-up screen with the fragment code. Public branding never creates or implies membership.
+3. The role switch covers the current club only. Multi-club switching stays in MOB-17.
+4. Parents land on Home until a For You brief exists. UX can change this.
+5. Role labels on screen match the stored label from the API; the key for Team Manager stays `team_manager`. The label string change to `Team Manager` is in spec **136** / #40.
+6. No mock layer. Mobile waits for the real endpoints.
 
 ---
 
@@ -97,10 +99,11 @@ A caller is in the club when they hold an active `app.membership` there, or pare
 ## Work log
 
 - [x] Brief only. No app code. This is a new file on main: `specs/135-sign-in-roles/brief.md` is not on `main`. This branch adds that brief for card #35.
-- [x] Open questions replaced with BM decisions, 2026-12-29. Remaining CTO items listed above.
+- [x] Open questions replaced with product-owner decisions, 2026-12-29.
 - [x] Review pass: `/r` handling, resolve-body ignore rule, 404/403 bodies, named dependencies.
 - [x] Backend mapping: BE-2, BE-16 and BE-25 named against spec 168.
 - [x] Owner answers (2026-12-29): `/join/:slug` confirmed; resolve contract aligned with spec 168; `team_manager` label depends on spec 136.
+- [x] Third review (2026-12-30): `/join/:slug#code`, link plumbing, colour mapper, sign-up screen named, phone-only tests, build order, resolve rules shared with 168.
 
 ### Changed after approval
 
