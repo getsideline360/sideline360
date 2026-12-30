@@ -67,6 +67,9 @@ navy bar, Anton heading, white boxes on a pale page. Every field, rule, message 
 
 - 2026-12-30: the invite form shows "Relationship to the child" as a visible label above the card, as drawn. Before,
   it was only the group's spoken name.
+- 2026-12-30: one new shared file, `FieldError.tsx` (`apps/mobile/src/ui`): the red mistake line under a field.
+  The brief said the message gains an icon but did not name a file. It is new because `TextField`, `DateField` and
+  `AlertText` each drew that line themselves; one file now draws it for all three, so the icon is added once.
 - 2026-12-30: the icon-and-bold field mistake and the thicker red edge apply to every new-look screen that uses the
   shared fields (the look is detected, not passed per page), not only these two.
 
