@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "./context.js";
 import type { AppDeps } from "./deps.js";
 import { auth } from "./middleware/auth.js";
+import { cors } from "./middleware/cors.js";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
 import { requestLogger } from "./middleware/logging.js";
 import { profileGate } from "./middleware/profile-gate.js";
@@ -47,6 +48,7 @@ import { waiverRoutes } from "./routes/waivers.js";
  */
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+  app.use("*", cors(deps.config.webOrigins));
   app.use("*", requestId());
   app.use("*", requestLogger({ write: deps.logWrite, level: deps.config.logLevel }));
   app.onError(errorHandler);
