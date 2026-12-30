@@ -24,10 +24,10 @@ These are the later implementation checks. This brief does not do them.
 - A3. Installment consent uses the same text on Set 31 rev 1.4.1 screens c02, c03, c04, and c17. The checkbox reads "I authorize {club_name} to charge this card automatically for installment 2 of {installment_2_amount} on {installment_2_date} (30 days later). Installment 2 covers the registration balance only." The helper reads "Required for the 2-installment plan." When the box is unchecked on c04, the error reads "Check this box to use the 2-installment plan, or choose Pay in full." `{club_name}`, `{installment_2_amount}`, and `{installment_2_date}` are filled from server-provided values. The consent control starts unchecked. Missing consent returns 422 `off_session_consent_required`. A stale consent version or time returns 409 `off_session_consent_changed`. Neither error creates a payment. Full payment saves no card.
 - A4. Installments (c02–c04, c17) show "The card processing fee ({fee_rate} per charge) comes out of the club's payout." `{fee_rate}` is filled from a server-provided value. Under Pay, the text is "Card processing fees are not refunded."
 - A5. The US-card check from 102a runs at installment 1. Installment 2 reuses the saved, already-checked card and never re-collects a card. A replacement card is collected with the 102a path and checked before it is saved.
-- A6. Automatic off-session charges are waiting on counsel. A server gate, off by default, controls saving a card for later charge and charging installment 2 off-session. While the gate is off, an installment checkout is refused, no card is saved for a later charge, and an attempt to turn the gate on is refused. This brief states no legal conclusion.
+- A6. **Decision: product owner, 2026-12-29, confirmed by the CTO.** Automatic off-session charges are waiting on counsel. A server gate, off by default, controls saving a card for later charge and charging installment 2 off-session. While the gate is off, an installment checkout is refused, no card is saved for a later charge, and an attempt to turn the gate on is refused. This brief states no legal conclusion.
 - A7. When the gate is cleared, installment 2 is charged automatically at day 30, then retried on days +1, +3, and +5. Before each attempt, the server reconciles with Stripe and reuses the same PaymentIntent. A permanent card decline stops automatic retries at once and sends a signed-in pay link. If the bank requires authentication, automatic charges pause and the paying guardian gets a signed-in link to complete the same PaymentIntent. After the last failure, only the Org Admin is alerted and the child stays on the roster. A succeeded installment 2 is never charged again. This supersedes `docs/registration-plan.md` decision 3 for this flow.
 - A8. Any active linked guardian of the child may pay a remaining balance or a failed installment. A co-guardian cannot see the other adult's saved card or receipts. A caller who is not a guardian gets 404 `not_found`.
-- A9. The "your child is registered" confirmation goes to all linked guardians of that child. The payment receipt goes only to the guardian who paid. These are two separate messages, not one combined message. Custody restrictions still limit what a restricted guardian receives. In a multi-child checkout, this applies per child. Failed-installment mail goes to the paying guardian. After the last retry, only the Org Admin is alerted.
+- A9. **Decision: product owner, 2026-12-29, confirmed by the CTO.** The "your child is registered" confirmation goes to all linked guardians of that child. The payment receipt goes only to the guardian who paid. These are two separate messages, not one combined message. Custody restrictions still limit what a restricted guardian receives. In a multi-child checkout, this applies per child. Failed-installment mail goes to the paying guardian. After the last retry, only the Org Admin is alerted.
 - A10. After approval: tests first by a separate agent, then the build, a security review, and one full `scripts/verify`.
 
 ## Out of scope
@@ -60,14 +60,14 @@ Set 31 rev 1.4.1. Placeholders fill from server-provided values. Mockup text aft
 
 ## Recorded rules
 
-1. **Recorded before Dec 29, 2026.** Each installment is its own direct charge, and each carries the agreed application fee. ADR 0024 is amended accordingly in a separate owner-approved ADR change. The gateway unit test that asserts no application fee, and the admin wording that says the app takes nothing, change with that amendment.
-2. **Recorded Dec 29, 2026.** Installment 2 is charged automatically at day 30, then retried on days +1, +3, and +5. After the last failure, only the Org Admin is alerted and the child stays on the roster. Automatic off-session charges stay behind the counsel gate in A6 until that gate is cleared.
+1. **Recorded before Dec 29, 2026. Decision: product owner (via the business manager), before Dec 29, 2026.** Each installment is its own direct charge, and each carries the agreed application fee. ADR 0024 is amended accordingly in a separate owner-approved ADR change. The gateway unit test that asserts no application fee, and the admin wording that says the app takes nothing, change with that amendment.
+2. **Recorded Dec 29, 2026. Decision: product owner (via the business manager), 2026-12-29.** Installment 2 is charged automatically at day 30, then retried on days +1, +3, and +5. After the last failure, only the Org Admin is alerted and the child stays on the roster. **Decision: product owner, 2026-12-29, confirmed by the CTO.** Automatic off-session charges stay behind the counsel gate in A6 until that gate is cleared.
 
 ## Plan
 
 **Approach.** Reuse 102a checkout. Split the registration total into two equal parts, leftover cent on the first. Save the card on the club's connected account only after consent, and only when the counsel gate is on.
 
-**Counsel gate.** Default off, the same way 102a A9 gates fee pass-through. While off, no automatic off-session charge runs. This brief states no legal conclusion.
+**Counsel gate.** **Decision: product owner, 2026-12-29, confirmed by the CTO.** Default off, the same way 102a A9 gates fee pass-through. While off, no automatic off-session charge runs. This brief states no legal conclusion.
 
 **Installment 2.** When the gate is cleared, the scheduler charges the saved, already-checked card. It never re-collects. One open PaymentIntent per installment.
 
@@ -77,7 +77,7 @@ Set 31 rev 1.4.1. Placeholders fill from server-provided values. Mockup text aft
 
 - **I.** Installment and consent tables are club-scoped, RLS on, two clubs in fixtures.
 - **IV.** Consent, installment charges, and installment cancel write audit entries.
-- **V.** Every active linked guardian may pay. The "your child is registered" confirmation goes to all linked guardians of that child. The payment receipt goes only to the guardian who paid. These are two separate messages, not one combined message. Custody restrictions still limit what a restricted guardian receives.
+- **V.** **Decision: product owner, 2026-12-29, confirmed by the CTO.** Every active linked guardian may pay. The "your child is registered" confirmation goes to all linked guardians of that child. The payment receipt goes only to the guardian who paid. These are two separate messages, not one combined message. Custody restrictions still limit what a restricted guardian receives.
 - **VII.** Saving a card stores the wording version, time, and adult.
 - **VIII.** Card entry stays in Stripe's components. The club remains merchant of record.
 - **IX.** Stripe still receives no child data. The ADR 0024 amendment lists the saved-card fields before this build.
