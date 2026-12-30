@@ -6,7 +6,9 @@
 
 **This branch:** brief only. No application code, no migration, no tests. The owner approves this brief before any build.
 
-**Depends on:** spec 102a (pull request #65) merged, and spec 185 (card #85, pull request #87) merged.
+**Depends on:** specs 136, 137, and 139, already on `main`; spec 185 (card #85, pull request #87) merged; and spec 102a (pull request #65) merged.
+
+**Build order:** 136 → 137 → 139 → 185 → 102a → 146a → 164 → 184.
 
 **Build gate:** Building starts only when this brief is approved and every dependency above is merged.
 
@@ -14,7 +16,7 @@
 
 Spec 050 already stores a season waitlist (`app.season_waitlist`, `app.waitlist_entry`, migrations 95–97, ADR 0032). Families can join a full division from `JoinWaitlist`, and an admin can offer a place. Staging has zero rows in `app.waitlist_entry`. Nobody is on that line.
 
-This brief hides the old waitlist for the pilot. A full division uses the checkout result from 102a: status `full` and `clubEmail`. The new waitlist (spec 184) starts empty. No old entry is carried over or migrated.
+This brief hides the old waitlist during the pilot, while the new waitlist is off. A full division uses the checkout result from 102a: status `full` and `clubEmail`. Brief 185 says a season cannot open without a contact email. A season that is already open may still have a null email. The new waitlist (spec 184) starts empty. No old entry is carried over or migrated. The new waitlist switch is per club, off by default. It lives on the club record. An Org Admin of that club turns it on or off. Tests cover both positions. Jason Anderson (owner), 2026-12-30. This hide stays in place for the pilot while that switch is off.
 
 ## Done when
 
@@ -23,7 +25,7 @@ These are the later implementation checks. This brief does not do them.
 - A1. Family screens and routes that join the spec 050 waitlist are hidden. `POST /v1/registration-links/waitlist` refuses a new join. `JoinWaitlist` is not shown.
 - A2. Family waitlist status, position, leave, and offer-accept screens for the old line are hidden. There is no live row to show.
 - A3. The old admin waitlist line, offer, take-back, and remove controls are hidden for the pilot. Spec 184 brings the new admin queue.
-- A4. A full division does not offer the old waitlist. Checkout follows 102a: the full child has status `full` and `clubEmail`. The apps word the contact message. When `clubEmail` is null, the apps show a generic contact-the-club message and no address.
+- A4. A full division does not offer the old waitlist. The hide applies during the pilot, while the new waitlist is off. Checkout follows 102a: the full child has status `full` and `clubEmail`. The apps word the contact message. When `clubEmail` is null, the apps show a generic contact-the-club message and no address. Brief 185 says a season cannot open without a contact email.
 - A5. Existing `app.season_waitlist` and `app.waitlist_entry` tables stay. This brief writes no waitlist row, deletes no row, and copies no row onto a new line.
 - A6. The new waitlist starts empty. This brief does not carry over, re-queue, or notify anyone from the old waitlist.
 - A7. After approval: tests first by a separate agent, then the build, a security review, and one full `scripts/verify`.
@@ -51,7 +53,7 @@ When built, after approval:
 
 **Approach.** Hide the old waitlist for the pilot. Do not keep offer acceptance or the admin line: those existed for live rows, and staging has none. Capacity for a full division stays with 102a and ADR 0032. The new waitlist starts empty.
 
-**Pilot.** `POST /v1/registration-links/waitlist` refuses a new join. Family and admin screens for the old line are not shown. Checkout returns status `full` and `clubEmail` as 102a. The apps word the message.
+**Pilot.** The old waitlist is hidden during the pilot, while the new waitlist is off. `POST /v1/registration-links/waitlist` refuses a new join. Family and admin screens for the old line are not shown. Checkout returns status `full` and `clubEmail` as 102a. The apps word the message. Spec 184 uses the same hide: the old join stays hidden during the pilot while the new waitlist is off.
 
 **What this plan chooses not to build.** No carry-over. No cutover notice. No offer acceptance for an old running offer. No admin view of an empty old line. No second waitlist table.
 
