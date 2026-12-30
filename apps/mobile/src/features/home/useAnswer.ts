@@ -1,3 +1,4 @@
+import type { ChatEventAnswers } from "@sm/contracts";
 import {
   type InfiniteData,
   type QueryClient,
@@ -7,8 +8,15 @@ import {
 import { useSyncExternalStore } from "react";
 import { announce } from "@/a11y/announce";
 import { queryKeys } from "@/api/keys";
-import { type FamilyEventsResponse, setEventAnswers } from "./familyApi";
-import { ANSWER } from "./wording";
+import { type FamilyEvent, type FamilyEventsResponse, setEventAnswers } from "./familyApi";
+import { ANSWER, type cardName } from "./wording";
+
+/**
+ * What the Going / Not going bar and sheet read of an event: a `FamilyEvent`, or a chat card's event with the name the
+ * card gives it (157).
+ */
+export type AnswerEvent = Pick<FamilyEvent, "id" | "startsAt" | "date" | "startTime" | "children"> &
+  (Parameters<typeof cardName>[0] | { name: string });
 
 export type ChildAnswer = { childId: string; going: boolean };
 type Tap = { startsAt: string; answers: ChildAnswer[] };
@@ -16,7 +24,7 @@ type Pages = InfiniteData<FamilyEventsResponse>;
 type Values = ReadonlyMap<string, boolean | null>;
 
 /** Every answer save, so the last one to finish knows it is the last. */
-const SAVES = ["family", "answers"] as const;
+export const ANSWER_SAVES = ["family", "answers"] as const;
 
 /**
  * The events whose last save didn't happen, until their next tap. Outside the rows, because an event whose day moved
@@ -60,15 +68,38 @@ function batchesOf(client: QueryClient): Map<string, Batch> {
   return all;
 }
 
-const cached = (client: QueryClient, eventId: string): Values =>
-  new Map(
+type Children = FamilyEvent["children"];
+
+/** The answers on screen for an event, from Schedule's list and the chat rooms' cards; the one read last wins. */
+function cached(client: QueryClient, eventId: string): Values {
+  const sources: { at: number; children: Children }[] = [];
+  const add = (key: readonly unknown[], children: Children | undefined) => {
+    if (children) sources.push({ at: client.getQueryState(key)?.dataUpdatedAt ?? 0, children });
+  };
+  add(
+    queryKeys.familyEvents,
     client
       .getQueryData<Pages>(queryKeys.familyEvents)
       ?.pages.flatMap((p) => p.items)
-      .find((e) => e.id === eventId)
-      ?.children.map((c) => [c.id, c.going]),
+      .find((e) => e.id === eventId)?.children,
   );
+  for (const [key, data] of client.getQueriesData<ChatEventAnswers>({
+    queryKey: queryKeys.chatEventAnswersAll,
+  }))
+    add(key, data?.items.find((e) => e.eventId === eventId)?.children);
+  sources.sort((a, b) => a.at - b.at);
+  return new Map(sources.flatMap((x) => x.children.map((c) => [c.id, c.going] as const)));
+}
 
+const answered = (children: Children, values: Values): Children =>
+  children.map((c) => {
+    const going = values.get(c.id);
+    return going === undefined ? c : { ...c, going };
+  });
+
+const goingIn = (children: Children): number => children.filter((c) => c.going === true).length;
+
+/** Puts `values` on screen: Schedule's list, and the chat cards with their count. */
 function write(client: QueryClient, eventId: string, values: Values): void {
   client.setQueryData<Pages>(queryKeys.familyEvents, (old) =>
     old
@@ -77,25 +108,30 @@ function write(client: QueryClient, eventId: string, values: Values): void {
           pages: old.pages.map((p) => ({
             ...p,
             items: p.items.map((e) =>
-              e.id !== eventId
-                ? e
-                : {
-                    ...e,
-                    children: e.children.map((c) => {
-                      const going = values.get(c.id);
-                      return going === undefined ? c : { ...c, going };
-                    }),
-                  },
+              e.id !== eventId ? e : { ...e, children: answered(e.children, values) },
             ),
           })),
         }
       : old,
   );
+  client.setQueriesData<ChatEventAnswers>({ queryKey: queryKeys.chatEventAnswersAll }, (old) =>
+    old?.items.some((e) => e.eventId === eventId)
+      ? {
+          items: old.items.map((e) => {
+            if (e.eventId !== eventId) return e;
+            const children = answered(e.children, values);
+            const going = Math.max(0, e.going + goingIn(children) - goingIn(e.children));
+            return { ...e, children, going };
+          }),
+        }
+      : undefined,
+  );
 }
 
 /**
  * Saving Going / Not going for one event (146). A tap shows at once; one event's taps are sent in order; a tap that
- * doesn't save puts the last saved answer back and sets `failed`; the list is read again when nothing is left to send.
+ * doesn't save puts the last saved answer back and sets `failed`; the list and the chat cards are read again when nothing
+ * is left to send.
  */
 export function useAnswer(
   eventId: string,
@@ -104,7 +140,7 @@ export function useAnswer(
   const client = useQueryClient();
   const failed = useSyncExternalStore(subscribe, () => unsaved.get(client)?.has(eventId) ?? false);
   const { mutate } = useMutation({
-    mutationKey: SAVES,
+    mutationKey: ANSWER_SAVES,
     scope: { id: `answer-${eventId}` },
     // Online only: with no connection the save fails and says so, rather than waiting unseen.
     networkMode: "always",
@@ -127,7 +163,10 @@ export function useAnswer(
         batch.latest.set(a.childId, n);
       }
       markUnsaved(client, eventId, false);
-      await client.cancelQueries({ queryKey: queryKeys.familyEvents });
+      await Promise.all([
+        client.cancelQueries({ queryKey: queryKeys.familyEvents }),
+        client.cancelQueries({ queryKey: queryKeys.chatEventAnswersAll }),
+      ]);
       write(client, eventId, new Map(tap.answers.map((a) => [a.childId, a.going])));
       return { batch, n };
     },
@@ -153,8 +192,10 @@ export function useAnswer(
         if (context.batch.pending === 0) batchesOf(client).delete(eventId);
       }
       // Not while another save is out: a read now could put an older answer back over it.
-      if (client.isMutating({ mutationKey: SAVES }) === 1)
+      if (client.isMutating({ mutationKey: ANSWER_SAVES }) === 1) {
         void client.invalidateQueries({ queryKey: queryKeys.familyEvents });
+        void client.invalidateQueries({ queryKey: queryKeys.chatEventAnswersAll });
+      }
     },
   });
   return { answer: (answers) => mutate({ startsAt, answers }), failed };

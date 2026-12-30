@@ -374,6 +374,35 @@ export const ChatEventPosts = z.object({
   total: z.number().int().min(0),
 });
 export type ChatEventPosts = z.infer<typeof ChatEventPosts>;
+
+/** The most events one read of the cards' answers takes (157; configured, not measured). */
+export const CHAT_EVENT_ANSWERS_MAX = 50;
+/** `eventIds`: 1 to 50 ids, comma-separated. */
+export const ChatEventAnswersQuery = z.object({
+  eventIds: z
+    .string()
+    .transform((s) => s.split(","))
+    .pipe(z.array(Uuid).min(1).max(CHAT_EVENT_ANSWERS_MAX)),
+});
+/**
+ * Going / Not going for the events on a room's cards (157). `going`: how many children on the team are going, a number
+ * only; `barPostId`: the one post whose card carries the bar; `children`: the caller's own children on the team, never
+ * anyone else's. An event that is cancelled, ended or not this room's has no item.
+ */
+export const ChatEventAnswers = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      eventId: Uuid,
+      startsAt: IsoDateTime,
+      going: z.number().int().nonnegative(),
+      barPostId: Uuid,
+      children: z.array(
+        z.strictObject({ id: Uuid, name: z.string(), going: z.boolean().nullable() }),
+      ),
+    }),
+  ),
+});
+export type ChatEventAnswers = z.infer<typeof ChatEventAnswers>;
 export const ChatPostParams = z.object({ postId: Uuid });
 export const ChatReactionParams = z.object({ postId: Uuid, emoji: ChatEmoji });
 export const ChatReportParams = z.object({ orgId: Uuid, reportId: Uuid });

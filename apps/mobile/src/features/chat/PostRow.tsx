@@ -3,13 +3,15 @@ import { chatTagLabel, postA11yLabel, textSegments, timeLabel } from "@sm/domain
 import { home } from "@sm/theme";
 import { Fragment, type ReactNode, useMemo, useRef } from "react";
 import { Linking, PanResponder, View } from "react-native";
+import { AnswerBar, type SheetHost } from "@/features/home/AnswerBar";
 import { Icon, makeStyles, Tappable, Text } from "@/ui";
 import { EventCard, EventGone, useEnding } from "./EventCardView";
-import { type CardEvent, cardSpoken } from "./eventCard";
+import { answerEvent, type CardEvent, cardSpoken, isFull } from "./eventCard";
 import type { PostActions } from "./postActions";
 import { QuoteBlock } from "./QuoteBlock";
 import { ReactionChips } from "./ReactionChips";
 import { RoleTag } from "./RoleTag";
+import type { EventAnswer } from "./useEventAnswers";
 import type { TeamKid } from "./useTeamKids";
 import { COMPOSER, EVENT_CARD, MENU, ROOM } from "./wording";
 
@@ -54,6 +56,19 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.color.chosen,
   },
   wide: { alignSelf: "stretch" as const },
+  // 157: with the bar, the message's card is drawn in two parts, so the bar is outside what a screen reader reads as one.
+  bubbleOpen: { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  barBox: {
+    alignSelf: "stretch" as const,
+    borderWidth: t.size.hairline,
+    borderTopWidth: 0,
+    borderColor: home.color.cardLine,
+    borderBottomLeftRadius: home.radius.card,
+    borderBottomRightRadius: home.radius.card,
+    backgroundColor: t.color.surface,
+    overflow: "hidden" as const,
+  },
+  barBoxOwn: { borderColor: t.color.chosen },
   words: { gap: t.space.xs, paddingHorizontal: t.space.md, paddingVertical: t.space.sm },
   status: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
 }));
@@ -84,6 +99,8 @@ export function PostRow({
   highlighted,
   today,
   kids,
+  answers,
+  sheetHost,
   postRef,
   removedRef,
   onMenu,
@@ -105,6 +122,10 @@ export function PostRow({
   today: string;
   /** The reader's children on the team, for the event card's marks. */
   kids: readonly TeamKid[];
+  /** 157: the answers behind the room's event cards, by event. */
+  answers?: ReadonlyMap<string, EventAnswer> | undefined;
+  /** 157: the room keeps the "Answer separately" sheet. */
+  sheetHost?: SheetHost | undefined;
   postRef: (node: unknown) => void;
   removedRef: (node: unknown) => void;
   onMenu: () => void;
@@ -135,6 +156,17 @@ export function PostRow({
   const eventGone = !event && !post.removed && hadEvent.current;
   const goneText = inRoom ? EVENT_CARD.gone : EVENT_CARD.unavailable;
   const openEvent = post.event ? onEvent : undefined;
+  // 157: no count or bar on a post still being sent, or on a cancelled or ended event.
+  const live =
+    pending === undefined && event && isFull(event) && !event.cancelled && !event.ended
+      ? event
+      : null;
+  const answer = live ? answers?.get(live.id) : undefined;
+  const going = answer?.going ?? 0;
+  const bar =
+    live && answer && answer.barPostId === post.id && answer.children.length > 0
+      ? answerEvent(live, answer)
+      : null;
   const replyRef = useRef(onAction);
   replyRef.current = onAction;
   const canReply = actions.reply && pending === undefined;
@@ -179,7 +211,7 @@ export function PostRow({
       : `${post.sender.name}, ${chatTagLabel(post.sender)}: ${post.text ?? ""}`;
   const label = `${base}${quote ? `, reply to ${quote.senderName}` : ""}${
     event
-      ? `, ${[cardSpoken(event), ...kids.map((k) => k.name)].join(", ")}`
+      ? `, ${[cardSpoken(event, going), ...kids.map((k) => k.name)].join(", ")}`
       : eventGone
         ? `, ${goneText}`
         : ""
@@ -274,7 +306,12 @@ export function PostRow({
               </View>
             ) : null}
             <View
-              style={[styles.bubble, own && styles.bubbleOwn, wide && styles.wide]}
+              style={[
+                styles.bubble,
+                own && styles.bubbleOwn,
+                wide && styles.wide,
+                bar && styles.bubbleOpen,
+              ]}
               testID={`chat-bubble-${post.id}`}
             >
               <View style={styles.words}>
@@ -288,7 +325,9 @@ export function PostRow({
                   postId={post.id}
                   event={event}
                   today={today}
-                  kids={kids}
+                  // With two children the bar shows their marks, so the card does not (as Schedule's row).
+                  kids={bar && bar.children.length > 1 ? [] : kids}
+                  going={going}
                   onPress={openEvent}
                   onLongPress={pending === undefined ? onMenu : undefined}
                   onHeight={(h) => {
@@ -301,6 +340,16 @@ export function PostRow({
             </View>
           </View>
         </Tappable>
+        {bar ? (
+          <View style={[styles.barBox, own && styles.barBoxOwn]}>
+            <AnswerBar
+              key={bar.id}
+              event={bar}
+              slots={new Map(kids.map((k) => [k.id, k.colorSlot]))}
+              host={sheetHost}
+            />
+          </View>
+        ) : null}
         {headed ? null : when}
         {pending === undefined ? (
           <ReactionChips

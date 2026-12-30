@@ -7,11 +7,12 @@ import {
   ANSWER_MAX_FONT_SCALE,
   ANSWER_STACK_FROM_FONT_SCALE,
   AnswerHalves,
+  answerName,
   answerWhen,
   NotSaved,
 } from "./AnswerBar";
-import type { FamilyEvent } from "./familyApi";
-import { ANSWER, cardName } from "./wording";
+import type { AnswerEvent } from "./useAnswer";
+import { ANSWER } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   child: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.sm },
@@ -39,7 +40,7 @@ export function AnswerSheet({
   onAnswer,
   onClose,
 }: {
-  event: FamilyEvent;
+  event: AnswerEvent;
   slots: ReadonlyMap<string, number>;
   locked: boolean;
   failed: boolean;
@@ -50,7 +51,7 @@ export function AnswerSheet({
   const stacked = useWindowDimensions().fontScale >= ANSWER_STACK_FROM_FONT_SCALE;
   const titleRef = useRef<ComponentRef<typeof Heading>>(null);
   useInitialFocus(titleRef);
-  const name = cardName(event);
+  const name = answerName(event);
   const when = answerWhen(event);
   return (
     <Sheet testID="answer-sheet" tone="page" onClose={onClose}>

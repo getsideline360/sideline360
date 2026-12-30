@@ -4,6 +4,7 @@ import {
   type ChatChanges as ChatChangesSchema,
   type ChatConsentAsks as ChatConsentAsksSchema,
   type ChatEmoji,
+  type ChatEventAnswers,
   type ChatEventPosts,
   type ChatPeople as ChatPeopleSchema,
   type ChatPlace,
@@ -255,6 +256,38 @@ export async function chatEventPosts(
       }),
     ),
     total: row.total,
+  };
+}
+
+/**
+ * 157: the count, the bar post and the caller's own children for the events on a room's cards. No item for an event that
+ * is cancelled, ended, without a post or not this room's.
+ */
+export async function chatEventAnswers(
+  tx: Tx,
+  teamId: string,
+  eventIds: string[],
+): Promise<ChatEventAnswers> {
+  const rows = await tx<
+    {
+      event_id: string;
+      starts_at: string;
+      going: number;
+      bar_post_id: string;
+      children: ChatEventAnswers["items"][number]["children"];
+    }[]
+  >`
+    select event_id, to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as starts_at,
+           going, bar_post_id, children
+      from app.chat_event_answers(${teamId}::uuid, ${eventIds}::uuid[])`;
+  return {
+    items: rows.map((r) => ({
+      eventId: r.event_id,
+      startsAt: r.starts_at,
+      going: r.going,
+      barPostId: r.bar_post_id,
+      children: r.children,
+    })),
   };
 }
 

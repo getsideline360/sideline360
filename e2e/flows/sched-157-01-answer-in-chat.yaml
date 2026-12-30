@@ -1,0 +1,62 @@
+appId: com.example.sportsmgmt.e2e
+name: "[157 A1] a guardian taps Going on the chat's event card and Schedule has it; switched on Schedule, the card follows"
+tags: [chat, schedules]
+---
+# Covers: [157 A1] one saved answer on two screens. The bar's other states (newest message only, two children, failed saves, locked, cancelled) are component tests:
+#   apps/mobile/test/screens/chat-event-answers.test.tsx.
+# RUNNER: seed (plans-015.ts): 011's guardian seed; Priya Ortega (EMAIL) is the guardian of Leo Ortega (on 3rd–4th Navy); E2 is a Navy practice three days ahead, and Priya's message in the Navy chat is about it.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-chat.yaml
+- extendedWaitUntil:
+    visible:
+      id: answer-going-${E2_ID}
+    timeout: 15000
+- tapOn:
+    id: answer-going-${E2_ID}
+- assertVisible:
+    id: answer-going-${E2_ID}
+    selected: true
+# A tap shows before it is saved and nothing on screen says when it has been: give the save time.
+- extendedWaitUntil:
+    visible: "a line that never shows, to wait"
+    timeout: 5000
+    optional: true
+- assertNotVisible:
+    id: answer-failed-${E2_ID}
+- tapOn:
+    id: tab-schedule
+- extendedWaitUntil:
+    visible:
+      id: schedule-title
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: answer-going-${E2_ID}
+- assertVisible:
+    id: answer-going-${E2_ID}
+    selected: true
+- tapOn:
+    id: answer-not-going-${E2_ID}
+- assertVisible:
+    id: answer-not-going-${E2_ID}
+    selected: true
+- extendedWaitUntil:
+    visible: "a line that never shows, to wait"
+    timeout: 5000
+    optional: true
+- tapOn:
+    id: tab-chat
+- extendedWaitUntil:
+    visible:
+      id: answer-not-going-${E2_ID}
+      selected: true
+    timeout: 15000
+- assertVisible:
+    id: answer-going-${E2_ID}
+    selected: false

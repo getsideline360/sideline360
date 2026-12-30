@@ -115,6 +115,9 @@ export const queryKeys = {
   // sits under the org key, like the other admin reads.
   chatAll: ["chat"] as const,
   chatBadge: ["chat", "badge"] as const,
+  // 157: the answers behind a room's event cards. One prefix over every room, so a save from Schedule reaches them all.
+  chatEventAnswersAll: ["chat", "event-answers"] as const,
+  chatEventAnswers: (teamId: string) => ["chat", "event-answers", teamId] as const,
   chatRooms: ["chat", "rooms"] as const,
   chatConsentAsks: (installationId: string) => ["chat", "consent-asks", installationId] as const,
   chatRoom: (teamId: string) => ["chat", "room", teamId] as const,

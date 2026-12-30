@@ -92,6 +92,9 @@ export function PostList({
   const placed = useRef(false);
   const nearEnd = useRef(true);
   const lastCount = useRef(0);
+  // Unlike `nearEnd`, false until the reader is known to be there: a room opened at its first unread post stays at it.
+  const atEnd = useRef(false);
+  const lastHeight = useRef(0);
 
   const place = () => {
     if (placed.current || rows.length === 0) return;
@@ -99,6 +102,7 @@ export function PostList({
     const y = initialId === null ? undefined : ys.current.get(`post:${initialId}`);
     // The row's own y is under the divider (which is a sibling above it): scroll to the divider when there is one.
     const target = y === undefined ? undefined : (ys.current.get("divider") ?? y);
+    atEnd.current = target === undefined;
     if (target === undefined) scroll.current?.scrollToEnd({ animated: false });
     else scroll.current?.scrollTo({ y: Math.max(0, target), animated: false });
   };
@@ -127,13 +131,18 @@ export function PostList({
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
           nearEnd.current =
             contentOffset.y + layoutMeasurement.height >= contentSize.height - NEAR_END;
+          atEnd.current = nearEnd.current;
           if (contentOffset.y <= NEAR_TOP && hasOlder && !loadingOlder) onOlder();
         }}
-        onContentSizeChange={() => {
+        onContentSizeChange={(_width, height) => {
+          // A new post, or a row that grew (157: the answer bar comes after its message).
+          const follow =
+            (rows.length > lastCount.current && nearEnd.current) ||
+            (height > lastHeight.current && atEnd.current);
           if (!placed.current) place();
-          else if (rows.length > lastCount.current && nearEnd.current && !hasNewer)
-            scroll.current?.scrollToEnd({ animated: true });
+          else if (follow && !hasNewer) scroll.current?.scrollToEnd({ animated: true });
           lastCount.current = rows.length;
+          lastHeight.current = height;
         }}
       >
         {hasOlder ? (

@@ -3,6 +3,7 @@ import {
   ChatChanges,
   ChatConsentAsks,
   type ChatEmoji,
+  ChatEventAnswers,
   ChatEventPosts,
   ChatPeople,
   ChatPostResponse,
@@ -86,6 +87,12 @@ export const chatApi = {
       eventId?: string | null;
     },
   ) => call(ChatPostResponse, "POST", `/v1/chat/rooms/${enc(teamId)}/posts`, body),
+  eventAnswers: (teamId: string, eventIds: readonly string[]) =>
+    call(
+      ChatEventAnswers,
+      "GET",
+      `/v1/chat/rooms/${enc(teamId)}/event-answers?eventIds=${eventIds.map(enc).join(",")}`,
+    ),
   eventPosts: (teamId: string, eventId: string, limit = 3) =>
     call(
       ChatEventPosts,
