@@ -1,7 +1,6 @@
 import type { ApiErrorCode } from "@sm/contracts";
-import { View } from "react-native";
 import { isApiError, isNetworkError } from "@/api/client";
-import { Banner, ErrorBox, Text } from "@/ui";
+import { Banner, ErrorBox, FieldError } from "@/ui";
 
 /** The one wording for these failures (plan.md "Errors, offline, removal while open"; sign-in 429). */
 export const OFFLINE_MESSAGE = "You're offline. Check your connection.";
@@ -46,13 +45,7 @@ export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => v
 
 /** Error text that is announced when it appears (role alert, polite live region). */
 export function AlertText({ message, testID }: { message: string; testID?: string }) {
-  return (
-    <View accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Text variant="caption" tone="danger" testID={testID}>
-        {message}
-      </Text>
-    </View>
-  );
+  return <FieldError message={message} testID={testID} />;
 }
 
 /**

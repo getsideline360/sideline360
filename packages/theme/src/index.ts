@@ -71,8 +71,8 @@ export type TypeRole = "display" | "title" | "heading" | "body" | "label" | "cap
 
 export interface Theme {
   name: "light";
-  /** Set on the sign-in look so shared controls can use that mockup's radii and field labels. */
-  look?: "onboarding";
+  /** Set on the sign-in look so shared controls can use that mockup's radii and field labels; `home` (119a): a field's mistake has an icon and a thicker edge. */
+  look?: "onboarding" | "home";
   color: Record<ColorRole, string>;
   space: Record<SpaceStep, number>;
   radius: Record<RadiusStep, number>;
@@ -339,6 +339,7 @@ export const onboardingTheme: Theme = {
  */
 export const homeTheme: Theme = {
   ...light,
+  look: "home",
   color: {
     ...light.color,
     background: home.color.background,

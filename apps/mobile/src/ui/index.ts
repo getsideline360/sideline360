@@ -18,6 +18,7 @@ export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export { DateField, type DateFieldProps } from "./DateField";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorBox, type ErrorBoxProps } from "./ErrorBox";
+export { FieldError } from "./FieldError";
 export { FilterButton } from "./FilterButton";
 export { FilterTile } from "./FilterTile";
 export { type FrameInsets, useFrameInsets } from "./frame";
@@ -34,7 +35,7 @@ export {
   type ListSectionProps,
 } from "./ListCard";
 export { MessageField, type MessageFieldProps } from "./MessageField";
-export { routeSheetOptions, useStackScreenOptions } from "./navigation";
+export { navyHeaderOptions, routeSheetOptions, useStackScreenOptions } from "./navigation";
 export { Placeholder, type PlaceholderProps } from "./Placeholder";
 export { RouteSheet, type RouteSheetProps } from "./RouteSheet";
 export { Row, type RowProps, TRAILING_BELOW_FONT_SCALE } from "./Row";

@@ -3,7 +3,14 @@ import { ActivityIndicator, Platform, Pressable } from "react-native";
 import { Text, type TextTone } from "./Text";
 import { makeStyles, useTheme } from "./theme";
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "apple" | "google";
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "danger"
+  /** White with a red edge and red words (119a): an action that takes something away, beside a blue main button. */
+  | "dangerOutline"
+  | "apple"
+  | "google";
 
 const useStyles = makeStyles((t) => ({
   base: {
@@ -26,6 +33,7 @@ const useStyles = makeStyles((t) => ({
   primary: { backgroundColor: t.color.accent, borderColor: t.color.accent },
   secondary: { backgroundColor: t.color.surface, borderColor: t.color.border },
   danger: { backgroundColor: t.color.danger, borderColor: t.color.danger },
+  dangerOutline: { backgroundColor: t.color.surface, borderColor: t.color.danger },
   apple: { backgroundColor: t.color.text, borderColor: t.color.text },
   google: { backgroundColor: t.color.surface, borderColor: t.color.border },
   onboarding: {
@@ -40,6 +48,7 @@ const TONE: Record<ButtonVariant, TextTone> = {
   primary: "onAccent",
   secondary: "default",
   danger: "onDanger",
+  dangerOutline: "danger",
   apple: "onAccent",
   google: "default",
 };
@@ -81,7 +90,11 @@ export function Button({
   const theme = useTheme();
   const inactive = disabled || loading;
   const spinner =
-    variant === "secondary" || variant === "google" ? theme.color.text : theme.color.onAccent;
+    variant === "dangerOutline"
+      ? theme.color.danger
+      : variant === "secondary" || variant === "google"
+        ? theme.color.text
+        : theme.color.onAccent;
   return (
     <Pressable
       ref={ref}

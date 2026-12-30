@@ -103,6 +103,17 @@ describe("[US1-5] [FR-007] [FR-013] saving a child", () => {
     });
   });
 
+  it("[FR-033] tapping the chosen relationship again clears it", async () => {
+    const api = newApi({ me: aliceMe });
+    const r = await open(api);
+    await fillAll(r, names);
+    await pickDate(r, "add-child-dob", "2016-04-02");
+    await press(r, "relationship-mother");
+    await press(r, "relationship-mother");
+    await press(r, "add-child-submit");
+    expect(api.callsTo("POST", "/v1/children")[0]?.body).toMatchObject({ myRelationship: null });
+  });
+
   it("empty first or last name is refused with a field error", async () => {
     for (const [missing, errorId] of [
       ["add-child-first-name", "add-child-first-name-error"],

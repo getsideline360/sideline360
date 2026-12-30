@@ -1,16 +1,11 @@
-import {
-  dobMessage,
-  type Relationship,
-  relationshipOptions,
-  utcDateOf,
-  validateDateOfBirth,
-} from "@sm/domain";
+import { dobMessage, type Relationship, utcDateOf, validateDateOfBirth } from "@sm/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useInitialFocus } from "@/a11y/focus";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { RelationshipPicker } from "@/features/children/RelationshipPicker";
 import { failureBanner } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import {
@@ -18,8 +13,8 @@ import {
   Button,
   DateField,
   Heading,
-  RadioGroup,
-  RadioOption,
+  HomeThemeProvider,
+  navyHeaderOptions,
   Screen,
   Text,
   TextField,
@@ -30,9 +25,17 @@ type Errors = Partial<Record<"firstName" | "lastName" | "dateOfBirth", string>>;
 /**
  * Add a child (US1-5, US1-6, FR-007, FR-010, FR-013, FR-033): first and last name, optional preferred name,
  * date of birth picked on wheels, and the creator's optional relationship. The creator becomes the child's
- * managing guardian. Focus: first name. Leaving after typing asks to discard.
+ * managing guardian. Focus: first name. Leaving after typing asks to discard. New look since 119a.
  */
 export default function AddChild() {
+  return (
+    <HomeThemeProvider>
+      <AddChildForm />
+    </HomeThemeProvider>
+  );
+}
+
+function AddChildForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const firstRef = useRef(null);
@@ -94,8 +97,10 @@ export default function AddChild() {
 
   return (
     <Screen scroll keyboardPersistTaps>
-      <Stack.Screen options={{ title: "Add a child" }} />
-      <Heading level="title">Add a child</Heading>
+      <Stack.Screen options={{ title: "Add a child", ...navyHeaderOptions }} />
+      <Heading level="title" caps>
+        Add a child
+      </Heading>
       <Text variant="body" tone="muted">
         You'll be their managing guardian and can invite their other guardians from their profile.
       </Text>
@@ -132,18 +137,14 @@ export default function AddChild() {
         onChange={setDob}
         error={errors.dateOfBirth}
       />
-      <Heading level="heading">Your relationship (optional)</Heading>
-      <RadioGroup label="Your relationship (optional)">
-        {relationshipOptions().map((option) => (
-          <RadioOption
-            key={option.value}
-            testID={`relationship-${option.value}`}
-            label={option.label}
-            selected={relationship === option.value}
-            onPress={() => setRelationship(relationship === option.value ? null : option.value)}
-          />
-        ))}
-      </RadioGroup>
+      <Heading level="heading" caps>
+        Your relationship (optional)
+      </Heading>
+      <RelationshipPicker
+        label="Your relationship (optional)"
+        value={relationship}
+        onChange={(tapped) => setRelationship(relationship === tapped ? null : tapped)}
+      />
       {failure ? (
         <Banner
           kind={failure.kind}

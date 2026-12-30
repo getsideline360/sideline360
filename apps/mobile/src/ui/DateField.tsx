@@ -16,6 +16,7 @@ import { focusNode, useInitialFocus } from "@/a11y/focus";
 import { BirthdayPickerBody } from "@/ui/birthdayPickerBody";
 import { Button } from "./Button";
 import { isoToUtcDate, todayIso, utcDateToIso } from "./dateFieldValue";
+import { FieldError } from "./FieldError";
 import { Sheet } from "./Sheet";
 import { Heading, Text } from "./Text";
 import { makeStyles } from "./theme";
@@ -33,7 +34,10 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.color.surface,
     justifyContent: "center" as const,
   },
-  fieldError: { borderColor: t.color.danger },
+  fieldError: {
+    borderColor: t.color.danger,
+    ...(t.look === "home" ? { borderWidth: t.size.hairline * 2 } : null),
+  },
   pressed: { opacity: 0.7 },
   actions: { gap: t.space.sm },
 }));
@@ -211,17 +215,7 @@ export function DateField({
           {hint}
         </Text>
       ) : null}
-      {error ? (
-        <Text
-          variant="caption"
-          tone="danger"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          testID={`${testID}-error`}
-        >
-          {error}
-        </Text>
-      ) : null}
+      {error ? <FieldError message={error} testID={`${testID}-error`} /> : null}
       {open ? (
         <DateSheet
           label={label}
