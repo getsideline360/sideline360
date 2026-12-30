@@ -50,6 +50,11 @@ export const ROOM = {
 /** A message's event card (036). */
 export const EVENT_CARD = {
   kind: { practice: "Practice", game: "Game" },
+  /** 179: a game by its opponent, as Schedule names it: "Game vs Westlake · Home", "Game at Eastview". */
+  game: (opponent: string, away: boolean) =>
+    away ? `Game at ${opponent}` : `Game vs ${opponent} · Home`,
+  /** 179: after a change's headline: "New time · was 5:30 PM". */
+  was: " · was ",
   sinceCancelled: "Since cancelled",
   cancelled: "Cancelled",
   changed: "Changed",

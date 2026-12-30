@@ -71,6 +71,29 @@ export const PLANS_015: Record<string, Plan> = {
       assert(r.status === 201, `chat post answered ${r.status}`);
     },
   },
+  // 179: the same seed; Priya's message is about E3 (the game against Helotes Hawks, home, arrive 8:15 AM), and the game then moves
+  // from 9:00 AM to 9:30 AM, so the card names the opponent and the arrive time and says what the time was.
+  "sched-179-01-chat-card-game": {
+    seed: async (c) => {
+      await seedOf(PLANS_011, "sched-011-us5-guardian")(c);
+      const r = await c.s.alice.post(`/v1/chat/rooms/${c.env.NAVY_ID}/posts`, {
+        postId: randomUUID(),
+        text: "See you at the game",
+        quotePostId: null,
+        mentionAdultIds: [],
+        eventId: c.env.E3_ID,
+      });
+      assert(r.status === 201, `chat post answered ${r.status}`);
+      await c.h.changeEventAs(
+        c.s.ida,
+        c.s.orgId,
+        c.s.seasons["Fall 2027"] as string,
+        c.env.NAVY_ID as string,
+        c.env.E3_ID as string,
+        { startTime: "09:30" },
+      );
+    },
+  },
   "manage-015-01-coach-team": {
     seed: async (c) => seedOf(PLANS_011, "sched-011-us4-head-coach")(c),
   },

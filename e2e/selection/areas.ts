@@ -292,6 +292,7 @@ export const RULES: Rule[] = [
     "a chat post about an event: migration 84 adds the column, the foreign key on the schedule's events and the chat reads; 85 (036) moves those posts when the event changes",
     `${MIG}/*_{84,85}_*.sql`,
     `${MIG}/*_103_*.sql`, // 157: the count, bar post and own children for the event cards in a chat room
+    `${MIG}/*_104_*.sql`, // 179: the card's opponent, arrive time and old values; a new opponent moves the posts
   ),
   // chat (012)
   ...rules(

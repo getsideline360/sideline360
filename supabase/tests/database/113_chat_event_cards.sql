@@ -4,7 +4,7 @@
 -- World: the 012 world. Navy (org A, Chargers): head luis, guardians alice and bob, org admin hal. Wim (org B, Wimberley): admin pia.
 -- now() is constant inside a transaction, so "before the cancel" and "after it" are made by setting the post's created_at to now() -/+ 1 hour.
 begin;
-select plan(29);
+select plan(36);
 
 select tests.seed_all_012();
 
@@ -125,6 +125,23 @@ select is(tests.rb($$select tests.change113(tests.e1(), tests.patch113('location
 select is(tests.rb($$select tests.world113(); select tests.change113(tests.e1(), tests.patch113('location')); select tests.cancel113(tests.e1(), 'weather')$$,
                    $$tests.state113('alice', tests.id113('A1'))$$), 'true|weather:-:true|true|Field 9', '[A1] changed and then cancelled: both are told');
 
+-- 179: the arrive time, the opponent, home or away, and the values before the last change
+create function tests.game113() returns text language sql security definer as $f$
+  select concat_ws('|', e.opponent, e.home_away, coalesce(to_char(e.arrive_time, 'HH24:MI'), '-')) from app.team_event e where e.id = tests.game_id('Navy') $f$;
+select is(tests.rb($$select tests.world113()$$,
+                   $$tests.ev113('alice', tests.id113('G'), $e$concat_ws('|', event ->> 'opponent', event ->> 'homeAway', coalesce(event ->> 'arriveTime', '-'), (event -> 'was')::text)$e$)$$),
+  tests.game113() || '|null', '[179 A1, A2] a game''s post says the opponent, home or away and the arrive time; an untouched event has was = null');
+select is(tests.rb($$select tests.world113()$$, $$tests.ev113('alice', tests.id113('A1'), $e$(event -> 'opponent')::text || '/' || (event -> 'homeAway')::text$e$)$$),
+  'null/null', '[179 A1] a practice has no opponent and no home or away');
+select is(tests.rb($$select tests.world113(); select tests.change113(tests.e1(), tests.patch113('arriveTime'))$$,
+                   $$tests.ev113('alice', tests.id113('A1'), $e$concat_ws('|', event ->> 'arriveTime', ((event -> 'was') ? 'arriveTime')::text)$e$)$$),
+  (tests.patch113('arriveTime') ->> 'arriveTime') || '|true', '[179 A2, A3] a new arrive time after the post: the new time, and was names the old one');
+select is(tests.rb($$select tests.world113(); select tests.change113(tests.e1(), tests.patch113('location'))$$,
+                   $$tests.ev113('alice', tests.id113('A1'), $e$(event -> 'was')::text$e$)$$),
+  jsonb_build_object('location', tests.loc113(tests.e1()))::text, '[179 A3] a new place after the post: was is the old place and nothing else');
+select is(tests.rb($$select tests.change113(tests.e1(), tests.patch113('location')); select tests.snd113('luis', 'Navy', 'Late', tests.e1(), '1 hour')$$,
+                   $$tests.ev113('alice', tests.id113('Late'), $e$(event -> 'was')::text$e$)$$), 'null', '[179 A3] changed before the post was written: was = null');
+
 -- ---------------------------------------------------------------------------------------------------------
 -- 3. A2: who gets nothing (the guard is the one of 031)
 -- ---------------------------------------------------------------------------------------------------------
@@ -151,6 +168,11 @@ select is(tests.rb(format($$select tests.world113(); select tests.change113(test
                    $$concat_ws('/', tests.moved113(), tests.kept113(), tests.live_of113())$$), 'A1,A2/true/Navy',
           '[A3] a change of ' || f || ' does the same')
   from unnest(array['date', 'startTime', 'endTime', 'arriveTime', 'location']) f;
+select is(tests.rb(format($$select tests.world113(); select tests.change113(tests.game_id('Navy'), %L::jsonb)$$, p),
+                   $$concat_ws('/', tests.moved113(), tests.kept113(), tests.live_of113())$$), 'G/true/Navy',
+          '[179 A5] a game''s new ' || k || ' moves rev on its post and signals the room')
+  from (values ('opponent', '{"opponent": "Eastview 179"}'),
+               ('home or away', (select jsonb_build_object('homeAway', case when tests.game113() like '%|home|%' then 'away' else 'home' end)::text))) x (k, p);
 select is(tests.rb($$select tests.world113(); select tests.change113(tests.e1(), tests.patch113('notes'))$$,
                    $$concat_ws('/', tests.moved113(), tests.live_of113())$$), '<none>/<none>', '[A3] control: a notes-only edit moves nothing and signals nothing');
 select is(tests.rb($$select tests.world113(); select tests.cancel113(tests.practice_id('Wim', 1), 'weather', null, 'pia', 'Wimberley')$$,

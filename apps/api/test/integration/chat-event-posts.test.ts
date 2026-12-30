@@ -64,18 +64,14 @@ describe("[A3] sending a post about an event", () => {
       cancelled: false,
       ended: false,
     });
-    expect(Object.keys(post.event as object).sort()).toEqual([
-      "cancel",
-      "cancelled",
-      "changed",
-      "date",
-      "ended",
-      "endsAt",
-      "id",
-      "kind",
-      "location",
-      "startTime",
-    ]);
+    // 179: who the game is against and when to arrive; still no notes
+    expect(post.event).toMatchObject({
+      opponent: "Helotes Hawks",
+      homeAway: "home",
+      arriveTime: "08:15",
+      was: null,
+    });
+    expect(post.event).not.toHaveProperty("notes");
   });
 
   it("a guardian can tag too", async () => {
