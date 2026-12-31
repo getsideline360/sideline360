@@ -49,6 +49,8 @@ anything change.
 - **Edit pages:** grouped cards, buttons under each item; Save stays visible.
 - **Setup pages:** navy bar with logo, no Back; fields in white cards; quiet "Sign out" under the
   main button.
+- **Pop-up pages:** the setup bar with a white X at the right when the page can simply be closed;
+  the message in one white card, buttons under it.
 - **Words:** each fact once per screen. No greeting.
 - **Large text:** rows wrap; nothing cut off at 2× on a 320-wide phone.
 
