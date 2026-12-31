@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { useBackToHome } from "@/features/home/BackToHome";
-import { useStackScreenOptions } from "@/ui";
+import { navyHeaderOptions, useStackScreenOptions } from "@/ui";
 
 /** Link-opened routes get the tab root underneath, so Back works. */
 export const unstable_settings = { initialRouteName: "index" };
@@ -10,7 +10,7 @@ export default function ActivityLayout() {
   const back = useBackToHome();
   return (
     <Stack screenOptions={useStackScreenOptions()}>
-      <Stack.Screen name="index" options={back} />
+      <Stack.Screen name="index" options={{ ...navyHeaderOptions, ...back }} />
       {/* The room draws its own header (035). */}
       <Stack.Screen name="chat-room/[teamId]" options={{ headerShown: false }} />
     </Stack>

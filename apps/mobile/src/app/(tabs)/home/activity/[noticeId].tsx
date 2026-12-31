@@ -1,21 +1,43 @@
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useRef } from "react";
+import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
 import { useStringParam } from "@/features/common/params";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { noticeNote, noticeSentence } from "@/features/notices/noticeText";
 import { useMarkRead, useNoticeRoutes } from "@/features/notices/openNotice";
-import { Button, Heading, Screen, Text } from "@/ui";
+import {
+  Button,
+  Heading,
+  HomeThemeProvider,
+  makeStyles,
+  navyHeaderOptions,
+  Screen,
+  Text,
+} from "@/ui";
+
+const useStyles = makeStyles((t) => ({ notice: { padding: t.space.md, gap: t.space.sm } }));
 
 /**
  * Notice detail (FR-024, FR-025, US3-2). Opened for notices with nothing else to open, and from a
  * push (which carries only the notice id). Marks the notice read; actions follow `target`.
  */
 export default function NoticeDetail() {
+  return (
+    <HomeThemeProvider>
+      <Page />
+    </HomeThemeProvider>
+  );
+}
+
+function Page() {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
   const router = useRouter();
   const noticeId = useStringParam("noticeId");
   const fromPush = useStringParam("from") === "push";
@@ -56,18 +78,22 @@ export default function NoticeDetail() {
   const target = data?.target;
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: "Notice" }} />
-      <Heading>Notice</Heading>
+      <Stack.Screen options={{ title: "Notice", ...navyHeaderOptions }} />
+      <Heading caps>Notice</Heading>
       {notice.isError && !missing ? (
         <LoadError error={notice.error} onRetry={() => void notice.refetch()} />
       ) : null}
       {data ? (
         <>
-          <Text ref={sentenceRef} variant="heading" testID="notice-sentence">
-            {noticeSentence(data)}
-          </Text>
-          <Text tone="muted">{formatWhen(data.createdAt)}</Text>
-          {note ? <Text testID="notice-note">{note}</Text> : null}
+          <View style={[card.card, styles.notice]}>
+            <Text ref={sentenceRef} strong testID="notice-sentence">
+              {noticeSentence(data)}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {formatWhen(data.createdAt)}
+            </Text>
+            {note ? <Text testID="notice-note">{note}</Text> : null}
+          </View>
           {target?.type === "child" ? (
             <Button
               label="Open child"

@@ -119,3 +119,18 @@ describe("Button ref", () => {
     expect(ref.current).toBeTruthy();
   });
 });
+
+describe("[124a] SwitchRow at large text", () => {
+  it("still toggles from a tap and reports its role and checked state", async () => {
+    const onValueChange = jest.fn();
+    const r = await renderApp(
+      <SwitchRow label="Alerts" value={false} onValueChange={onValueChange} testID="s" />,
+      { fontScale: 2 },
+    );
+    const row = r.view.getByRole("switch", { name: "Alerts" });
+    expect(row.props.accessibilityState).toMatchObject({ checked: false });
+    await userEvent.press(row);
+    expect(onValueChange).toHaveBeenCalledWith(true);
+    await expectAccessible(r);
+  });
+});
