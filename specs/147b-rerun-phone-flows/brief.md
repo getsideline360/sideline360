@@ -82,13 +82,14 @@ the child sheet on a real device (#19).
 - [x] A1: the four never-run flows: all passed first try (Runs)
 - [ ] A2: `scripts/verify --all`
 - [ ] Triage and repairs; re-run each repaired flow alone
-- [ ] Flow for the list of chats (#18), if the journey can be seeded
+- [x] Flow for the list of chats (#18) written: `nav-118-01-chat-list` (Rob Brooks with a child on Navy and one on Gold); validated offline, not yet run
+- [ ] Run `nav-118-01-chat-list`
 - [ ] Release-blocker rows updated
 - [ ] `scripts/verify --quick`, one review, push, pull request
 
 ### Runs
 
-**Run 1:** 2026-12-31, 07:53 to 08:09 CST, commit `2a48af8` (main), `scripts/verify --flows sched-156-01,sched-157-01,coach-158-01,sched-179-01`,
+**Run 1:** 2026-12-31, 01:53 to 02:09 CST, commit `2a48af8` (main), `scripts/verify --flows sched-156-01,sched-157-01,coach-158-01,sched-179-01`,
 iPhone 15, light, no retry. The warm build took 12 minutes.
 
 | Flow | Result | Attempts | Seconds |

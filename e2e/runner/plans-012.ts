@@ -320,6 +320,19 @@ export const PLANS_012: Record<string, Plan> = {
     ],
   },
 
+  // 118b: Rob (EMAIL) has a child on Navy and another on Gold, so Chat opens on the list of chats.
+  "nav-118-01-chat-list": {
+    seed: async (c) => {
+      const w = await world(c);
+      await families(c, w);
+      await kid(c, w, c.s.alice, "Max", "Brooks", GOLD);
+      c.env.EMAIL = c.s.alice.email;
+      c.env.NAVY_ID = team(c, NAVY);
+      c.env.GOLD_ID = team(c, GOLD);
+    },
+    checks: [],
+  },
+
   // a11y: Luis (EMAIL, phone) in the room, the composer near 1,000 characters, the menu and room info, in dark mode (iPhone 15) and at the largest text (iPhone SE).
   "chat-012-a11y": {
     seed: async (c) => {
