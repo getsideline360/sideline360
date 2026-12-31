@@ -10,12 +10,26 @@ import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
+import { FamilyRow } from "@/features/family/FamilyRow";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { noticeSentence } from "@/features/notices/noticeText";
 import { useMarkRead, useNoticeRoutes } from "@/features/notices/openNotice";
-import { Button, EmptyState, Heading, makeStyles, Placeholder, Row, Screen } from "@/ui";
+import {
+  Button,
+  Heading,
+  HomeThemeProvider,
+  Icon,
+  makeStyles,
+  navyHeaderOptions,
+  Placeholder,
+  Screen,
+  Text,
+} from "@/ui";
 
 const useStyles = makeStyles((t) => ({
-  list: { gap: t.space.sm },
+  status: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
+  shrink: { flexShrink: 1 },
+  empty: { padding: t.space.lg },
 }));
 
 /** "4:52 PM" in the phone's zone: the guardian's schedule subtitle names the children, then the time. */
@@ -26,6 +40,7 @@ function clockOf(iso: string): string {
 }
 
 function NoticeRow({ notice, onOpen }: { notice: NoticeItem; onOpen: () => void }) {
+  const styles = useStyles();
   const sentence = noticeSentence(notice);
   const names = notice.params.childFirstNames;
   const guardianSchedule = notice.kind.startsWith("schedule_event_") && names && names.length > 0;
@@ -34,28 +49,57 @@ function NoticeRow({ notice, onOpen }: { notice: NoticeItem; onOpen: () => void 
     : formatWhen(notice.createdAt);
   const unread = notice.readAt === null;
   const urgent = notice.urgent === true;
+  const status = urgent
+    ? ({
+        icon: "changed",
+        color: "onStatusWarning",
+        text: "Urgent",
+        testID: `notice-urgent-${notice.id}`,
+      } as const)
+    : unread
+      ? ({ icon: "bell", color: "onStatusInfo", text: "New", testID: undefined } as const)
+      : null;
   return (
-    <Row
+    <FamilyRow
+      lead={null}
       testID={`notice-row-${notice.id}`}
-      title={sentence}
-      subtitle={when}
-      subtitleTestID={guardianSchedule ? `notice-subtitle-${notice.id}` : undefined}
-      accessibilityLabel={`${urgent ? "Urgent. " : ""}${unread ? "Unread. " : ""}${sentence}, ${when}`}
+      label={`${urgent ? "Urgent. " : ""}${unread ? "Unread. " : ""}${sentence}, ${when}`}
       onPress={onOpen}
-      status={
-        urgent
-          ? { tone: "warning", text: "Urgent", testID: `notice-urgent-${notice.id}` }
-          : unread
-            ? { tone: "info", text: "New" }
-            : undefined
-      }
-    />
+    >
+      {status ? (
+        <View style={styles.status}>
+          <Icon name={status.icon} color={status.color} small />
+          <View style={styles.shrink}>
+            <Text variant="caption" strong color={status.color} testID={status.testID}>
+              {status.text}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+      <Text strong={unread}>{sentence}</Text>
+      <Text
+        variant="caption"
+        tone="muted"
+        testID={guardianSchedule ? `notice-subtitle-${notice.id}` : undefined}
+      >
+        {when}
+      </Text>
+    </FamilyRow>
   );
 }
 
 /** Activity tab (FR-024): the user's own notices, newest first. A row opens what its `target` says. */
 export default function ActivityTab() {
+  return (
+    <HomeThemeProvider>
+      <Page />
+    </HomeThemeProvider>
+  );
+}
+
+function Page() {
   const styles = useStyles();
+  const card = useHomeCardStyles();
   const feed = useInfiniteQuery({
     queryKey: [...queryKeys.notices, "list"] as const,
     queryFn: ({ pageParam }) => api.notices(pageParam),
@@ -84,30 +128,38 @@ export default function ActivityTab() {
   };
   return (
     <Screen scroll scrollRef={scrollRef}>
-      <Stack.Screen options={{ title: "Activity" }} />
-      <Heading ref={titleRef} testID="activity-title">
+      <Stack.Screen options={{ title: "Activity", ...navyHeaderOptions }} />
+      <Heading ref={titleRef} testID="activity-title" caps>
         Activity
       </Heading>
       {feed.isError ? <LoadError error={feed.error} onRetry={() => void feed.refetch()} /> : null}
       {feed.isSuccess && items.length === 0 && pinned.length === 0 ? (
-        <EmptyState
-          testID="activity-empty"
-          title="Nothing yet. Updates about your children and their guardians show up here."
-        />
+        // Not `EmptyState`: its sentence is set in the heading face, hard to read at this length.
+        <View style={[card.card, styles.empty]}>
+          <Text strong testID="activity-empty">
+            Nothing yet. Updates about your children and their guardians show up here.
+          </Text>
+        </View>
       ) : null}
       {feed.isPending ? <Placeholder /> : null}
       {pinned.length > 0 ? (
-        <View style={styles.list} testID="activity-pinned">
-          {pinned.map((n) => (
-            <NoticeRow key={n.id} notice={n} onOpen={() => open(n)} />
+        <View style={card.card} testID="activity-pinned">
+          {pinned.map((n, i) => (
+            <View key={n.id} style={i > 0 ? card.divider : null}>
+              <NoticeRow notice={n} onOpen={() => open(n)} />
+            </View>
           ))}
         </View>
       ) : null}
-      <View style={styles.list}>
-        {items.map((n) => (
-          <NoticeRow key={n.id} notice={n} onOpen={() => open(n)} />
-        ))}
-      </View>
+      {items.length > 0 ? (
+        <View style={card.card}>
+          {items.map((n, i) => (
+            <View key={n.id} style={i > 0 ? card.divider : null}>
+              <NoticeRow notice={n} onOpen={() => open(n)} />
+            </View>
+          ))}
+        </View>
+      ) : null}
       {feed.hasNextPage ? (
         <Button
           variant="secondary"

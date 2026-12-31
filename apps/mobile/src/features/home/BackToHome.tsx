@@ -11,7 +11,14 @@ export function useBackToHome(): { headerLeft: () => ReactNode } {
   const router = useRouter();
   return {
     headerLeft: () => (
-      <IconButton icon="back" label="Back" testID="back-to-home" onPress={() => router.back()} />
+      // White: these pages have the navy bar (124a).
+      <IconButton
+        icon="back"
+        label="Back"
+        tone="onAccent"
+        testID="back-to-home"
+        onPress={() => router.back()}
+      />
     ),
   };
 }

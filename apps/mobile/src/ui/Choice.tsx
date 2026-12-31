@@ -1,7 +1,8 @@
 import { home } from "@sm/theme";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { Icon } from "./Icon";
+import { TRAILING_BELOW_FONT_SCALE } from "./Row";
 import { StackedText } from "./StackedText";
 import { StatusLabel, type StatusTone } from "./StatusLabel";
 import { Text } from "./Text";
@@ -41,6 +42,9 @@ const useStyles = makeStyles((t) => ({
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.5 },
   text: { flex: 1, gap: t.space.xs },
+  // Large text: a switch goes under its words (124a), which then take the full width.
+  switchStacked: { flexDirection: "column" as const, alignItems: "flex-start" as const },
+  textStacked: { alignSelf: "stretch" as const, gap: t.space.xs },
   warning: { flexDirection: "row" as const, alignItems: "center" as const, gap: t.space.xs },
   warningText: { flexShrink: 1 },
   radio: {
@@ -233,12 +237,15 @@ export type SwitchRowProps = {
   value: boolean;
   onValueChange: (next: boolean) => void;
   disabled?: boolean;
+  /** The label in the bold label face (the new look's rows, 124a). */
+  strong?: boolean;
   testID?: string;
 };
 
 /**
  * A labelled on/off row. The whole row is the switch (role `switch`, `checked` state), so a tap anywhere
  * on it toggles; the track is drawn from tokens and also differs in position, not colour alone.
+ * At large text the track sits under the words.
  */
 export function SwitchRow({
   label,
@@ -246,9 +253,12 @@ export function SwitchRow({
   value,
   onValueChange,
   disabled = false,
+  strong = false,
   testID,
 }: SwitchRowProps): ReactNode {
   const styles = useStyles();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= TRAILING_BELOW_FONT_SCALE;
   return (
     <Pressable
       accessibilityRole="switch"
@@ -258,10 +268,15 @@ export function SwitchRow({
       disabled={disabled}
       onPress={() => onValueChange(!value)}
       testID={testID}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [
+        styles.row,
+        stacked && styles.switchStacked,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
     >
-      <View style={styles.text}>
-        <Text variant="body" importantForAccessibility="no">
+      <View style={stacked ? styles.textStacked : styles.text}>
+        <Text variant={strong ? "label" : "body"} importantForAccessibility="no">
           {label}
         </Text>
         {description ? (
