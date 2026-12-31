@@ -21,6 +21,11 @@ appId: com.example.sportsmgmt.e2e
       DATE: ${CHILD_DOB}
 - runFlow:
     file: dismiss-keyboard.yaml
+# (147b) the small phone leaves the form scrolled down after the date pick
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: add-child-first-name
 - tapOn:
     id: add-child-first-name
 - inputText: ${CHILD_FIRST}

@@ -24,6 +24,12 @@ tags: [navigation, admin]
     visible:
       id: org-name-heading
     timeout: 15000
+# (147b) centre the second row so the floating tab bar does not take the tap
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-admin-row
+      index: 1
 # the next load (opening Ida's detail) finds Hal gone, so Ida removes him first
 # RUNNER: via the API, as Ida: remove Hal from Chargers.
 - tapOn:

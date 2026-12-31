@@ -39,7 +39,9 @@ appId: com.example.sportsmgmt.e2e
     start: 50%,62%
     end: 50%,99%
     duration: 400
-- extendedWaitUntil:
-    visible:
+# at the largest text size the sentence above fills the screen and Copy link starts below it (147b)
+- scrollUntilVisible:
+    timeout: 30000
+    speed: 40
+    element:
       id: admin-invite-copy-link
-    timeout: 10000

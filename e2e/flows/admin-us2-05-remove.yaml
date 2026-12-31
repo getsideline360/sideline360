@@ -24,6 +24,12 @@ tags: [admin, notices]
       id: org-name-heading
     timeout: 15000
 # the admin list is sorted by first name: Hal (me) first, Ida second
+# (147b) centre the second row so the floating tab bar does not take the tap
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-admin-row
+      index: 1
 - tapOn:
     id: org-admin-row
     index: 1
@@ -41,9 +47,11 @@ tags: [admin, notices]
 - tapOn:
     id: admin-detail-remove-confirm
 # back on the org page at the admin list
-- extendedWaitUntil:
-    visible:
-      id: org-name-heading
+# (147b) the page comes back where it was left: on the small phone its heading is above the screen
+- scrollUntilVisible:
+    direction: UP
     timeout: 15000
+    element:
+      id: org-name-heading
 - assertNotVisible: "Ida Admin"
 # RUNNER: via the API: Ida's membership is removed (ended by Hal); Ida GET /v1/admin/orgs is 403; Ida has an admin_removed notice.

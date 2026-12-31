@@ -30,8 +30,10 @@ tags: [staff]
       SEASON: "Fall 2027.*"
       DIVISION: "5th.*"
       TEAM: "5th Navy"
+# (147b) the Team Moms card reuses the id with "No team mom yet": match the coaches' sentence only
 - assertVisible:
     id: team-staff-empty
+    text: "No coach yet.*"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -75,8 +77,10 @@ tags: [staff]
 - assertVisible:
     id: team-staff-row
     text: "Ray Dawson · Head coach"
+# (147b) the Team Moms card reuses the id with "No team mom yet": match the coaches' sentence only
 - assertNotVisible:
     id: team-staff-empty
+    text: "No coach yet.*"
 - tapOn: "Back"
 # pages keep their scroll when returned to: scroll up to the heading
 - scrollUntilVisible:

@@ -150,10 +150,12 @@ tags: [a11y, staff]
       - takeScreenshot: a11y-staff-invite-discard
       - tapOn:
           id: discard-confirm
-- extendedWaitUntil:
-    visible:
+# Back returns to step 1 where it was left: at the largest text size its title is above the screen (147b)
+- scrollUntilVisible:
+    direction: UP
+    timeout: 30000
+    element:
       id: staff-invite-step1-title
-    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:

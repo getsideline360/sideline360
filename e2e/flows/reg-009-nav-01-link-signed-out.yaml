@@ -68,6 +68,11 @@ tags: [registration, navigation]
       DATE: "2018-03-14"
 - runFlow:
     file: _lib/dismiss-keyboard.yaml
+# (147b) the small phone leaves the form scrolled down after the date pick
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: add-child-first-name
 - tapOn:
     id: add-child-first-name
 - inputText: "Leo"

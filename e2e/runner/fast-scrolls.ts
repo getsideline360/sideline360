@@ -8,7 +8,7 @@ export const FAST_SCROLLS_ALLOWED: Readonly<Record<string, number>> = {
   "_lib/admin-prompt.yaml": 1,
   "_lib/skip-onboarding.yaml": 2,
   "a11y-02-admin-tour.yaml": 5,
-  "a11y-03-seasons-tour.yaml": 10,
+  "a11y-03-seasons-tour.yaml": 9,
   "a11y-04-teams-tour.yaml": 4,
   "a11y-05-staff-tour.yaml": 9,
   "admin-seasons-us1-01-create-empty.yaml": 1,
