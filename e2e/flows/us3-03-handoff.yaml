@@ -53,6 +53,12 @@ tags: [guardians]
     id: "guardian-remove-.*"
 - assertNotVisible:
     id: "guardian-handoff-.*"
+# (119d) Guardians is a card over the child's sheet, with no tab bar: Back to the sheet, which sign-out then closes
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: child-done
+    timeout: 10000
 - runFlow:
     file: _lib/sign-out.yaml
 # RUNNER: session link for $EMAIL2 -> SESSION_LINK

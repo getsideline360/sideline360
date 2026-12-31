@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { type ComponentRef, useRef } from "react";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { retryTransient } from "@/features/common/errors";
 import { useOpeners } from "@/features/home/useOpeners";
 import { Heading, Text } from "@/ui";
@@ -13,6 +14,7 @@ import { PAGE } from "./wording";
 
 /** A public league (046 A3): its clubs that are public themselves. */
 export function LeagueClubsScreen({ leagueId }: { leagueId: string }) {
+  const back = useBackFromChildSheet({ onNavy: false });
   const query = useQuery({
     queryKey: queryKeys.publicLeague(leagueId),
     queryFn: () => clubsApi.league(leagueId),
@@ -24,7 +26,7 @@ export function LeagueClubsScreen({ leagueId }: { leagueId: string }) {
   const openers = useOpeners(fallback);
   return (
     <>
-      <Stack.Screen options={{ title: "" }} />
+      <Stack.Screen options={{ title: "", ...back }} />
       <PublicPage query={query} gone={PAGE.leagueGone}>
         {(league) => (
           <>

@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { useChild } from "@/features/children/useChild";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
@@ -180,8 +181,11 @@ function EditForm({ child }: { child: ChildDetail }) {
 
 function Page() {
   const childId = useStringParam("childId");
+  const back = useBackFromChildSheet();
   const child = useChild(childId);
-  const header = <Stack.Screen options={{ title: "Edit details", ...navyHeaderOptions }} />;
+  const header = (
+    <Stack.Screen options={{ title: "Edit details", ...navyHeaderOptions, ...back }} />
+  );
   if (child.data)
     return (
       <>

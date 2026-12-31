@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { LoadError } from "@/features/common/errors";
 import { useOriginBack } from "@/features/notices/useOriginBack";
 import { Button, EmptyState, Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
@@ -39,6 +40,7 @@ export function TeamSchedulePage({ scope }: { scope: Scope }) {
   const styles = useStyles();
   const router = useRouter();
   const originBack = useOriginBack(scope.teamId);
+  const back = useBackFromChildSheet({ onNavy: false });
   const [past, setPast] = useState(false);
   const query = useTeamSchedule(scope, past);
   const data = query.data;
@@ -95,7 +97,7 @@ export function TeamSchedulePage({ scope }: { scope: Scope }) {
   const nothing = data !== undefined && data.upcoming.length === 0 && shownPast.length === 0;
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: data?.team.name ?? "", ...originBack }} />
+      <Stack.Screen options={{ title: data?.team.name ?? "", ...back, ...originBack }} />
       {query.isError && !(isApiError(query.error) && [404, 410].includes(query.error.status)) ? (
         <View testID="team-schedule-error">
           <LoadError error={query.error} onRetry={() => void query.refetch()} />

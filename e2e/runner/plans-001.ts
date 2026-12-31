@@ -150,6 +150,12 @@ export const PLANS_001: Record<string, Plan> = {
         });
         assert(r.status === 200, "Bob edits the child");
       }
+      // (119d) enough children that Family's Guardians page scrolls on every phone.
+      for (let i = 0; i < 10; i++)
+        await c.h.createChild(c.s.alice, {
+          first: `Zed${String.fromCharCode(97 + i)}`,
+          last: "Rivera",
+        });
     },
   },
   "nav-02-notice-back": {

@@ -104,6 +104,14 @@ tags: [a11y, auth, kids]
     visible:
       id: child-invite
     timeout: 10000
+# (119d) pages over the child's sheet have no tab bar: Back to the sheet, then Done
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible:
+      id: child-done
+    timeout: 10000
+- tapOn:
+    id: child-done
 - tapOn:
     id: tab-home
 - tapOn:

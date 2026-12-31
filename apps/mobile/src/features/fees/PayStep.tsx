@@ -3,6 +3,7 @@ import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { focusNode, useFocusWhenReady } from "@/a11y/focus";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { AlertText, describeError, LoadError } from "@/features/common/errors";
 import { PaymentProvider } from "@/features/fees/paymentSheet";
 import { Button, Card, ErrorBox, Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
@@ -52,6 +53,7 @@ function Body({
 }) {
   const styles = useStyles();
   const router = useRouter();
+  const back = useBackFromChildSheet({ onNavy: false });
   const step = usePayStep({ childId, registrationId, onStripe });
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   const payRef = useRef<ComponentRef<typeof Button>>(null);
@@ -94,7 +96,7 @@ function Body({
 
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: PAY_STEP.title }} />
+      <Stack.Screen options={{ title: PAY_STEP.title, ...back }} />
       <View testID="pay-step" style={styles.section}>
         {child.isError ? (
           <LoadError error={child.error} onRetry={() => void child.refetch()} />
