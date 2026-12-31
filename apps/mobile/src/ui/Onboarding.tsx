@@ -45,6 +45,32 @@ export function BrandLogo({
   );
 }
 
+/**
+ * The round emblem alone, for a page whose heading already says the name (115a).
+ * The two shapes come from `packages/theme/tokens-1.5/logos/sideline360-mark-on-light.svg`.
+ */
+export function BrandEmblem({ size = o.size.emblem }: { size?: number }) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 2048 2048"
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="Sideline360"
+    >
+      <Path
+        fill={o.color.emblemInk}
+        d="M347.61,640.28 L1089.66,1382.33 A364.93,364.93 0 0,1 674.59,1131.23 L516.86,973.51 A508.85,508.85 0 0,0 1339.75,1421.94 L536.3,618.49 A633.37,633.37 0 0,1 1636.81,1180.66 L1751.04,1294.9 A776.75,776.75 0 0,0 347.61,640.28 Z"
+      />
+      <Path
+        fill={o.color.primary}
+        d="M1698.89,1406.72 L956.84,664.67 A364.93,364.93 0 0,1 1371.91,915.77 L1529.64,1073.49 A508.85,508.85 0 0,0 706.75,625.06 L1510.2,1428.51 A633.37,633.37 0 0,1 409.69,866.34 L295.46,752.1 A776.75,776.75 0 0,0 1698.89,1406.72 Z"
+      />
+    </Svg>
+  );
+}
+
 export function AppleMark() {
   const t = useTheme();
   return (

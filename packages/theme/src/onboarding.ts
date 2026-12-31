@@ -20,6 +20,8 @@ export const onboarding = {
     fieldBorderAndroid: "#94A3B8",
     onPrimary: "#FFFFFF",
     apple: "#000000",
+    /** The dark half of the round emblem, as the emblem file has it (115a). */
+    emblemInk: "#000000",
     onApple: "#FFFFFF",
     googleText: "#1F1F1F",
     googleBorder: "#CBD5E1",
@@ -77,6 +79,7 @@ export const onboarding = {
   size: {
     minTap: 44,
     logo: 48,
+    emblem: 76,
     headerLogo: 24,
     field: 46,
     button: 52,
