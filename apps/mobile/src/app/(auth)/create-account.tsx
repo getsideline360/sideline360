@@ -1,35 +1,40 @@
-import { onboardingTheme } from "@sm/theme";
+import { onboarding } from "@sm/theme";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { requestCode } from "@/auth/sign-in";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { setAccountDraft } from "@/onboarding/accountDraft";
 import { setAlertsChoice } from "@/onboarding/alertsChoice";
 import { clearTermsAccepted, setTermsAccepted } from "@/onboarding/termsAccepted";
 import {
   Banner,
   Button,
-  Card,
   CheckboxRow,
   Heading,
+  HomeThemeProvider,
   Icon,
-  OnboardingThemeProvider,
+  makeStyles,
   Screen,
   SwitchRow,
   Text,
   TextField,
 } from "@/ui";
 import { LEGAL_VERSION } from "@/ui/legalContent";
-import {
-  AccountStepper,
-  CreateAccountHeader,
-  LegalLinks,
-  LegalSheet,
-  OnboardingFonts,
-} from "@/ui/Onboarding";
+import { AccountStepper, CreateAccountHeader, LegalLinks, LegalSheet } from "@/ui/Onboarding";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** The two names sit side by side from this width (in points at the user's text size), as on About you (115b). */
+const NAMES_BESIDE_FROM_WIDTH = 320;
+
+const useStyles = makeStyles((t) => ({
+  card: { padding: t.space.md, gap: t.space.md },
+  names: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: t.space.sm },
+  half: { flexGrow: 1, flexBasis: "45%" as const },
+  whole: { flexBasis: "100%" as const },
+}));
 
 /**
  * Create account, step 1 of 3. The look matches the approved mockup. Submitting still uses the
@@ -40,6 +45,19 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * 058: so is the tick on the terms, which profile setup records.
  */
 export default function CreateAccount() {
+  return (
+    <HomeThemeProvider>
+      <Form />
+    </HomeThemeProvider>
+  );
+}
+
+function Form() {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
+  // The two names sit side by side where both fit, and stack at large text or on a narrow phone.
+  const { fontScale, width } = useWindowDimensions();
+  const name = width / fontScale >= NAMES_BESIDE_FROM_WIDTH ? styles.half : styles.whole;
   const router = useRouter();
   const firstRef = useRef(null);
   useInitialFocus(firstRef, { keyboard: true });
@@ -93,122 +111,121 @@ export default function CreateAccount() {
   };
 
   return (
-    <OnboardingThemeProvider>
-      <OnboardingFonts>
-        <Screen
-          scroll
-          keyboardPersistTaps
-          headerless
-          header={<CreateAccountHeader onBack={() => router.back()} />}
-          footer={
-            <Button
-              label="Create Account"
-              onPress={() => void submit()}
-              loading={busy}
-              testID="create-account-submit"
-              trailing={<Icon name="forward" color="onAccent" />}
+    <Screen
+      scroll
+      keyboardPersistTaps
+      headerless
+      header={<CreateAccountHeader onBack={() => router.back()} />}
+      topColor={onboarding.color.navy}
+      footer={
+        <Button
+          label="Create Account"
+          onPress={() => void submit()}
+          loading={busy}
+          testID="create-account-submit"
+          trailing={<Icon name="forward" color="onAccent" />}
+        />
+      }
+      footerFloats={false}
+    >
+      <AccountStepper />
+      <Heading level="title">CREATE YOUR ACCOUNT</Heading>
+      <Text variant="body" tone="muted">
+        Step 1 of 3 · Set up the primary parent login for your family.
+      </Text>
+      <View style={[card.card, styles.card]}>
+        <View style={styles.names}>
+          <View style={name}>
+            <TextField
+              ref={firstRef}
+              testID="create-account-first-name"
+              label="First Name"
+              value={firstName}
+              onChangeText={setFirstName}
+              autoComplete="given-name"
+              textContentType="givenName"
+              autoCapitalize="words"
             />
-          }
-          footerFloats={false}
-        >
-          <AccountStepper />
-          <Heading level="title">CREATE YOUR ACCOUNT</Heading>
-          <Text variant="body" tone="muted">
-            Step 1 of 3 · Set up the primary parent login for your family.
-          </Text>
-          <View style={{ flexDirection: "row", gap: onboardingTheme.space.sm }}>
-            <View style={{ flex: 1 }}>
-              <TextField
-                ref={firstRef}
-                testID="create-account-first-name"
-                label="First Name"
-                value={firstName}
-                onChangeText={setFirstName}
-                autoComplete="given-name"
-                textContentType="givenName"
-                autoCapitalize="words"
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TextField
-                testID="create-account-last-name"
-                label="Last Name"
-                value={lastName}
-                onChangeText={setLastName}
-                autoComplete="family-name"
-                textContentType="familyName"
-                autoCapitalize="words"
-              />
-            </View>
           </View>
-          <TextField
-            testID="create-account-email"
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            autoCorrect={false}
-            textContentType="emailAddress"
-          />
-          <TextField
-            testID="create-account-phone"
-            label="Mobile Phone"
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            autoComplete="tel"
-            textContentType="telephoneNumber"
-          />
-          <Card>
-            <SwitchRow
-              testID="create-account-alerts"
-              label="Receive team & registration alerts by push notification"
-              description="Game-day changes, registration reminders, and club updates."
-              value={alerts}
-              onValueChange={setAlerts}
+          <View style={name}>
+            <TextField
+              testID="create-account-last-name"
+              label="Last Name"
+              value={lastName}
+              onChangeText={setLastName}
+              autoComplete="family-name"
+              textContentType="familyName"
+              autoCapitalize="words"
             />
-          </Card>
-          <CheckboxRow
-            testID="create-account-terms"
-            label="I agree to the Terms of Service and Privacy Policy, and confirm I am a parent or legal guardian"
-            checked={agreed}
-            onChange={(next) => {
-              setAgreed(next);
-              // 058: unticking after a code was sent takes the tick back.
-              if (!next) clearTermsAccepted();
-            }}
-            labelContent={
-              <LegalLinks
-                prefix="I agree to the "
-                suffix=", and confirm I am a parent or legal guardian."
-                align="left"
-                onOpen={setLegal}
-              />
-            }
+          </View>
+        </View>
+        <TextField
+          testID="create-account-email"
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          autoCorrect={false}
+          textContentType="emailAddress"
+        />
+        <TextField
+          testID="create-account-phone"
+          label="Mobile Phone"
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+        />
+      </View>
+      <View style={[card.card, styles.card]}>
+        <SwitchRow
+          testID="create-account-alerts"
+          label="Receive team & registration alerts by push notification"
+          description="Game-day changes, registration reminders, and club updates."
+          value={alerts}
+          onValueChange={setAlerts}
+        />
+      </View>
+      <CheckboxRow
+        testID="create-account-terms"
+        label="I agree to the Terms of Service and Privacy Policy, and confirm I am a parent or legal guardian"
+        checked={agreed}
+        onChange={(next) => {
+          setAgreed(next);
+          // 058: unticking after a code was sent takes the tick back.
+          if (!next) clearTermsAccepted();
+        }}
+        labelContent={
+          <LegalLinks
+            prefix="I agree to the "
+            suffix=", and confirm I am a parent or legal guardian."
+            align="left"
+            onOpen={setLegal}
           />
-          <LegalSheet doc={legal} onClose={() => setLegal(null)} />
-          {error ? (
-            <Text
-              testID="create-account-error"
-              variant="caption"
-              tone="danger"
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-            >
-              {error}
-            </Text>
-          ) : null}
-          {offline ? (
-            <Banner
-              kind="offline"
-              message="You're offline. Check your connection."
-              onRetry={() => void submit()}
-            />
-          ) : null}
-        </Screen>
-      </OnboardingFonts>
-    </OnboardingThemeProvider>
+        }
+      />
+      <LegalSheet doc={legal} onClose={() => setLegal(null)} />
+      {error ? (
+        <Text
+          testID="create-account-error"
+          variant="caption"
+          tone="danger"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
+          {error}
+        </Text>
+      ) : null}
+      {offline ? (
+        <Banner
+          kind="offline"
+          message="You're offline. Check your connection."
+          onRetry={() => void submit()}
+        />
+      ) : null}
+    </Screen>
   );
 }

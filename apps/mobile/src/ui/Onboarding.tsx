@@ -106,6 +106,10 @@ export function GoogleMark() {
   );
 }
 
+/**
+ * The navy bar of create account and enter the code: Back, the page's name and the white logo. Pass
+ * `topColor={onboarding.color.navy}` to the `Screen` so the strip behind the clock joins it (115d).
+ */
 export function AuthHeader({
   title,
   onBack,
@@ -126,6 +130,7 @@ export function AuthHeader({
         backgroundColor: o.color.navy,
       }}
     >
+      <StatusBar style="light" />
       <Tappable label="Back" onPress={onBack} testID={backTestID}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.space.xs }}>
           <Icon name="back" color="onAccent" />
