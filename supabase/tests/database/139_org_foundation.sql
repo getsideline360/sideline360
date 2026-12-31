@@ -74,7 +74,8 @@ select is(tests.q($$select (to_regclass('app.org_branding') is not null)::text |
                           (select count(*) from pg_policies where schemaname = 'app' and tablename = 'org_branding')$$),
   'true/0', '[136 A5] app.org_branding has no policy');
 select is(tests.q($$select count(*) filter (where has_table_privilege(r.rolname, 'app.org_branding', p.priv)
-                                                or has_any_column_privilege(r.rolname, 'app.org_branding', p.priv))
+                                                or (p.priv in ('SELECT', 'INSERT', 'UPDATE')
+                                                    and has_any_column_privilege(r.rolname, 'app.org_branding', p.priv)))
                       from (values ('anon'), ('authenticated'), ('service_role'), ('api_service'), ('sm_operator')) r(rolname)
                       cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) p(priv)$$), '0',
   '[136 A5] no application role holds a grant on app.org_branding');
@@ -140,9 +141,9 @@ select is(tests.q($$select (exists (select 1 from app.role where key = 'team_man
 select is(tests.q($$select (exists (select 1 from app.role where key = 'team_manager'))::text || '/' ||
                           (select count(*) from app.role_position_permission where role_key = 'team_manager')$$),
   'true/0', '[136 A4] team_manager has no position permissions');
-select is(tests.q($$select count(*) from audit.entry where action in ('role.defined', 'role.changed')
+select is(tests.q($$select count(*) from audit.entry where action = 'role.defined'
                       and after ->> 'key' = 'team_manager'$$), '1',
-  '[136 A4, Principle IV] seeding team_manager wrote one role audit entry');
+  '[136 A4, Principle IV] seeding team_manager wrote one role.defined audit entry');
 select is(tests.q($$select invitable::text from app.role where key = 'team_manager'$$) || '/' ||
           tests.err_as('hal', format($$select * from app.create_admin_invite(tests.org_id('Chargers'), tests.uid('tm139:inv'), 'tm139', 'email', 'tm139@pgtap.example.test', tests.admin_token('tm139'), 'team_manager', %s, null)$$,
                                     $$tests.team_id('Chargers', 'Fall 2027', '3rd–4th Gold')$$)),

@@ -429,10 +429,10 @@ describe("[US3, FR-010, FR-006] office staff on the Staff page", () => {
       retired: false,
       sortOrder: 25,
       permissions: [
-        "own_team_chat.participate",
+        "own_teams.read",
         "own_team_rosters.read",
         "own_team_schedules.read",
-        "own_teams.read",
+        "own_team_chat.participate",
       ],
     });
     expect(ours.find((r) => r.key === "registrar")).toMatchObject({
