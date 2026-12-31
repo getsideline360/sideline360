@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState, type AppStateStatus, View } from "react-native";
 import { IconButton, makeStyles, Placeholder, Screen, Text } from "@/ui";
@@ -33,6 +34,8 @@ export function EmergencyFrame({ title, children }: { title: string; children: R
   }, []);
   return (
     <View style={styles.fill}>
+      {/* Opened over the offline page, whose navy bar asks for a white clock (115e): this page is light. */}
+      <StatusBar style="dark" />
       <Screen scroll headerless>
         <View style={styles.top}>
           <IconButton

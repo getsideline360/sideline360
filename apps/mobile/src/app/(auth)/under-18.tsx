@@ -1,7 +1,9 @@
+import { onboarding } from "@sm/theme";
 import { useRouter } from "expo-router";
 import { useRef } from "react";
 import { useInitialFocus } from "@/a11y/focus";
-import { Button, Heading, Screen, Text } from "@/ui";
+import { Button, Heading, HomeThemeProvider, Screen, Text } from "@/ui";
+import { SetupHeader } from "@/ui/Onboarding";
 
 /**
  * The end of the under-18 path (US1-7, FR-006): nothing was created and the sign-in account is gone.
@@ -13,17 +15,19 @@ export default function Under18() {
   const messageRef = useRef(null);
   useInitialFocus(messageRef);
   return (
-    <Screen scroll headerless>
-      <Heading level="display">You need to be 18 or older to use this app</Heading>
-      <Text ref={messageRef} testID="under-18-message" variant="body">
-        We haven't kept anything: no profile was made, and the sign-in we just set up for your email
-        has been deleted. A parent or guardian can use the app for you.
-      </Text>
-      <Button
-        label="Done"
-        onPress={() => router.replace("/(auth)/sign-in")}
-        testID="under-18-done"
-      />
-    </Screen>
+    <HomeThemeProvider>
+      <Screen scroll headerless header={<SetupHeader />} topColor={onboarding.color.navy}>
+        <Heading caps>You need to be 18 or older to use this app</Heading>
+        <Text ref={messageRef} testID="under-18-message" variant="body">
+          We haven't kept anything: no profile was made, and the sign-in we just set up for your
+          email has been deleted. A parent or guardian can use the app for you.
+        </Text>
+        <Button
+          label="Done"
+          onPress={() => router.replace("/(auth)/sign-in")}
+          testID="under-18-done"
+        />
+      </Screen>
+    </HomeThemeProvider>
   );
 }
