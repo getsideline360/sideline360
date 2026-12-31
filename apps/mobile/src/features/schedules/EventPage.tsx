@@ -20,6 +20,7 @@ import { where } from "./routes";
 import { type Scope, scheduleApi } from "./scheduleApi";
 import { postDeleted, takeSaved } from "./scheduleNotice";
 import { cachedChildName, eventKey, refreshSchedules } from "./useTeamSchedule";
+import { WhoIsComing } from "./WhoIsComing";
 import { cancelledLine, EVENT, FORM } from "./wording";
 
 type Conflict = Pick<EditConflict, "changedBy" | "changedAt">;
@@ -205,6 +206,9 @@ export function EventPage({ scope, eventId }: { scope: Scope; eventId: string })
             ) : null}
             {changedText(e) ? <Text testID="event-changed">{changedText(e)}</Text> : null}
           </Card>
+          {scope.kind !== "guardian" && !e.cancelled && !e.ended ? (
+            <WhoIsComing scope={scope} eventId={eventId} eventName={eventTitle(e)} />
+          ) : null}
           {scope.kind === "teams" ? (
             <EventChatSection
               scope={scope}

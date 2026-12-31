@@ -26,6 +26,7 @@ import {
   requireEventOnTeam,
   seasonSchedule,
   seasonScheduleSummary,
+  teamEventAnswers,
   teamSchedule,
 } from "../db/queries/schedules.js";
 import { requireSeasonInOrg } from "../db/queries/seasons.js";
@@ -134,6 +135,19 @@ export function scheduleRoutes(deps: AppDeps): Hono<AppEnv> {
         await requireTeamInSeason(tx, orgId, seasonId, teamId);
         await requireEventOnTeam(tx, teamId, eventId);
         return eventDetail(tx, teamId, eventId, { as: "org" });
+      }),
+    );
+  });
+
+  app.get(`${base}/teams/:teamId/events/:eventId/answers`, async (c) => {
+    const { orgId, seasonId, teamId, eventId } = parseWith(AdminEventParams, c.req.param());
+    return c.json(
+      await asCaller(deps.sql, c, async (tx) => {
+        await requirePermission(tx, orgId, "schedules.read");
+        await requireSeasonInOrg(tx, orgId, seasonId);
+        await requireTeamInSeason(tx, orgId, seasonId, teamId);
+        await requireEventOnTeam(tx, teamId, eventId);
+        return teamEventAnswers(tx, teamId, eventId);
       }),
     );
   });

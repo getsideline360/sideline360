@@ -276,7 +276,41 @@ export interface Failure {
   changedBy?: { name: string; isMe: boolean } | null;
 }
 
+/** `GET …/events/{id}/answers` (156): the numbers and names, or `null` for a cancelled or ended event. */
+export type SeedAnswers = import("@sm/contracts").TeamEventAnswers["answers"];
+/**
+ * Answers from "First Last" names, given in last-name order, so the three numbers match them. `names: false` is a reader who
+ * gets numbers only (a Team Mom).
+ */
+export function teamAnswers(
+  groups: { going?: string[]; notGoing?: string[]; noAnswer?: string[] },
+  { names = true }: { names?: boolean } = {},
+): NonNullable<SeedAnswers> {
+  const all = (
+    [
+      [groups.going ?? [], true],
+      [groups.notGoing ?? [], false],
+      [groups.noAnswer ?? [], null],
+    ] as const
+  ).flatMap(([list, going]) =>
+    list.map((full) => {
+      const [firstName, ...rest] = full.split(" ") as [string, ...string[]];
+      return { firstName, lastName: rest.join(" "), going };
+    }),
+  );
+  return {
+    startsAt: "2027-09-11T14:00:00.000Z",
+    roster: all.length,
+    going: groups.going?.length ?? 0,
+    notGoing: groups.notGoing?.length ?? 0,
+    noAnswer: groups.noAnswer?.length ?? 0,
+    names: names ? all.sort((a, b) => a.lastName.localeCompare(b.lastName)) : null,
+  };
+}
+
 export interface SchState {
+  /** By event id. Not seeded = 404, as a route nobody registered. */
+  answers: Record<string, SeedAnswers>;
   today: string;
   org: { id: string; name: string };
   season: { id: string; name: string; startDate: string; endDate: string; archived: boolean };
@@ -348,6 +382,7 @@ export function schedulesOn(base: FakeApi, init: SchInit = {}): SchedulesApi {
         };
   const hasState = admin !== null || coach !== null || init.guardian !== undefined;
   const sch: SchState = {
+    answers: {},
     today: init.today ?? TODAY,
     org: { id: ID.org, name: ORG_NAME },
     season: {
@@ -626,6 +661,11 @@ export function schedulesOn(base: FakeApi, init: SchInit = {}): SchedulesApi {
     };
   };
 
+  const answersOf = (eventId: string) => {
+    const answers = sch.answers[eventId];
+    return answers === undefined ? err(404, "not_found") : reply(200, { answers });
+  };
+
   impl.handle = async (input: unknown, opts: { method?: string; body?: unknown } = {}) => {
     const method = (opts.method ?? "GET").toUpperCase();
     const url = new URL(String(input));
@@ -702,6 +742,8 @@ export function schedulesOn(base: FakeApi, init: SchInit = {}): SchedulesApi {
             addPractice: !!sch.admin.manage && !frozen(t),
           }),
         );
+      const who = /^\/events\/([^/]+)\/answers$/.exec(sub);
+      if (method === "GET" && who) return answersOf(who[1] as string);
       const one = /^\/events\/([^/]+)$/.exec(sub);
       if (method === "GET" && one) {
         const e = find(t, one[1] as string);
@@ -718,6 +760,8 @@ export function schedulesOn(base: FakeApi, init: SchInit = {}): SchedulesApi {
       const sub = ct[2] as string;
       if (method === "GET" && sub === "/schedule")
         return reply(200, teamSchedule(t, past, { addGame: false, addPractice: sch.coach.head }));
+      const who = /^\/events\/([^/]+)\/answers$/.exec(sub);
+      if (method === "GET" && who) return answersOf(who[1] as string);
       const one = /^\/events\/([^/]+)$/.exec(sub);
       if (method === "GET" && one) {
         const e = find(t, one[1] as string);

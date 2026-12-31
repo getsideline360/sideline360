@@ -82,6 +82,8 @@ export const ICONS = {
   ],
   forward: [path("M5 12h14"), path("M12 5l7 7-7 7")],
   shield: [path("M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"), path("M8.5 12l2.5 2.5 4.5-5")],
+  // A question mark: nobody has said (156).
+  question: [path("M8 8.5a4 4 0 1 1 8 0c0 3-4 3-4 6M12 19v.3")],
   // A circle with an exclamation mark: a mistake under its field (119a).
   alert: [{ kind: "circle", cx: 12, cy: 12, r: 9 }, path("M12 7.5v5.5M12 16.5h.01")],
   mail: [{ kind: "rect", x: 3, y: 5, width: 18, height: 14, rx: 2 }, path("M3 7l9 6 9-6")],
