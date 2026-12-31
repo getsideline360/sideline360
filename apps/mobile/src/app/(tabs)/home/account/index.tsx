@@ -21,7 +21,6 @@ import {
   enablePush,
   getAdminNoticesConsent,
   getStaffNoticesConsent,
-  isGuardianNoticesOn,
   isPushAvailable,
   recordAdminNoticesConsent,
   recordStaffNoticesConsent,
@@ -29,6 +28,7 @@ import {
   unregisterAllPhones,
   unregisterThisPhone,
 } from "@/push/registration";
+import { usePhoneNotifications } from "@/push/usePhoneNotifications";
 import { Avatar, Banner, Button, Card, Heading, Row, Screen, SwitchRow, Text } from "@/ui";
 
 type Message = { kind: "offline" | "error"; message: string; retry?: () => void };
@@ -49,7 +49,7 @@ export default function Account() {
   const me = useQuery({ queryKey: queryKeys.me, queryFn: api.me });
   const [biometricOn, setBiometricOn] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(true);
-  const [pushOn, setPushOn] = useState(false);
+  const { on: pushOn, set: setPushOn } = usePhoneNotifications();
   const [adminNoticesOn, setAdminNoticesOn] = useState(false);
   const [staffNoticesOn, setStaffNoticesOn] = useState(false);
   // Admin updates go only to admin roles (007 FR-009): `receivesUpdates`, not the org count (a registrar has one too).
@@ -61,14 +61,11 @@ export default function Account() {
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([isBiometricEnabled(), biometricsAvailable(), isGuardianNoticesOn()]).then(
-      ([enabled, available, push]) => {
-        if (!alive) return;
-        setBiometricOn(enabled);
-        setBiometricAvailable(available);
-        setPushOn(push);
-      },
-    );
+    void Promise.all([isBiometricEnabled(), biometricsAvailable()]).then(([enabled, available]) => {
+      if (!alive) return;
+      setBiometricOn(enabled);
+      setBiometricAvailable(available);
+    });
     return () => {
       alive = false;
     };
@@ -290,7 +287,7 @@ export default function Account() {
               ? "Updates about your children, and when there's a new message in their team's chat. They never include names or dates of birth."
               : "Not available in this build."
           }
-          value={pushOn}
+          value={pushOn === true}
           disabled={busy || !pushAvailable}
           onValueChange={(next) => void togglePush(next)}
         />

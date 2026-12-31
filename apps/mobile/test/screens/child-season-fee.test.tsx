@@ -1,18 +1,16 @@
 /**
  * [US1-AS11, AS12, AS13, AS14, FR-010, FR-016, H2] The fee on the child page's Teams & seasons rows (`@/app/(tabs)/kids/[childId]/index`, params `{ childId }`),
  * reading `GET /v1/children/{childId}/registrations` where each item carries `fee: ChildRegistrationFee | null`.
- * Labels (FR-010): `Paid` tone neutral, `Unpaid` tone warning, `Refunded` tone info, beside today's `Registered` (positive); each is spoken with its text.
+ * Labels (FR-010): `Paid`, `Unpaid`, `Refunded`, each a word with an icon (119b: no pill, no `Registered` label); each is spoken with its text.
  * Lines (contracts/api.md §7): unpaid `Season fee $150, not paid yet.` + button `Pay $150` (only when `can.pay`), else `Season fee $150. Pay <Org> directly.`;
  * paid by card `Paid $150 on Jun 2, 2027`; paid to the org `Paid to <Org> on Jun 3, 2027` (never the admin's name or the note); partial refund `Refunded $50 of $150`;
  * refunded `<Org> refunded $150 on Jul 20, 2027`, no Pay button. H2: two $150 card payments still read `Paid $150 on <first date>`.
  * Test ids (navigation.md §6): child-season-fee-<registrationId> (the status label and its line), child-season-pay-<registrationId>.
  */
 import { describe, expect, it } from "@jest/globals";
-import { light } from "@sm/theme";
-import { within } from "@testing-library/react-native";
 import type { TestInstance } from "test-renderer";
 import ChildProfile from "@/app/(tabs)/kids/[childId]/index";
-import { allText, itIsAccessibleLargest, press, styleOf, textOf } from "../_support";
+import { allText, itIsAccessibleLargest, press, textOf } from "../_support";
 import {
   childReg,
   FEE,
@@ -35,7 +33,7 @@ const open = (items: Record<string, unknown>[], extra = {}, params = {}) => {
     (r) => ({ r, api }),
   );
 };
-/** The status label (beside Registered) and the line below it. */
+/** The status word and the line below it. */
 type R = {
   byTestId(id: string): TestInstance;
   view: { getByTestId(id: string, o?: { includeHiddenElements: boolean }): unknown };
@@ -48,35 +46,17 @@ const statusNode = (r: R, id: string = FEE.regLeo) =>
 const fee = (r: R) =>
   `${textOf(statusNode(r))} ${textOf(r.byTestId(`child-season-fee-${FEE.regLeo}`))}`;
 
-/** The tint behind the word `text` inside the fee element (the status label's own view). */
-function tintOf(node: TestInstance, text: string): unknown {
-  let el: TestInstance | null = within(node as never).getByText(text, {
-    includeHiddenElements: true,
-  }) as unknown as TestInstance;
-  while (el) {
-    const bg = styleOf(el).backgroundColor;
-    if (bg) return bg;
-    el = el.parent;
-  }
-  return undefined;
-}
-
 describe("[US1-AS11, FR-010] Unpaid", () => {
-  it("`Registered` and `Unpaid` (warning), `Season fee $150, not paid yet.` and `Pay $150` when can.pay", async () => {
+  it("`Unpaid`, `Season fee $150, not paid yet.` and `Pay $150` when can.pay", async () => {
     const { r } = await open([childReg()]);
-    expect(textOf(r.byTestId("child-season-row"))).toContain("Registered");
     expect(fee(r)).toContain("Unpaid");
     expect(fee(r)).toContain("Season fee $150, not paid yet.");
     expect(textOf(r.byTestId(`child-season-pay-${FEE.regLeo}`))).toBe("Pay $150");
-    const t = light.color;
-    expect(tintOf(statusNode(r), "Unpaid")).toBe(t.statusWarning);
   });
 
-  it("[FR-010, P4] the status label is in the same row as `Registered`; the line and Pay are below it; the line is spoken with the status", async () => {
+  it("the line is spoken with the status, so the word is hidden from screen readers", async () => {
     const { r } = await open([childReg()]);
-    const status = statusNode(r);
-    const registered = within(r.byTestId("child-season-row") as never).getByText("Registered");
-    expect(status.parent).toBe((registered as unknown as TestInstance).parent?.parent);
+    expect(statusNode(r).props.accessibilityElementsHidden).toBe(true);
     const line = r.byTestId(`child-season-fee-${FEE.regLeo}`);
     expect(line.props.accessibilityLabel).toBe("Unpaid. Season fee $150, not paid yet.");
     expect(line.props.accessible).toBe(true);
@@ -108,7 +88,7 @@ describe("[US1-AS11, FR-010] Unpaid", () => {
     expect(r.queryByTestId(`child-season-pay-${FEE.regSofia}`)).not.toBeNull();
   });
 
-  it("no fee (`fee: null`): no status label, no line, no Pay: the row is today's", async () => {
+  it("no fee (`fee: null`): no status, no line, no Pay", async () => {
     const { r } = await open([childReg({ fee: null })]);
     expect(r.queryByTestId(`child-season-fee-${FEE.regLeo}`)).toBeNull();
     expect(allText(r)).not.toMatch(/Unpaid|Season fee/);
@@ -116,12 +96,11 @@ describe("[US1-AS11, FR-010] Unpaid", () => {
 });
 
 describe("[US1-AS12, AS13, FR-016] Paid and Refunded", () => {
-  it("paid by card: `Paid` (neutral) and `Paid $150 on Jun 2, 2027`, no Pay button", async () => {
+  it("paid by card: `Paid` and `Paid $150 on Jun 2, 2027`, no Pay button", async () => {
     const { r } = await open([childReg({ fee: paidByCard("2027-06-02") })]);
     expect(fee(r)).toContain("Paid");
     expect(fee(r)).toContain("Paid $150 on Jun 2, 2027");
     expect(r.queryByTestId(`child-season-pay-${FEE.regLeo}`)).toBeNull();
-    expect(tintOf(statusNode(r), "Paid")).toBe(light.color.statusNeutral);
   });
 
   it("[H2] two $150 card payments (the API sends the FIRST one's amount): still `Paid $150 on <first date>`, not $300", async () => {
@@ -150,7 +129,7 @@ describe("[US1-AS12, AS13, FR-016] Paid and Refunded", () => {
     expect(fee(r)).toContain("Refunded $50 of $150");
   });
 
-  it("fully refunded: `Refunded` (info) and `<Org> refunded $150 on Jul 20, 2027`, no Pay button", async () => {
+  it("fully refunded: `Refunded` and `<Org> refunded $150 on Jul 20, 2027`, no Pay button", async () => {
     const { r } = await open([
       childReg({
         fee: unpaidFee({
@@ -163,12 +142,6 @@ describe("[US1-AS12, AS13, FR-016] Paid and Refunded", () => {
     expect(fee(r)).toContain("Refunded");
     expect(fee(r)).toContain(`${ORG} refunded $150 on Jul 20, 2027`);
     expect(r.queryByTestId(`child-season-pay-${FEE.regLeo}`)).toBeNull();
-    expect(tintOf(statusNode(r), "Refunded")).toBe(light.color.statusInfo);
-  });
-
-  it("`Registered` stays beside the fee label (positive), the fee never replaces it", async () => {
-    const { r } = await open([childReg({ fee: paidByCard() })]);
-    expect(tintOf(r.byTestId("child-season-row"), "Registered")).toBe(light.color.statusPositive);
   });
 });
 

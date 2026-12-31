@@ -1,7 +1,7 @@
 /**
- * Runner plan for the 018 flow (the child page: switcher, More options). Seed: the 011 world (org Boerne Youth Chargers, Fall 2027 starting tomorrow,
+ * Runner plan for the 018 flow (the child sheet: switcher, More options). Seed: the 011 world (org Boerne Youth Chargers, Fall 2027 starting tomorrow,
  * team 3rd–4th Navy), Priya Ortega (harness) the guardian of Leo Ortega and Sofia Ortega, both on Navy, and one Navy practice three days after the
- * org's today (so the child page shows its Next up card). Env: EMAIL (Priya), SOFIA_ID.
+ * org's today (so the child sheet shows its next event). Env: EMAIL (Priya), SOFIA_ID.
  */
 import type { Persona } from "./harness.ts";
 import type { Plan } from "./plans.ts";

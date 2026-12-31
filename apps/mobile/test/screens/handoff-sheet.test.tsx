@@ -4,6 +4,7 @@
  * Test ids: handoff-heading, handoff-sentence, handoff-confirm, handoff-cancel, handoff-error.
  */
 import { describe, expect, it } from "@jest/globals";
+import { userEvent, waitFor } from "@testing-library/react-native";
 import HandOff from "@/app/(tabs)/kids/[childId]/hand-off";
 import { allText, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, c1AsAlice, ID } from "../fixtures";
@@ -65,6 +66,20 @@ describe("[US3-3] handing off", () => {
     expect(r.router.lastHref()).toMatch(/\/kids$/);
     expect(r.announcements.join(" ")).toMatch(/You no longer have access to Sam/);
   });
+});
+
+describe("[119c A3] the sheet's own ways out", () => {
+  it.each(["handoff-sheet-header-close", "handoff-sheet-dim"])(
+    "%s leaves as Cancel does: nothing is sent, back one screen, once",
+    async (control) => {
+      const a = world();
+      const r = await open(a);
+      await userEvent.press(r.byTestId(control));
+      await waitFor(() => expect(r.router.wentBack()).toBe(true));
+      expect(a.callsTo("POST", /hand-off$/)).toEqual([]);
+      expect(r.router.calls.map((c) => c.method)).toEqual(["back"]);
+    },
+  );
 });
 
 itIsAccessible("[FR-030]", "hand-off sheet", (v) => open(world(), v));

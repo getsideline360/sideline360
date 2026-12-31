@@ -41,17 +41,17 @@ anything change.
   the chosen half fills blue. Never chips, never green. One bar answers for all the event's
   children; "Answer separately" opens a sheet.
 - **Child key:** mark and first name, same place on List and Calendar; tap to filter. Wraps to two
-  lines, then folds into "Names"; names are never shortened.
+  lines, then "Names"; never shortened.
 - **Calendar days:** up to two child marks; then one mark and "+N".
 - **Sections on Home:** Changes, To do, Coming up. An empty section disappears; with nothing to
   do, one "You're all caught up" line.
+- **Confirms:** a short sheet; X or tap outside cancels.
+- **Edit pages:** grouped cards, buttons under each item; Save stays visible.
 - **Words:** each fact once per screen. No greeting.
 - **Large text:** rows wrap; nothing cut off at 2× on a 320-wide phone.
 
 ## Decided
 
-- 2026-12-28: keep the logo; trim the co-lead's mockups, don't reinvent.
-- 2026-12-28: no "Got it" on Home.
 - 2026-12-29: a new time clears a parent's Going answer.
 - 2026-12-29: one set for the whole app (card #14); club colours wait.
 - Chat role tags, the one exception to blues-only: Coach blue, Team Mom violet, Admin teal.

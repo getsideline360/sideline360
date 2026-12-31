@@ -1,5 +1,6 @@
 import type { ChildDetails, SaveChildDetailsRequest } from "@sm/contracts";
 import { CHILD_ITEMS, type ChildItem, isChildItem } from "@sm/domain";
+import { home } from "@sm/theme";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, useIsFocused, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
@@ -10,7 +11,20 @@ import { queryKeys } from "@/api/keys";
 import { useChild } from "@/features/children/useChild";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
-import { Button, Card, Heading, makeStyles, Placeholder, Screen, Text } from "@/ui";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
+import {
+  Button,
+  Heading,
+  HomeThemeProvider,
+  Icon,
+  type IconName,
+  makeStyles,
+  navyHeaderOptions,
+  Placeholder,
+  Screen,
+  Text,
+  useKeyboardShown,
+} from "@/ui";
 import {
   changesOf,
   type Edit,
@@ -25,31 +39,111 @@ import {
   unsent,
 } from "./detailsModel";
 import { DETAILS, ITEM_LABELS } from "./detailsWording";
-import { ItemFields, SeenBy } from "./ItemFields";
+import { ItemFields } from "./ItemFields";
 import { registrationApi } from "./registrationApi";
 import { useChildDetails } from "./useRegistrationQueries";
 
-const useStyles = makeStyles((t) => ({ actions: { gap: t.space.sm } }));
+const useStyles = makeStyles((t) => ({
+  item: { padding: t.space.md, gap: t.space.sm },
+  // The item being changed: a pale blue ground with a blue edge.
+  open: {
+    backgroundColor: t.color.statusInfo,
+    borderLeftWidth: t.space.xs,
+    borderLeftColor: t.color.accent,
+  },
+  // The first and last items keep the card's round corners under their tint.
+  first: { borderTopLeftRadius: home.radius.card, borderTopRightRadius: home.radius.card },
+  last: { borderBottomLeftRadius: home.radius.card, borderBottomRightRadius: home.radius.card },
+  head: { gap: t.space.xs },
+  buttons: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: t.space.sm },
+  line: { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: t.space.xs },
+  grow: { flex: 1 },
+  footer: { gap: t.space.sm },
+  notice: {
+    backgroundColor: t.color.surface,
+    borderWidth: t.size.hairline,
+    borderColor: home.color.changedEdge,
+    borderRadius: t.radius.md,
+    padding: t.space.md,
+  },
+}));
 
-/** The child's details (047, A4): any guardian sees, changes or clears each item. */
+/** The items that share a white card (119c): address; the two contacts; health, doctor and insurance; school. */
+const GROUPS: readonly (readonly ChildItem[])[] = [
+  ["address"],
+  ["contact_1", "contact_2"],
+  ["health", "doctor", "insurance"],
+  ["school"],
+];
+
+/** A line of words with its icon: never colour alone. `warning` is amber and bold, `muted` grey. */
+function IconLine({
+  icon,
+  text,
+  look = "default",
+  variant = "body",
+  testID,
+  alert = false,
+}: {
+  icon: IconName;
+  text: string;
+  look?: "default" | "muted" | "warning";
+  variant?: "body" | "caption";
+  testID?: string;
+  alert?: boolean;
+}) {
+  const styles = useStyles();
+  const color = look === "warning" ? "onStatusWarning" : look === "muted" ? "textMuted" : "text";
+  return (
+    <View style={styles.line}>
+      <Icon name={icon} color={color} small />
+      <View style={styles.grow}>
+        <Text
+          variant={variant}
+          color={color}
+          strong={look === "warning"}
+          testID={testID}
+          {...(alert ? { accessibilityRole: "alert" as const } : null)}
+        >
+          {text}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** The child's details (047, A4): any guardian sees, changes or clears each item. New look since 119c. */
 export function ChildDetailsScreen({ childId }: { childId: string }) {
+  return (
+    <HomeThemeProvider>
+      <Page childId={childId} />
+    </HomeThemeProvider>
+  );
+}
+
+function Page({ childId }: { childId: string }) {
   const child = useChild(childId);
   const query = useChildDetails(childId);
-  return (
-    <Screen scroll keyboardPersistTaps>
-      <Stack.Screen options={{ title: DETAILS.row }} />
-      {query.isError && !query.data ? (
-        <LoadError error={query.error} onRetry={() => void query.refetch()} />
-      ) : null}
-      {query.isPending || child.isPending ? <Placeholder /> : null}
-      {query.data && child.data ? (
+  const header = <Stack.Screen options={{ title: DETAILS.row, ...navyHeaderOptions }} />;
+  if (query.data && child.data)
+    return (
+      <>
+        {header}
         <Form
           childId={childId}
           firstName={child.data.firstName}
           details={query.data}
           reload={async () => (await query.refetch()).data}
         />
+      </>
+    );
+  return (
+    <Screen scroll>
+      {header}
+      {query.isError ? (
+        <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
+      {query.isPending || child.isPending ? <Placeholder /> : null}
     </Screen>
   );
 }
@@ -66,6 +160,8 @@ function Form({
   reload: () => Promise<ChildDetails | undefined>;
 }) {
   const styles = useStyles();
+  const card = useHomeCardStyles();
+  const keyboardShown = useKeyboardShown();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [edits, setEdits] = useState<Edits>({});
@@ -105,6 +201,7 @@ function Form({
     gcTime: 0,
     onSuccess: (saved, { sent }) => {
       queryClient.setQueryData(queryKeys.childDetails(childId), saved);
+      queryClient.setQueryData(queryKeys.childDetailsSheet(childId), saved);
       void queryClient.invalidateQueries({ queryKey: queryKeys.childActivity(childId) });
       const later = unsent(sent, latest.current, saved);
       setEdits(later);
@@ -155,106 +252,152 @@ function Form({
 
   const handled =
     isApiError(save.error, "edit_conflict") || isApiError(save.error, "address_hidden");
-  return (
-    <>
-      <Heading ref={headingRef}>{DETAILS.title(firstName)}</Heading>
-      {notice ? (
-        <Text tone="danger" accessibilityRole="alert" testID="details-notice">
-          {notice}
-        </Text>
-      ) : null}
-      {CHILD_ITEMS.map((item) => {
-        const stored = details.items[item];
-        const edit = edits[item];
-        const version = stored?.version ?? null;
-        const shared = details.hiddenFrom.filter(
-          (h) => item === "address" || (item === "school" && h.school),
-        );
-        return (
-          <Card key={item} testID={`details-item-${item}`}>
-            <Text variant="label">{ITEM_LABELS[item]}</Text>
-            {hiddenItem(details, item) ? (
-              <Text testID={`details-${item}-hidden`}>
-                {DETAILS.hidden(details.hidden?.orgNames ?? [])}
-              </Text>
+  const itemView = (item: ChildItem, index: number, count: number) => {
+    const stored = details.items[item];
+    const edit = edits[item];
+    const version = stored?.version ?? null;
+    const shared = details.hiddenFrom.filter(
+      (h) => item === "address" || (item === "school" && h.school),
+    );
+    const hidden = hiddenItem(details, item);
+    return (
+      <View
+        key={item}
+        testID={`details-item-${item}`}
+        style={[
+          styles.item,
+          index > 0 && card.divider,
+          edit?.form ? styles.open : null,
+          edit?.form && index === 0 ? styles.first : null,
+          edit?.form && index === count - 1 ? styles.last : null,
+        ]}
+      >
+        <View style={styles.head}>
+          <Text variant="label">{ITEM_LABELS[item]}</Text>
+          {hidden ? (
+            <IconLine
+              icon="eye-off"
+              text={DETAILS.hidden(details.hidden?.orgNames ?? [])}
+              testID={`details-${item}-hidden`}
+            />
+          ) : null}
+          {!hidden && item === "address" && details.seenBy.length > 0 ? (
+            <IconLine
+              icon="eye"
+              look="muted"
+              variant="caption"
+              text={DETAILS.seenBy(details.seenBy)}
+              testID="details-address-seen-by"
+            />
+          ) : null}
+          {hidden
+            ? null
+            : shared.map((h) => (
+                <IconLine
+                  key={`${h.guardianName}-${h.orgName}`}
+                  icon="eye-off"
+                  look="muted"
+                  variant="caption"
+                  text={DETAILS.hiddenFrom(h.guardianName, h.orgName)}
+                  testID={`details-${item}-hidden-from`}
+                />
+              ))}
+          {!hidden && changed.includes(item) ? (
+            <IconLine
+              icon="changed"
+              look="warning"
+              variant="caption"
+              text={DETAILS.savedNow(stored ? summaryOf(item, stored.value) : DETAILS.notGiven)}
+              testID={`details-${item}-saved-now`}
+            />
+          ) : null}
+          {hidden || edit?.form ? null : edit ? (
+            <IconLine icon="delete" look="muted" variant="caption" text={DETAILS.willClear} />
+          ) : (
+            <Text testID={`details-${item}-summary`} tone={stored ? "default" : "muted"}>
+              {stored ? summaryOf(item, stored.value) : DETAILS.notGiven}
+            </Text>
+          )}
+        </View>
+        {!hidden && edit?.form ? (
+          <ItemFields
+            item={item}
+            form={edit.form}
+            errors={errors[item]}
+            onChange={(form) => put(item, { version: edit.version, form })}
+          />
+        ) : null}
+        {hidden ? null : (
+          <View style={styles.buttons}>
+            {edit ? (
+              <Button
+                variant="secondary"
+                label={DETAILS.undo}
+                accessibilityLabel={`${DETAILS.undo}, ${ITEM_LABELS[item]}`}
+                testID={`details-${item}-undo`}
+                onPress={() => put(item, undefined)}
+              />
             ) : (
-              <View style={styles.actions}>
-                {item === "address" ? <SeenBy names={details.seenBy} /> : null}
-                {shared.map((h) => (
-                  <Text
-                    key={`${h.guardianName}-${h.orgName}`}
-                    variant="caption"
-                    tone="muted"
-                    testID={`details-${item}-hidden-from`}
-                  >
-                    {DETAILS.hiddenFrom(h.guardianName, h.orgName)}
-                  </Text>
-                ))}
-                {changed.includes(item) ? (
-                  <Text testID={`details-${item}-saved-now`}>
-                    {DETAILS.savedNow(stored ? summaryOf(item, stored.value) : DETAILS.notGiven)}
-                  </Text>
-                ) : null}
-                {edit?.form ? (
-                  <ItemFields
-                    item={item}
-                    form={edit.form}
-                    errors={errors[item]}
-                    onChange={(form) => put(item, { version: edit.version, form })}
-                  />
-                ) : edit ? (
-                  <Text tone="muted">{DETAILS.willClear}</Text>
-                ) : (
-                  <Text testID={`details-${item}-summary`} tone={stored ? "default" : "muted"}>
-                    {stored ? summaryOf(item, stored.value) : DETAILS.notGiven}
-                  </Text>
-                )}
-                {edit ? (
-                  <Button
-                    variant="secondary"
-                    label={DETAILS.undo}
-                    accessibilityLabel={`${DETAILS.undo}, ${ITEM_LABELS[item]}`}
-                    testID={`details-${item}-undo`}
-                    onPress={() => put(item, undefined)}
-                  />
-                ) : (
-                  <Button
-                    variant="secondary"
-                    label={stored ? DETAILS.change : DETAILS.add}
-                    accessibilityLabel={`${stored ? DETAILS.change : DETAILS.add}, ${ITEM_LABELS[item]}`}
-                    testID={`details-${item}-change`}
-                    onPress={() =>
-                      put(item, { version, form: formOf(item, stored?.value ?? null) })
-                    }
-                  />
-                )}
-                {stored && edit?.form !== null ? (
-                  <Button
-                    variant="secondary"
-                    label={DETAILS.clear}
-                    accessibilityLabel={`${DETAILS.clear}, ${ITEM_LABELS[item]}`}
-                    testID={`details-${item}-clear`}
-                    onPress={() => put(item, { version: edit?.version ?? version, form: null })}
-                  />
-                ) : null}
-              </View>
+              <Button
+                variant="secondary"
+                label={stored ? DETAILS.change : DETAILS.add}
+                accessibilityLabel={`${stored ? DETAILS.change : DETAILS.add}, ${ITEM_LABELS[item]}`}
+                testID={`details-${item}-change`}
+                onPress={() => put(item, { version, form: formOf(item, stored?.value ?? null) })}
+              />
             )}
-          </Card>
-        );
-      })}
-      <ActionError
-        error={handled ? null : save.error}
-        testID="details-save-error"
-        onRetry={submit}
-      />
-      <Button
-        label={DETAILS.save}
-        testID="details-save"
-        disabled={!dirty}
-        loading={save.isPending}
-        onPress={submit}
-      />
+            {stored && edit?.form !== null ? (
+              <Button
+                variant="secondary"
+                label={DETAILS.clear}
+                accessibilityLabel={`${DETAILS.clear}, ${ITEM_LABELS[item]}`}
+                testID={`details-${item}-clear`}
+                onPress={() => put(item, { version: edit?.version ?? version, form: null })}
+              />
+            ) : null}
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  return (
+    <Screen
+      scroll
+      keyboardPersistTaps
+      // With the keyboard up Save sits at the end of the page, never behind the keyboard.
+      footerFloats={!keyboardShown}
+      footer={
+        <View style={styles.footer}>
+          <ActionError
+            error={handled ? null : save.error}
+            testID="details-save-error"
+            onRetry={submit}
+          />
+          <Button
+            label={DETAILS.save}
+            testID="details-save"
+            disabled={!dirty}
+            loading={save.isPending}
+            onPress={submit}
+          />
+        </View>
+      }
+    >
+      <Heading ref={headingRef} caps>
+        {DETAILS.title(firstName)}
+      </Heading>
+      {notice ? (
+        <View style={styles.notice}>
+          <IconLine icon="changed" look="warning" text={notice} testID="details-notice" alert />
+        </View>
+      ) : null}
+      {GROUPS.map((group) => (
+        <View key={group[0]} style={card.card}>
+          {group.map((item, index) => itemView(item, index, group.length))}
+        </View>
+      ))}
       {dialog}
-    </>
+    </Screen>
   );
 }

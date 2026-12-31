@@ -395,28 +395,19 @@ describe("[stack 8] coach: the assignment ended while the event page was open", 
 
 /* ---------------------------------- guardian ---------------------------------- */
 
-describe("[stack 9] guardian: child -> See schedule -> event, Back twice", () => {
-  it("-> [kids, child C]; focus on 'See schedule'", async () => {
+describe("[stack 9] guardian: child sheet -> next event, Back", () => {
+  it("-> [kids, child C]; focus on the event row", async () => {
     const api = guardianApi();
     const child = await renderApp(<ChildProfile />, { api, params: { childId: FID.c1 } });
-    await press(child, "next-see-schedule");
-    expect(calls(child).at(-1)?.href).toBe(`${KID}/teams/${ID.navy}/schedule`);
-    const schedule = await renderApp(<GuardianSchedule />, { api, params: guardianParams });
-    await userEvent.press(schedule.byTestId(`team-schedule-row-${EV(1)}`));
-    await schedule.settle();
-    expect(calls(schedule).at(-1)?.href).toBe(`${KID}/teams/${ID.navy}/events/${EV(1)}`);
+    await press(child, "child-next-card");
+    expect(calls(child).at(-1)?.href).toBe(`${KID}/teams/${ID.navy}/events/${EV(1)}`);
     const base = [KIDS, KID];
-    const stack = applyNav(base, [...calls(child), ...calls(schedule)]);
-    expect(stack).toEqual([
-      ...base,
-      `${KID}/teams/${ID.navy}/schedule`,
-      `${KID}/teams/${ID.navy}/events/${EV(1)}`,
-    ]);
-    expect(applyNav(stack, [BACK, BACK])).toEqual(base);
-    await schedule.view.unmount();
+    const stack = applyNav(base, calls(child));
+    expect(stack).toEqual([...base, `${KID}/teams/${ID.navy}/events/${EV(1)}`]);
+    expect(applyNav(stack, [BACK])).toEqual(base);
     const seen = watchFocus();
     await child.nav.refocus();
-    expect(seen.at(-1)).toBe("next-see-schedule");
+    expect(seen.at(-1)).toBe("child-next-card");
   });
 });
 
@@ -453,18 +444,16 @@ describe("[stack 10] guardian: the child is taken off the team", () => {
 });
 
 describe("[stack 16] guardian: the Kids tab pressed again", () => {
-  it("[kids, child C, team schedule] and [kids, child C, schedule, event] both become ['/kids']", async () => {
+  it("[kids, child C, event] and [kids, child C, team schedule, event] both become ['/kids']", async () => {
     const api = guardianApi();
     const child = await renderApp(<ChildProfile />, { api, params: { childId: FID.c1 } });
-    await press(child, "next-see-schedule");
-    const schedule = await renderApp(<GuardianSchedule />, { api, params: guardianParams });
+    await press(child, "child-next-card");
     const base = [KIDS, KID];
-    const onSchedule = applyNav(base, calls(child));
-    expect(onSchedule).toEqual([...base, `${KID}/teams/${ID.navy}/schedule`]);
-    expect(applyNav(onSchedule, [REPRESS])).toEqual([KIDS]);
+    expect(applyNav(applyNav(base, calls(child)), [REPRESS])).toEqual([KIDS]);
+    const schedule = await renderApp(<GuardianSchedule />, { api, params: guardianParams });
     await userEvent.press(schedule.byTestId(`team-schedule-row-${EV(1)}`));
     await schedule.settle();
-    const onEvent = applyNav(base, [...calls(child), ...calls(schedule)]);
+    const onEvent = applyNav([...base, `${KID}/teams/${ID.navy}/schedule`], calls(schedule));
     expect(onEvent).toEqual([
       ...base,
       `${KID}/teams/${ID.navy}/schedule`,

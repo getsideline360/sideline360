@@ -44,6 +44,8 @@ export const ICONS = {
   // A payment card (a fee).
   card: [{ kind: "rect", x: 3, y: 6, width: 18, height: 13, rx: 2 }, path("M3 10h18")],
   info: [{ kind: "circle", cx: 12, cy: 12, r: 9 }, path("M12 11v6M12 7.5v.5")],
+  // A clock: something still waiting (an invite not yet accepted).
+  clock: [{ kind: "circle", cx: 12, cy: 12, r: 8.5 }, path("M12 7.5V12l3 2")],
   // A circle with a slash (cancelled) and a triangle with a bar (changed): status words always carry one.
   cancelled: [{ kind: "circle", cx: 12, cy: 12, r: 8.5 }, path("M6 6l12 12")],
   changed: [path("M12 4l9 16H3z"), path("M12 10v4M12 17h.01")],

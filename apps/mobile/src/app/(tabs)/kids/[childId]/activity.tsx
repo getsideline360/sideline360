@@ -9,10 +9,27 @@ import { ActivityList } from "@/features/children/ActivityList";
 import { useChild } from "@/features/children/useChild";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
-import { Button, EmptyState, Heading, Placeholder, Screen, type Text } from "@/ui";
+import {
+  Button,
+  EmptyState,
+  Heading,
+  HomeThemeProvider,
+  navyHeaderOptions,
+  Placeholder,
+  Screen,
+  type Text,
+} from "@/ui";
 
-/** Child activity, "See all" (FR-027): every audit entry for the child, newest first, plain language. */
+/** Child activity, "See all" (FR-027): every audit entry for the child, newest first, plain language. New look since 119c. */
 export default function ChildActivity() {
+  return (
+    <HomeThemeProvider>
+      <Page />
+    </HomeThemeProvider>
+  );
+}
+
+function Page() {
   const childId = useStringParam("childId");
   const child = useChild(childId);
   const feed = useInfiniteQuery({
@@ -29,8 +46,8 @@ export default function ChildActivity() {
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: "Activity" }} />
-      <Heading ref={titleRef} testID="child-activity-title">
+      <Stack.Screen options={{ title: "Activity", ...navyHeaderOptions }} />
+      <Heading ref={titleRef} testID="child-activity-title" caps>
         {child.data ? `${possessive(child.data.firstName)} activity` : "Activity"}
       </Heading>
       {feed.isError ? <LoadError error={feed.error} onRetry={() => void feed.refetch()} /> : null}

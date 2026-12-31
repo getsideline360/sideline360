@@ -138,10 +138,9 @@ describe("[US4-AS1] the team on the Seasons row", () => {
     ]);
     expect(allText(r)).not.toMatch(/@|\+1\d{10}|\(415\)|phone|email/i);
   });
-  it("the Withdraw action and the division line are unchanged", async () => {
+  it("the division line is unchanged", async () => {
     const r = await open([item({ team: { name: "3rd–4th Gold", staffGroups: [] } })]);
     expect(textOf(r.byTestId("child-season-row"))).toContain("3rd–4th");
-    expect(r.queryByTestId("child-season-withdraw")).not.toBeNull();
   });
 });
 

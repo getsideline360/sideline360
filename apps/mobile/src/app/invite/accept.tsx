@@ -148,7 +148,11 @@ function InvitationView({
         queryClient.invalidateQueries({ queryKey: queryKeys.me }),
         queryClient.invalidateQueries({ queryKey: queryKeys.notices }),
       ]);
-      router.dismissTo({ pathname: "/(tabs)/kids/[childId]", params: { childId: res.childId } });
+      // The child's page is a sheet: `withAnchor` puts Family under it when the tab was never opened.
+      router.dismissTo(
+        { pathname: "/(tabs)/kids/[childId]", params: { childId: res.childId } },
+        { withAnchor: true },
+      );
     },
     onError,
   });

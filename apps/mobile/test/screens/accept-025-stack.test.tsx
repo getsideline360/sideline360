@@ -38,7 +38,11 @@ const ACCEPT_G = `/invite/accept?t=${INVITE_TOKEN}`;
 const ACCEPT_A = `/admin-invite/accept?t=${ADMIN_TOKEN}`;
 const modalPresent = (stack: readonly string[]) => stack.some((h) => /accept/.test(h));
 const calls = (r: RenderedApp): NavCall[] =>
-  r.router.calls.map((c) => ({ method: c.method, href: c.href }));
+  r.router.calls.map((c) => ({
+    method: c.method,
+    href: c.href,
+    ...(c.withAnchor ? { withAnchor: true } : {}),
+  }));
 const back: NavCall = { method: "back", href: null };
 
 /* ---------------------------------------------------------------- guardian */
@@ -79,6 +83,13 @@ describe("[contracts §9.2] guardian accept leaves the Family stack as [Family, 
     const r = await guardianAccept();
     const stack = applyNav([KIDS, child(ID.c1), ACCEPT_G], calls(r));
     expect(stack).toEqual([KIDS, child(ID.c1)]);
+  });
+
+  it("[119b] the Family tab never opened: Family goes under the sheet, so closing it lands there", async () => {
+    const r = await guardianAccept();
+    const stack = applyNav([], calls(r), { anchor: KIDS });
+    expect(stack).toEqual([KIDS, child(ID.c1)]);
+    expect(applyNav(stack, [back])).toEqual([KIDS]);
   });
 
   it("accepting leaves the modal by dismissTo only: no push, no navigate that would keep it under the page", async () => {

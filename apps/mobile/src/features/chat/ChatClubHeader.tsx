@@ -5,23 +5,11 @@ import type { ComponentRef, Ref } from "react";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { HomeHeader, initialsOf } from "@/features/home/HomeHeader";
+import { openInHome } from "@/features/home/openInHome";
 import type { Heading } from "@/ui";
 import { CHAT } from "./wording";
 
 const noRef = () => {};
-
-/**
- * Opens a page of the Home tab on top of Home's root: that stack is popped first, so a second tap from Chat never leaves two
- * copies of the page. As the Admin chip: switch tabs, then pop.
- */
-function openInHome(
-  router: ReturnType<typeof useRouter>,
-  href: "/(tabs)/home/account" | "/(tabs)/home/activity",
-): void {
-  router.navigate("/(tabs)/home");
-  router.dismissAll();
-  router.push(href, { withAnchor: true });
-}
 
 /** The club's name when every current chat is in one club, otherwise "Chat" (118b A3). */
 export function firstPageTitle(current: readonly Pick<ChatRoomRow, "orgName">[]): string {

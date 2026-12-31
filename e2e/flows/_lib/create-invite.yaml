@@ -1,7 +1,21 @@
 appId: com.example.sportsmgmt.e2e
 ---
 # Sub-flow. Needs env INVITEE, REL (relationship testID suffix, e.g. grandparent), INVITEE_EMAIL. Starts on
-# the child's profile of a managing guardian; ends on the invite sent state with the share sheet dismissed.
+# a managing guardian's sheet for the child; ends on the invite sent state with the share sheet dismissed.
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-guardians
+- tapOn:
+    id: child-guardians
+- extendedWaitUntil:
+    visible:
+      id: guardians-heading
+    timeout: 10000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: child-invite
 - tapOn:
     id: child-invite
 - tapOn:

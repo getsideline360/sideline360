@@ -524,6 +524,7 @@ export const RULES: Rule[] = [
     "children",
     `${T}/kids/**`,
     `${M}/features/children/**`,
+    `${M}/features/family/**`,
     `${API}/routes/children.ts`,
     `${Q}/children.ts`,
     "packages/contracts/src/api/children.ts",
