@@ -285,6 +285,7 @@ export const RULES: Rule[] = [
     "packages/contracts/src/api/schedules.ts",
     "packages/domain/src/schedule.ts",
     `${MIG}/*_{67,68,69}_*.sql`,
+    `${MIG}/*_106_*.sql`, // 156: the read behind "Who's coming"
   ),
   // posts about an event (031): chat posts carry an event of the team's schedule, and deleting the event drops the tag
   ...rules(

@@ -15,6 +15,7 @@ import {
   SeasonSchedule,
   type SeasonScheduleRow as SeasonScheduleRowSchema,
   SeasonScheduleSummary,
+  TeamEventAnswers,
   TeamSchedule,
 } from "@sm/contracts";
 import { ApiError, isApiError, request } from "@/api/client";
@@ -97,6 +98,11 @@ export const scheduleApi = {
     });
     return scope.kind === "guardian" ? offTeam(call) : call;
   },
+  /** Who's coming (156): the coach's and admin's read only; a guardian has none. */
+  answers: (scope: Scope, eventId: string) =>
+    request("GET", `${teamPath(scope)}/events/${enc(eventId)}/answers`, {
+      response: TeamEventAnswers,
+    }),
   form: (scope: Scope) => request("GET", `${teamPath(scope)}/event-form`, { response: EventForm }),
   preview: (scope: Scope, body: PreviewPracticesRequest) =>
     request("POST", `${teamPath(scope)}/events/preview`, {

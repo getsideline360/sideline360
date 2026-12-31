@@ -1,0 +1,51 @@
+appId: com.example.sportsmgmt.e2e
+name: "[156 A1] a parent answers Going and the team's head coach sees the number and the child's name"
+tags: [schedules, coach]
+---
+# Covers: [156 A1] one answer from a family, read by the coach on the phone. The other states (groups, zero, numbers only, loading, failed, stale) are component tests:
+#   apps/mobile/test/screens/event-whos-coming.test.tsx.
+# RUNNER: seed (plans-015.ts): 011's head-coach seed (Luis Ortega, EMAIL, head coach of 3rd–4th Navy; Priya Ortega is the guardian of Ava Nguyen, on Navy; practice P1 two days ahead); Priya has answered Going for Ava on P1.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-teams.yaml
+- tapOn:
+    id: my-teams-row
+    text: "3rd.4th Navy.*"
+- extendedWaitUntil:
+    visible:
+      id: coach-team-heading
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: schedule-row-${P1_ID}
+- tapOn:
+    id: schedule-row-${P1_ID}
+- extendedWaitUntil:
+    visible:
+      id: event-title
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: whos-coming-see-names
+- tapOn:
+    id: whos-coming-see-names
+- extendedWaitUntil:
+    visible:
+      id: whos-coming-sheet-title
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: whos-coming-name-going
+- assertVisible:
+    id: whos-coming-name-going
+    text: "Ava Nguyen"
+- tapOn:
+    id: whos-coming-sheet-header-close
+- assertNotVisible:
+    id: whos-coming-sheet-title

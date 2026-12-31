@@ -279,3 +279,23 @@ export const LOST = {
   guardian: (child: string, team: string) => `${child} is no longer on ${team}.`,
   admin: (org: string) => `You no longer have access to schedules for ${org}.`,
 } as const;
+
+/** "Who's coming" on the coach's and admin's event page (156). */
+export const WHO = {
+  title: "Who's coming",
+  onRoster: (n: number) => `${n} on the roster`,
+  eventLine: (event: string, n: number) => `${event} · ${n} on the roster`,
+  going: "Going",
+  notGoing: "Not going",
+  noAnswer: "No answer",
+  seeNames: "See names",
+  /** With the hint, a screen reader says "14 going, button, shows names". */
+  count: (n: number, label: string) => `${n} ${label.toLowerCase()}`,
+  showsNames: "shows names",
+  loading: "Loading who's coming",
+  failed: "Couldn't load who's coming.",
+  offline: "No signal. Who's coming will show when you're back online.",
+  retry: "Try again",
+  staleOffline: (time: string) => `No signal. Answers as of ${time}.`,
+  staleFailed: (time: string) => `Couldn't refresh. Answers as of ${time}.`,
+} as const;
