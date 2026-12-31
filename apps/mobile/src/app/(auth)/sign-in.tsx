@@ -1,3 +1,4 @@
+import { onboarding } from "@sm/theme";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -12,7 +13,7 @@ import { clearTermsAccepted } from "@/onboarding/termsAccepted";
 import { Banner, Button, Heading, OnboardingThemeProvider, Screen, Text, TextField } from "@/ui";
 import {
   AppleMark,
-  BrandLogo,
+  BrandEmblem,
   GoogleMark,
   LegalLinks,
   LegalSheet,
@@ -103,7 +104,9 @@ export default function SignIn() {
       <OnboardingFonts>
         <Screen scroll keyboardPersistTaps headerless>
           <View style={{ alignItems: "center", gap: 0 }}>
-            <BrandLogo />
+            <View style={{ marginBottom: onboarding.space.lg }}>
+              <BrandEmblem />
+            </View>
             <Text variant="caption" tone="accent" align="center">
               WELCOME TO
             </Text>
