@@ -285,6 +285,7 @@ export const RULES: Rule[] = [
     "packages/contracts/src/api/schedules.ts",
     "packages/domain/src/schedule.ts",
     `${MIG}/*_{67,68,69}_*.sql`,
+    `${MIG}/*_106_*.sql`, // 156: the read behind "Who's coming"
   ),
   // posts about an event (031): chat posts carry an event of the team's schedule, and deleting the event drops the tag
   ...rules(
@@ -293,6 +294,12 @@ export const RULES: Rule[] = [
     `${MIG}/*_{84,85}_*.sql`,
     `${MIG}/*_103_*.sql`, // 157: the count, bar post and own children for the event cards in a chat room
     `${MIG}/*_104_*.sql`, // 179: the card's opponent, arrive time and old values; a new opponent moves the posts
+  ),
+  // Team Mom (158): a second team role, on the staff screens, the coach's Teams tab and in chat
+  ...rules(
+    area("chat", "staff", "coach"),
+    "a second team role: migration 105 adds it, with who coaches on the role and on each chat post",
+    `${MIG}/*_105_*.sql`,
   ),
   // chat (012)
   ...rules(
@@ -360,7 +367,7 @@ export const RULES: Rule[] = [
     "packages/contracts/src/api/staff.ts",
     "packages/domain/src/staff.ts",
     `${MIG}/*_{36,37,40,42,43,44,45,47,48,49,50,51,52,53}_*.sql`,
-    `${MIG}/*_105_*.sql`, // 136: club slug, closed branding table, Team Manager role
+    `${MIG}/*_107_*.sql`, // 136: club slug, closed branding table, Team Manager role
   ),
   // teams (005)
   ...rules(

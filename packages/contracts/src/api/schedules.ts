@@ -355,6 +355,33 @@ export const ChildSchedulesResponse = z.object({
 export const AdminTeamParams = z.object({ orgId: Uuid, seasonId: Uuid, teamId: Uuid });
 export const AdminEventParams = AdminTeamParams.extend({ eventId: Uuid });
 export const CoachEventParams = z.object({ teamId: Uuid, eventId: Uuid });
+
+/**
+ * Who is coming to one event, for the team's staff and the club's admins (156). `answers` is null for a cancelled or
+ * ended event. `roster` = `going + notGoing + noAnswer`: the children now on the team. `names` is in roster order and is
+ * null for a reader who gets the numbers only; it never holds an id or any other field.
+ */
+export const TeamEventAnswers = z.strictObject({
+  answers: z
+    .strictObject({
+      startsAt: IsoDateTime,
+      roster: z.number().int().nonnegative(),
+      going: z.number().int().nonnegative(),
+      notGoing: z.number().int().nonnegative(),
+      noAnswer: z.number().int().nonnegative(),
+      names: z
+        .array(
+          z.strictObject({
+            firstName: z.string(),
+            lastName: z.string(),
+            going: z.boolean().nullable(),
+          }),
+        )
+        .nullable(),
+    })
+    .nullable(),
+});
+export type TeamEventAnswers = z.infer<typeof TeamEventAnswers>;
 export const ChildTeamParams = z.object({ childId: Uuid, teamId: Uuid });
 export const ChildEventParams = ChildTeamParams.extend({ eventId: Uuid });
 

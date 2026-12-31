@@ -2,6 +2,7 @@ import type { ComponentRef, Ref } from "react";
 import { Pressable } from "react-native";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
+import type { TextTone } from "./Text";
 import { makeStyles } from "./theme";
 
 const useStyles = makeStyles((t) => ({
@@ -26,6 +27,8 @@ export type IconButtonProps = {
   disabled?: boolean;
   /** `surface`: a white circle (a control on the page colour); `filled`: an ink circle (the main action of a bar, such as Send). */
   look?: "plain" | "surface" | "filled";
+  /** The icon's colour when the button sits on a dark ground (the navy bar, 124a). */
+  tone?: TextTone;
   testID?: string;
   ref?: Ref<ComponentRef<typeof Pressable>>;
 };
@@ -36,6 +39,7 @@ export function IconButton({
   onPress,
   disabled = false,
   look = "plain",
+  tone,
   testID,
   ref,
 }: IconButtonProps) {
@@ -56,7 +60,11 @@ export function IconButton({
         disabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} {...(look === "filled" ? { tone: "onAccent" as const } : null)} />
+      <Icon
+        name={icon}
+        {...(look === "filled" ? { tone: "onAccent" as const } : null)}
+        {...(tone ? { tone } : null)}
+      />
     </Pressable>
   );
 }

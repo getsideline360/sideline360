@@ -11,6 +11,7 @@ import type {
   ScheduleEvent,
   SeasonSchedule as SeasonScheduleSchema,
   SeasonScheduleSummary as SeasonScheduleSummarySchema,
+  TeamEventAnswers,
   TeamSchedule,
 } from "@sm/contracts";
 import { SEASON_SCHEDULE_PAGE } from "@sm/contracts";
@@ -534,6 +535,43 @@ export async function eventDetail(
     noticeActor,
     audience,
     history: acting.as === "org" ? await eventHistory(tx, d.org_id, eventId) : null,
+  };
+}
+
+// --- who is coming ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * `app.team_event_answers` (156) decides who gets numbers and who gets names. No row (cancelled, ended, not this team's
+ * event, or not the caller's to read) is `answers: null`, not told apart.
+ */
+export async function teamEventAnswers(
+  tx: Tx,
+  teamId: string,
+  eventId: string,
+): Promise<TeamEventAnswers> {
+  const rows = await tx<
+    {
+      starts_at: Date;
+      roster: number;
+      going: number;
+      not_going: number;
+      no_answer: number;
+      names: NonNullable<TeamEventAnswers["answers"]>["names"];
+    }[]
+  >`
+    select starts_at, roster, going, not_going, no_answer, names
+      from app.team_event_answers(${teamId}::uuid, ${eventId}::uuid)`;
+  const r = rows[0];
+  if (!r) return { answers: null };
+  return {
+    answers: {
+      startsAt: r.starts_at.toISOString(),
+      roster: r.roster,
+      going: r.going,
+      notGoing: r.not_going,
+      noAnswer: r.no_answer,
+      names: r.names,
+    },
   };
 }
 

@@ -62,7 +62,7 @@ See Non-goals. Also out of scope: changing `app.start_club`, `ops.create_org`, o
 
 The implementation change:
 
-- **Data:** one new migration after `104_chat_card_opponent_arrive` (next unused number `105` at build time, timestamp after `20261230000104`). Columns, constraints, indexes, RLS, grants, and revokes are in the Plan.
+- **Data:** one new migration after `106_team_event_answers` on main (next unused number `107` at build time, timestamp after `20261230000106`). Columns, constraints, indexes, RLS, grants, and revokes are in the Plan.
 - **API:** none. Existing org and roles routes pick up the seeded role from data.
 - **Screens:** none that invite or theme a club. `GET /v1/roles` returns the new role row with `invitable: false`, so the invite screen does not offer it until a later change sets `invitable` true.
 - **Tests:** new pgTAP and API files, plus updates in the same implementation PR to `010_catalog_guards.sql` (table list), `024_role_invariants.sql` (role count and `team_manager` seed), `039_role_as_data.sql` (role already seeded), and `apps/api/test/integration/staff-page.test.ts` (roles list includes `team_manager`; invitable flag and sort order follow the decided answers).
@@ -91,7 +91,7 @@ Fee pass-through is not stored here. It arrives with a later checkout brief as a
 
 ### Migration outline
 
-File name: `supabase/migrations/20261231000105_105_org_foundation.sql`. The number is the next unused migration at build time (`105` after `104_chat_card_opponent_arrive`).
+File name: `supabase/migrations/20261231000107_107_org_foundation.sql`. The number is the next unused migration at build time (`107` after `106_team_event_answers` on main).
 
 #### 1. `app.organization.slug`
 
@@ -218,7 +218,7 @@ The migration also revokes `USAGE` on schema `public` from `anon` and `authentic
 
 #### 7. Reversibility
 
-Repo migrations are forward-only. A reverse is a later migration, not an edit of `105`:
+Repo migrations are forward-only. A reverse is a later migration, not an edit of `107`:
 
 - Drop `app.org_branding`.
 - Drop `slug` only if no later ticket has stored values that must be kept.
@@ -303,15 +303,15 @@ The implementation security review checks:
 
 ### `scripts/verify` plan
 
-- This is the implementation pull request: migration `105`, the tests-first pgTAP and API tests, and the Decided edits to this brief.
+- This is the implementation pull request: migration `107`, the tests-first pgTAP and API tests, and the Decided edits to this brief.
 - During the build: `scripts/verify --fast` on touched files and `scripts/verify --quick`.
 - Full lane, once, after tests-first, build, code review, and security review: `scripts/verify` (the full check). That is the only green. The pull request reports which stages ran and their counts.
 - `VERIFY_E2E=0` is not a pass. Stages that cannot run on a Linux build host (phone e2e) are listed in the pull request for CI and the CTO's Mac. `--all` is for release, not this ticket.
 
 ### Rollout
 
-1. Owner approves this brief (this pull request). No merge of application code.
-2. Implementation branch writes tests first, then the migration. Nothing is applied to a hosted database from a laptop or from this agent.
+1. The brief was approved on brief pull request #40. This pull request carries the build.
+2. Implementation branch wrote tests first, then the migration. Nothing is applied to a hosted database from a laptop or from this agent.
 3. Owner reviews and merges the implementation pull request.
 4. Owner applies the new migration to the hosted database used for staging, then verifies `slug`, `app.org_branding`, `team_manager` (label `Team Manager`, approved invitable flag, sort order, no emergency read), and `postgres` default privileges on `public`.
 5. If a hosted role can change `supabase_admin` default privileges, the owner runs that one-off. If nobody can, the gap is accepted because the catalog guard fails if anything lands in `public`.
@@ -337,7 +337,7 @@ Backend owner, implementation answers:
 
 9. **Closed-table SELECT.** Follow the fee-table matrix: `hidden` for session personas; `42501` for anon, service_role, sm_operator and api_service. The earlier “count 0” wording is superseded.
 10. **Audit action for seeding `team_manager`.** `ops.define_role` already writes `role.defined` on a first define and `role.changed` on a later change. BE-1 does not add a new audit key. The seed is a first define, so the pin asserts `role.defined`.
-11. **Migration number.** Next unused number at build time: `105` (`20261231000105_105_org_foundation.sql`). The earlier “102” in this brief was stale.
+11. **Migration number.** Next unused number at build time: `107` (`20261231000107_107_org_foundation.sql`). The earlier “102” and “105” mentions in this brief were stale relative to main.
 12. **Registrar and treasurer on org detail.** Today’s 200 on `GET /v1/admin/orgs/:orgId` stays. Another club is 404.
 13. **039 redefine.** The in-file `ops.define_role` that makes `team_manager` invitable is rolled back with that test file.
 
@@ -364,7 +364,7 @@ Backend owner, implementation answers:
 - Open questions 1–8 moved into Decided.
 - Closed-table SELECT follows the fee-table matrix (`hidden` / `42501`), not “count 0”.
 - First seed of `team_manager` writes `role.defined`, the existing `ops.define_role` action.
-- Migration number is 105, not 102.
+- Migration number is 107 on main (was 105 before `105_team_mom` landed).
 - Registrar and treasurer keep today’s 200 on their own club’s org detail.
 - `037_permission_gate.sql` role-order pin now includes `team_manager` at sort 25.
 - `139_org_foundation.sql` grant check uses `has_any_column_privilege` only for SELECT/INSERT/UPDATE, because Postgres rejects DELETE/TRUNCATE on that function (`22023`).

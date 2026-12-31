@@ -1,4 +1,4 @@
--- 105 (specs/136-org-foundation, BE-1): nullable unique club slug, closed branding table, Team Manager role,
+-- 107 (specs/136-org-foundation, BE-1): nullable unique club slug, closed branding table, Team Manager role,
 -- and public-schema default privileges. Catalog-only on app.organization: existing rows keep a null slug.
 -- No branding rows, no derived-theme table, no platform-staff table, no objects in public.
 

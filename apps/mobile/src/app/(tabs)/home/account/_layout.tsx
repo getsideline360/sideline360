@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { useBackToHome } from "@/features/home/BackToHome";
-import { useStackScreenOptions } from "@/ui";
+import { navyHeaderOptions, useStackScreenOptions } from "@/ui";
 
 /** Link-opened routes get the Account page underneath, so Back works. */
 export const unstable_settings = { initialRouteName: "index" };
@@ -13,7 +13,7 @@ export default function AccountLayout() {
   return (
     <Stack screenOptions={useStackScreenOptions()}>
       {/* The page draws its own "Account" heading: the header carries Back only. */}
-      <Stack.Screen name="index" options={{ title: "", ...back }} />
+      <Stack.Screen name="index" options={{ title: "", ...navyHeaderOptions, ...back }} />
     </Stack>
   );
 }

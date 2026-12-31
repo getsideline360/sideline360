@@ -47,10 +47,13 @@ export function useOriginReturn(key: string) {
  * `rootRoute` is the name of the stack's root screen, for a screen that can be alone in its stack (the Admin stack is created by the
  * notice itself, so there is nothing to pop and the header Back would only switch tabs, leaving this screen to
  * greet the next visit to the tab): the header Back then replaces the screen with the root first.
+ *
+ * `onNavy`: the page has the navy bar (124b), so the arrow is white.
  */
 export function useOriginBack(
   childId: string,
   rootRoute?: string,
+  { onNavy = false }: { onNavy?: boolean } = {},
 ): { headerLeft?: () => ReactNode } {
   const router = useRouter();
   const navigation = useNavigation();
@@ -69,6 +72,7 @@ export function useOriginBack(
       <IconButton
         icon="back"
         label={to.label}
+        {...(onNavy ? { tone: "onAccent" as const } : null)}
         testID={to.testID}
         onPress={() => {
           if (rootRoute && (navigation.getState()?.routes.length ?? 2) <= 1) {

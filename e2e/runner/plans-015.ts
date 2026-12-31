@@ -57,6 +57,24 @@ export const PLANS_015: Record<string, Plan> = {
   "home-146-01-going-answer": {
     seed: async (c) => seedOf(PLANS_011, "sched-011-us5-guardian")(c),
   },
+  // 156: 011's head-coach seed (Luis on the phone), with Priya's Going for Ava on the first practice.
+  "sched-156-01-whos-coming": {
+    seed: async (c) => {
+      await seedOf(PLANS_011, "sched-011-us4-head-coach")(c);
+      const priya = c.s.alice;
+      const kids = await priya.get<{ children: { id: string }[] }>("/v1/children");
+      const feed = await priya.get<{ items: { id: string; startsAt: string }[] }>(
+        "/v1/family/events?limit=100",
+      );
+      const event = feed.body.items.find((i) => i.id === c.env.P1_ID);
+      assert(event, "the first practice is in Priya's feed");
+      const r = await priya.call("PUT", `/v1/family/events/${c.env.P1_ID}/answers`, {
+        startsAt: event.startsAt,
+        answers: [{ childId: kids.body.children[0]?.id, going: true }],
+      });
+      assert(r.status === 204, `the answer answered ${r.status}`);
+    },
+  },
   // 157: the same seed, with a message of Priya's about E2 in the Navy chat: the card that carries the bar.
   "sched-157-01-answer-in-chat": {
     seed: async (c) => {
@@ -92,6 +110,21 @@ export const PLANS_015: Record<string, Plan> = {
         c.env.E3_ID as string,
         { startTime: "09:30" },
       );
+    },
+  },
+  // 158: the same seed with no events needed beyond it; Amanda Brooks is invited as Navy's Team Mom, accepts and writes in the Navy chat.
+  "coach-158-01-team-mom-tag": {
+    seed: async (c) => {
+      await seedOf(PLANS_011, "sched-011-us5-guardian")(c);
+      const amanda = await c.h.adult(c.h.email("amanda"), { first: "Amanda", last: "Brooks" });
+      const invite = await c.h.inviteStaff(c.s.ida, c.s.orgId, {
+        name: "Amanda Brooks",
+        email: amanda.email,
+        roleKey: "team_mom",
+        teamId: c.env.NAVY_ID as string,
+      });
+      await c.h.acceptAdminInvite(amanda, invite.token);
+      await c.h.chatPost(amanda, c.env.NAVY_ID as string, "The water station is all set");
     },
   },
   "manage-015-01-coach-team": {

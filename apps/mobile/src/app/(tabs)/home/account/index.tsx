@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useScrollToTop } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
-import type { ScrollView } from "react-native";
+import { type ScrollView, View } from "react-native";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ADULT_KEYS, setAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId, signOut } from "@/auth/session";
 import { ACCOUNT } from "@/features/coach/wording";
 import { failureBanner } from "@/features/common/errors";
+import { FamilyRow, IconTile } from "@/features/family/FamilyRow";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { START } from "@/features/start/wording";
 import {
   biometricsAvailable,
@@ -29,7 +31,22 @@ import {
   unregisterThisPhone,
 } from "@/push/registration";
 import { usePhoneNotifications } from "@/push/usePhoneNotifications";
-import { Avatar, Banner, Button, Card, Heading, Row, Screen, SwitchRow, Text } from "@/ui";
+import {
+  Avatar,
+  Banner,
+  Button,
+  Heading,
+  HomeThemeProvider,
+  makeStyles,
+  Screen,
+  SwitchRow,
+  Text,
+} from "@/ui";
+
+const useStyles = makeStyles((t) => ({
+  section: { gap: t.space.xs },
+  switch: { paddingHorizontal: t.space.md, paddingVertical: t.space.xs },
+}));
 
 type Message = { kind: "offline" | "error"; message: string; retry?: () => void };
 
@@ -40,6 +57,16 @@ type Message = { kind: "offline" | "error"; message: string; retry?: () => void 
  * `pushEnabled`) and only change after the action behind them succeeded.
  */
 export default function Account() {
+  return (
+    <HomeThemeProvider>
+      <Page />
+    </HomeThemeProvider>
+  );
+}
+
+function Page() {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
   const lock = useLockControls();
@@ -235,7 +262,7 @@ export default function Account() {
 
   return (
     <Screen scroll scrollRef={scrollRef}>
-      <Heading level="display">Account</Heading>
+      <Heading caps>Account</Heading>
       {me.isError ? (
         <Banner
           kind={failureBanner(me.error).kind}
@@ -243,79 +270,110 @@ export default function Account() {
           onRetry={() => void me.refetch()}
         />
       ) : null}
-      {profile ? (
-        <Card>
-          <Avatar initials={initials} label={name} />
-          <Text testID="account-name" variant="heading">
-            {name}
-          </Text>
-          <Text variant="body" tone="muted">
-            {me.data?.email ?? ""}
-          </Text>
-        </Card>
-      ) : null}
-      <Row
-        title="Edit my profile"
-        subtitle="Name and phone number"
-        onPress={() => router.push("/(tabs)/home/account/edit")}
-        testID="account-edit-profile"
-      />
-      <Row
-        title={START.title}
-        onPress={() => router.push("/(tabs)/home/account/start")}
-        testID="account-start"
-      />
-      <Card>
-        <Heading level="heading">On this phone</Heading>
-        <SwitchRow
-          testID="account-biometric"
-          label="Unlock with Face ID or fingerprint"
-          description={
-            biometricAvailable
-              ? "Ask for it when the app opens or has been in the background for more than 5 minutes."
-              : "Set up Face ID or a fingerprint in your phone's Settings to use this."
-          }
-          value={biometricOn}
-          disabled={!biometricAvailable && !biometricOn}
-          onValueChange={(next) => void toggleBiometric(next)}
-        />
-        <SwitchRow
-          testID="account-notifications"
-          label="Notifications on this phone"
-          description={
-            pushAvailable
-              ? "Updates about your children, and when there's a new message in their team's chat. They never include names or dates of birth."
-              : "Not available in this build."
-          }
-          value={pushOn === true}
-          disabled={busy || !pushAvailable}
-          onValueChange={(next) => void togglePush(next)}
-        />
-        {isAdmin ? (
-          <SwitchRow
-            testID="account-admin-notifications-switch"
-            label="Admin notifications on this phone"
-            description={
-              pushAvailable
-                ? "Alerts about admins joining or leaving and sign-in changes in your organization, and when there's a new message in a team chat you've posted in. They never include names."
-                : "Not available in this build."
-            }
-            value={adminNoticesOn}
-            disabled={busy || !pushAvailable}
-            onValueChange={(next) => void toggleAdminNotices(next)}
-          />
+      <View style={card.card}>
+        {profile ? (
+          <FamilyRow lead={<Avatar initials={initials} label={name} />}>
+            <Text testID="account-name" strong>
+              {name}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {me.data?.email ?? ""}
+            </Text>
+          </FamilyRow>
         ) : null}
-        {isStaff ? (
-          <SwitchRow
-            testID="account-staff-notifications-switch"
-            label={ACCOUNT.staffNotices}
-            description={pushAvailable ? ACCOUNT.staffNoticesHint : "Not available in this build."}
-            value={staffNoticesOn}
-            disabled={busy || !pushAvailable}
-            onValueChange={(next) => void toggleStaffNotices(next)}
-          />
-        ) : null}
-      </Card>
+        <View style={profile ? card.divider : null}>
+          <FamilyRow
+            lead={<IconTile name="manage" />}
+            label="Edit my profile, Name and phone number"
+            onPress={() => router.push("/(tabs)/home/account/edit")}
+            testID="account-edit-profile"
+          >
+            <Text variant="label">Edit my profile</Text>
+            <Text variant="caption" tone="muted">
+              Name and phone number
+            </Text>
+          </FamilyRow>
+        </View>
+      </View>
+      <View style={card.card}>
+        <FamilyRow
+          lead={<IconTile name="add" />}
+          label={START.title}
+          onPress={() => router.push("/(tabs)/home/account/start")}
+          testID="account-start"
+        >
+          <Text variant="label">{START.title}</Text>
+        </FamilyRow>
+      </View>
+      <View style={styles.section}>
+        <Heading level="heading" caps>
+          On this phone
+        </Heading>
+        <View style={card.card}>
+          <View style={styles.switch}>
+            <SwitchRow
+              strong
+              testID="account-biometric"
+              label="Unlock with Face ID or fingerprint"
+              description={
+                biometricAvailable
+                  ? "Ask for it when the app opens or has been in the background for more than 5 minutes."
+                  : "Set up Face ID or a fingerprint in your phone's Settings to use this."
+              }
+              value={biometricOn}
+              disabled={!biometricAvailable && !biometricOn}
+              onValueChange={(next) => void toggleBiometric(next)}
+            />
+          </View>
+          <View style={[styles.switch, card.divider]}>
+            <SwitchRow
+              strong
+              testID="account-notifications"
+              label="Notifications on this phone"
+              description={
+                pushAvailable
+                  ? "Updates about your children, and when there's a new message in their team's chat. They never include names or dates of birth."
+                  : "Not available in this build."
+              }
+              value={pushOn === true}
+              disabled={busy || !pushAvailable}
+              onValueChange={(next) => void togglePush(next)}
+            />
+          </View>
+          {isAdmin ? (
+            <View style={[styles.switch, card.divider]}>
+              <SwitchRow
+                strong
+                testID="account-admin-notifications-switch"
+                label="Admin notifications on this phone"
+                description={
+                  pushAvailable
+                    ? "Alerts about admins joining or leaving and sign-in changes in your organization, and when there's a new message in a team chat you've posted in. They never include names."
+                    : "Not available in this build."
+                }
+                value={adminNoticesOn}
+                disabled={busy || !pushAvailable}
+                onValueChange={(next) => void toggleAdminNotices(next)}
+              />
+            </View>
+          ) : null}
+          {isStaff ? (
+            <View style={[styles.switch, card.divider]}>
+              <SwitchRow
+                strong
+                testID="account-staff-notifications-switch"
+                label={ACCOUNT.staffNotices}
+                description={
+                  pushAvailable ? ACCOUNT.staffNoticesHint : "Not available in this build."
+                }
+                value={staffNoticesOn}
+                disabled={busy || !pushAvailable}
+                onValueChange={(next) => void toggleStaffNotices(next)}
+              />
+            </View>
+          ) : null}
+        </View>
+      </View>
       {message ? (
         <Banner
           kind={message.kind}
@@ -332,7 +390,7 @@ export default function Account() {
       />
       <Button
         label="Sign out everywhere"
-        variant="danger"
+        variant="dangerOutline"
         onPress={() => void leave("global")}
         disabled={busy}
         accessibilityHint="Ends your sign-in on every phone, including this one."

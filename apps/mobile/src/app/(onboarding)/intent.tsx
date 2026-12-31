@@ -1,3 +1,4 @@
+import { onboarding } from "@sm/theme";
 import { useRouter } from "expo-router";
 import { type ComponentRef, useRef } from "react";
 import { useInitialFocus } from "@/a11y/focus";
@@ -5,10 +6,19 @@ import { INTENT } from "@/features/start/wording";
 import { anchored, nextOnboardingRoute } from "@/onboarding/next";
 import { endStartIntent, setStartIntent } from "@/onboarding/startIntent";
 import { useNoBack } from "@/onboarding/useNoBack";
-import { Button, Heading, Screen } from "@/ui";
+import { Button, Heading, HomeThemeProvider, Screen } from "@/ui";
+import { SetupHeader } from "@/ui/Onboarding";
 
 /** 051 A1: asked once, right after a new profile. One tap answers; no Back. */
 export default function Intent() {
+  return (
+    <HomeThemeProvider>
+      <Question />
+    </HomeThemeProvider>
+  );
+}
+
+function Question() {
   const router = useRouter();
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
   useInitialFocus(headingRef);
@@ -26,8 +36,8 @@ export default function Intent() {
   };
 
   return (
-    <Screen scroll headerless>
-      <Heading ref={headingRef} level="display">
+    <Screen scroll headerless header={<SetupHeader />} topColor={onboarding.color.navy}>
+      <Heading ref={headingRef} caps>
         {INTENT.title}
       </Heading>
       <Button

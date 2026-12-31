@@ -148,8 +148,9 @@ export function CoachTeamPage({
         <LoadError error={team.error} onRetry={() => void team.refetch()} />
       ) : null}
       {team.isPending ? <Placeholder /> : null}
-      {/* Also when the team can't be loaded: the saved emergency details work without signal. */}
-      {detail || (team.isError && !isNotFound(team.error)) ? (
+      {/* Also when the team can't be loaded: the saved emergency details work without signal. 158: not for a role without the
+          roster, which has no emergency details either. */}
+      {(detail ? detail.roster !== null : team.isError && !isNotFound(team.error)) ? (
         <Button
           label={EMERGENCY.title}
           variant="secondary"

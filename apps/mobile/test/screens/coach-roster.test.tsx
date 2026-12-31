@@ -125,6 +125,8 @@ describe("[US3-AS1, SC-004] what the coach sees", () => {
     expect(r.queryByTestId("coach-team-roster-placeholder")).toBeNull();
     expect(textOf(r.byTestId("coach-team-heading"))).toBe("3rd–4th Navy");
     expect(r.queryByTestId("coach-team-staff-card")).not.toBeNull();
+    // 158 A4: nor the way into emergency details, which that role doesn't hold either.
+    expect(r.queryByTestId("coach-team-emergency")).toBeNull();
   });
   it("[FR-012] a field the API should never send is not rendered even if it is there (defence in depth: birth date, guardian)", async () => {
     const leaky = {

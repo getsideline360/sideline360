@@ -24,6 +24,7 @@ import {
   holdsPracticesOn,
   previewPractices,
   requireReadableEventOnTeam,
+  teamEventAnswers,
 } from "../db/queries/schedules.js";
 import type { AppDeps } from "../deps.js";
 import { ApiProblem, parseJson, parseWith } from "../middleware/errors.js";
@@ -92,6 +93,16 @@ export function teamScheduleRoutes(deps: AppDeps): Hono<AppEnv> {
       await asCaller(deps.sql, c, async (tx) => {
         await coachTeamOrg(tx, teamId);
         return eventDetail(tx, teamId, eventId, { as: "coach" }); // role-literal-ok: schedule actor path, not a role key
+      }),
+    );
+  });
+
+  app.get("/teams/:teamId/events/:eventId/answers", async (c) => {
+    const { teamId, eventId } = parseWith(CoachEventParams, c.req.param());
+    return c.json(
+      await asCaller(deps.sql, c, async (tx) => {
+        await coachTeamOrg(tx, teamId);
+        return teamEventAnswers(tx, teamId, eventId);
       }),
     );
   });

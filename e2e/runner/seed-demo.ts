@@ -405,6 +405,15 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   });
   const luis = await h.adult(mail("luis", "ortega"), name("Luis", "Ortega"));
   await h.addCoach(orgId, dana, luis, { teamId: team["5th Chargers"] as string, position: "head" });
+  // 158: a Team Mom on the demo coaches' team. The role has no position.
+  const amanda = await h.adult(mail("amanda", "brooks"), name("Amanda", "Brooks"));
+  const mom = await h.inviteStaff(dana, orgId, {
+    name: "Amanda Brooks",
+    email: amanda.email,
+    roleKey: "team_mom",
+    teamId: team["3rd–4th Chargers"] as string,
+  });
+  await h.acceptAdminInvite(amanda, mom.token);
 
   const base = `/v1/admin/orgs/${orgId}`;
   if (!opts.staging) {
@@ -598,6 +607,7 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   await h.chatPost(rob, room, "Thanks Coach! Cleats or turf shoes?", { quotePostId: q.id });
   await h.chatPost(kendra, room, "Cleats please. Bring a water bottle too.");
   await h.chatPost(priya, room, "Leo will be 10 minutes late on Thursday.");
+  await h.chatPost(amanda, room, "The water station is all set for Saturday.");
   await h.chatPost(
     luis,
     team["5th Chargers"] as string,
@@ -746,6 +756,7 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   );
   add(kendra, "Coach, assistant, 3rd–4th Chargers", "Same team as Ray, as assistant");
   add(luis, "Coach, head, 5th Chargers", "5th Chargers roster (Sofia), schedule, chat");
+  add(amanda, "Team Mom, 3rd–4th Chargers", "Team chat, schedule and staff names; no roster");
   add(
     priya,
     "Parent (managing guardian)",

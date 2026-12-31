@@ -3,13 +3,31 @@ import { normalizePhone } from "@sm/domain";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useRef, useState } from "react";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { failureBanner } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { formatPhoneForInput } from "@/forms/phone";
-import { Banner, Button, Heading, Screen, Text, TextField } from "@/ui";
+import {
+  Banner,
+  Button,
+  Heading,
+  HomeThemeProvider,
+  makeStyles,
+  navyHeaderOptions,
+  Screen,
+  Text,
+  TextField,
+  useKeyboardShown,
+} from "@/ui";
+
+const useStyles = makeStyles((t) => ({
+  fields: { padding: t.space.md, gap: t.space.md },
+  footer: { gap: t.space.sm },
+}));
 
 type Edits = { firstName?: string; lastName?: string; phone?: string };
 type Errors = Partial<Record<"firstName" | "lastName" | "phone", string>>;
@@ -19,6 +37,17 @@ type Errors = Partial<Record<"firstName" | "lastName" | "phone", string>>;
  * fields that changed are sent. Focus: first name. Leaving after typing asks to discard; Back returns to Account.
  */
 export default function EditProfile() {
+  return (
+    <HomeThemeProvider>
+      <Page />
+    </HomeThemeProvider>
+  );
+}
+
+function Page() {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
+  const keyboardShown = useKeyboardShown();
   const router = useRouter();
   const queryClient = useQueryClient();
   const firstRef = useRef(null);
@@ -79,54 +108,65 @@ export default function EditProfile() {
   };
 
   return (
-    <Screen scroll keyboardPersistTaps>
-      <Stack.Screen options={{ title: "Edit my profile" }} />
-      <Heading level="title">Edit my profile</Heading>
+    <Screen
+      scroll
+      keyboardPersistTaps
+      // With the keyboard up Save sits at the end of the page, never behind the keyboard.
+      footerFloats={!keyboardShown}
+      footer={
+        <View style={styles.footer}>
+          {failure ? (
+            <Banner
+              kind={failure.kind}
+              message={failure.message}
+              {...(failure.kind === "offline" ? { onRetry: () => void submit() } : null)}
+            />
+          ) : null}
+          <Button
+            label="Save"
+            onPress={() => void submit()}
+            loading={busy}
+            disabled={!profile}
+            testID="edit-profile-submit"
+          />
+        </View>
+      }
+    >
+      <Stack.Screen options={{ title: "Edit my profile", ...navyHeaderOptions }} />
+      <Heading caps>Edit my profile</Heading>
       <Text variant="body" tone="muted">
         Your name is shown to the other guardians of your children. Your sign-in email can't be
         changed here.
       </Text>
-      <TextField
-        ref={firstRef}
-        testID="edit-profile-first-name"
-        label="First name"
-        value={value.firstName}
-        onChangeText={set("firstName")}
-        error={errors.firstName}
-        autoCapitalize="words"
-      />
-      <TextField
-        testID="edit-profile-last-name"
-        label="Last name"
-        value={value.lastName}
-        onChangeText={set("lastName")}
-        error={errors.lastName}
-        autoCapitalize="words"
-      />
-      <TextField
-        testID="edit-profile-phone"
-        label="Phone number"
-        value={value.phone}
-        onChangeText={set("phone")}
-        error={errors.phone}
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        textContentType="telephoneNumber"
-      />
-      {failure ? (
-        <Banner
-          kind={failure.kind}
-          message={failure.message}
-          {...(failure.kind === "offline" ? { onRetry: () => void submit() } : null)}
+      <View style={[card.card, styles.fields]}>
+        <TextField
+          ref={firstRef}
+          testID="edit-profile-first-name"
+          label="First name"
+          value={value.firstName}
+          onChangeText={set("firstName")}
+          error={errors.firstName}
+          autoCapitalize="words"
         />
-      ) : null}
-      <Button
-        label="Save"
-        onPress={() => void submit()}
-        loading={busy}
-        disabled={!profile}
-        testID="edit-profile-submit"
-      />
+        <TextField
+          testID="edit-profile-last-name"
+          label="Last name"
+          value={value.lastName}
+          onChangeText={set("lastName")}
+          error={errors.lastName}
+          autoCapitalize="words"
+        />
+        <TextField
+          testID="edit-profile-phone"
+          label="Phone number"
+          value={value.phone}
+          onChangeText={set("phone")}
+          error={errors.phone}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+        />
+      </View>
       {dialog}
     </Screen>
   );
