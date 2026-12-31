@@ -360,6 +360,7 @@ export const RULES: Rule[] = [
     "packages/contracts/src/api/staff.ts",
     "packages/domain/src/staff.ts",
     `${MIG}/*_{36,37,40,42,43,44,45,47,48,49,50,51,52,53}_*.sql`,
+    `${MIG}/*_105_*.sql`, // 136: club slug, closed branding table, Team Manager role
   ),
   // teams (005)
   ...rules(
