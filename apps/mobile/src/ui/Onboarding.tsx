@@ -146,6 +146,27 @@ export function AuthHeader({
   );
 }
 
+/**
+ * The navy bar of a setup page (115b): the white logo in the middle and no Back, because such a page is finished or
+ * signed out of. Pass `topColor={onboarding.color.navy}` to the `Screen` so the strip behind the clock joins it.
+ */
+export function SetupHeader() {
+  return (
+    <View
+      testID="setup-header"
+      style={{
+        minHeight: android ? o.size.appBarAndroid : o.size.appBarIos,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: o.color.navy,
+      }}
+    >
+      <StatusBar style="light" />
+      <BrandLogo height={o.size.headerLogo} tone="white" />
+    </View>
+  );
+}
+
 export function AccountStepper() {
   const t = useTheme();
   const steps = [
