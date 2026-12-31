@@ -1,25 +1,57 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { Stack, useIsFocused, usePreventRemove, useRouter } from "expo-router";
-import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { chooseSeason } from "@/features/adminMode/choice";
 import { ActionError } from "@/features/common/errors";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { endStartIntent } from "@/onboarding/startIntent";
-import { Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
+import {
+  Button,
+  Heading,
+  HomeThemeProvider,
+  makeStyles,
+  navyHeaderOptions,
+  RadioGroup,
+  RadioOption,
+  Screen,
+  Text,
+  TextField,
+} from "@/ui";
 import { refreshAdmin } from "./refreshAdmin";
 import { startApi, unanswered } from "./startApi";
 import { START, START_ERRORS, UNANSWERED } from "./wording";
 
 type Kind = "club" | "league";
 
+const useStyles = makeStyles((t) => ({ fields: { padding: t.space.md, gap: t.space.md } }));
+
+/** From Account (124b): the choice and the name share one white card. First sign-in keeps the old look, like the pages around it. */
+function FieldsCard({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
+  return <View style={[card.card, styles.fields]}>{children}</View>;
+}
+
 /**
  * 051 A2: the choice, one name and Create. Reached at the end of first sign-in (`onboarding`: no header, "Not now" instead of
- * Back) or from Account. A club opens the new-season wizard in admin mode, a league "Add your clubs".
+ * Back) or from Account (the new look: navy bar, capitals heading, 124b). A club opens the new-season wizard in admin mode, a
+ * league "Add your clubs".
  */
 export function StartScreen({ onboarding = false }: { onboarding?: boolean }) {
+  if (onboarding) return <Form onboarding />;
+  return (
+    <HomeThemeProvider>
+      <Form onboarding={false} />
+    </HomeThemeProvider>
+  );
+}
+
+function Form({ onboarding }: { onboarding: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const headingRef = useRef<ComponentRef<typeof Heading>>(null);
@@ -97,13 +129,12 @@ export function StartScreen({ onboarding = false }: { onboarding?: boolean }) {
     router.replace("/(tabs)/home");
   };
 
-  return (
-    <Screen scroll keyboardPersistTaps headerless={onboarding}>
-      <Stack.Screen options={{ title: "" }} />
-      <Heading ref={headingRef}>{START.title}</Heading>
-      <RadioGroup label={START.choose} boxed>
+  const fields = (
+    <>
+      <RadioGroup label={START.choose} boxed={onboarding}>
         <RadioOption
-          boxed
+          // In the white card the two are plain rows: a box in a box otherwise.
+          boxed={onboarding}
           label={START.club}
           selected={kind === "club"}
           disabled={fixed}
@@ -111,7 +142,7 @@ export function StartScreen({ onboarding = false }: { onboarding?: boolean }) {
           testID="start-kind-club"
         />
         <RadioOption
-          boxed
+          boxed={onboarding}
           label={START.league}
           selected={kind === "league"}
           disabled={fixed}
@@ -134,6 +165,16 @@ export function StartScreen({ onboarding = false }: { onboarding?: boolean }) {
         returnKeyType="done"
         onSubmitEditing={submit}
       />
+    </>
+  );
+
+  return (
+    <Screen scroll keyboardPersistTaps headerless={onboarding}>
+      <Stack.Screen options={{ title: "", ...(onboarding ? null : navyHeaderOptions) }} />
+      <Heading ref={headingRef} caps={!onboarding}>
+        {START.title}
+      </Heading>
+      {onboarding ? fields : <FieldsCard>{fields}</FieldsCard>}
       <Text tone="muted">{START.check}</Text>
       <ActionError
         error={create.error}

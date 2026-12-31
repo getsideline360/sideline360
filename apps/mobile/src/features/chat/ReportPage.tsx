@@ -9,8 +9,18 @@ import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
 import { AlertText, LoadError, retryTransient } from "@/features/common/errors";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { useOriginBack } from "@/features/notices/useOriginBack";
-import { Button, Card, ConfirmDialog, Heading, makeStyles, Screen, Text } from "@/ui";
+import {
+  Button,
+  ConfirmDialog,
+  Heading,
+  HomeThemeProvider,
+  makeStyles,
+  navyHeaderOptions,
+  Screen,
+  Text,
+} from "@/ui";
 import { chatApi } from "./chatApi";
 import { chatErrorMessage } from "./errors";
 import { REMOVE, REPORT_PAGE, ROOM } from "./wording";
@@ -20,7 +30,8 @@ const when = (localDate: string, localTime: string): string =>
   `${dayLabel(localDate)}, ${timeLabel(localTime)}`;
 
 const useStyles = makeStyles((t) => ({
-  block: { gap: t.space.xs },
+  block: { padding: t.space.md, gap: t.space.xs },
+  section: { gap: t.space.xs },
   actions: { gap: t.space.sm },
 }));
 
@@ -31,11 +42,20 @@ const useStyles = makeStyles((t) => ({
  * reads the page again. A report this adult can no longer read (deleted, another org's, or their own post, which the server answers 410 for
  * every one of those cases) or no longer be an admin (404) is the not-available sentence and none of the report. Focus: the heading.
  */
-export function ReportPage({ orgId, reportId }: { orgId: string; reportId: string }) {
+export function ReportPage(props: { orgId: string; reportId: string }) {
+  return (
+    <HomeThemeProvider>
+      <Page {...props} />
+    </HomeThemeProvider>
+  );
+}
+
+function Page({ orgId, reportId }: { orgId: string; reportId: string }) {
   const styles = useStyles();
+  const card = useHomeCardStyles();
   const router = useRouter();
   const qc = useQueryClient();
-  const origin = useOriginBack(reportId);
+  const origin = useOriginBack(reportId, undefined, { onNavy: true });
   const q = useQuery({
     queryKey: queryKeys.chatReport(orgId, reportId),
     queryFn: () => chatApi.reportDetail(orgId, reportId),
@@ -95,8 +115,8 @@ export function ReportPage({ orgId, reportId }: { orgId: string; reportId: strin
 
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: "", ...origin }} />
-      <Heading ref={headingRef} testID="report-page-heading">
+      <Stack.Screen options={{ title: "", ...navyHeaderOptions, ...origin }} />
+      <Heading ref={headingRef} caps testID="report-page-heading">
         {REPORT_PAGE.heading}
       </Heading>
       {q.isError && !gone ? <LoadError error={q.error} onRetry={() => void q.refetch()} /> : null}
@@ -110,54 +130,62 @@ export function ReportPage({ orgId, reportId }: { orgId: string; reportId: strin
           <Text tone="muted" testID="report-page-team">
             {`${d.team.name} · ${d.team.seasonName}`}
           </Text>
-          <Card testID="report-page-post">
-            <View style={styles.block}>
-              <Text variant="label">{d.post.sender.name}</Text>
-              <Text variant="caption" tone="muted">
-                {`${chatTagLabel(d.post.sender)} · ${when(d.post.localDate, d.post.localTime)}`}
-              </Text>
-              <Text>
-                {d.post.removed || d.post.currentText === null ? ROOM.removed : d.post.currentText}
-              </Text>
-            </View>
-          </Card>
+          <View style={[card.card, styles.block]} testID="report-page-post">
+            <Text variant="label">{d.post.sender.name}</Text>
+            <Text variant="caption" tone="muted">
+              {`${chatTagLabel(d.post.sender)} · ${when(d.post.localDate, d.post.localTime)}`}
+            </Text>
+            <Text>
+              {d.post.removed || d.post.currentText === null ? ROOM.removed : d.post.currentText}
+            </Text>
+          </View>
           {d.post.earlierTexts.length > 0 ? (
-            <>
-              <Heading level="heading" testID="report-page-earlier-heading">
+            <View style={styles.section}>
+              <Heading level="heading" caps testID="report-page-earlier-heading">
                 {REPORT_PAGE.earlier}
               </Heading>
-              {d.post.earlierTexts.map((e, i) => (
-                // The list is fixed for a render and has no ids: oldest first, so its position is its identity.
-                // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                <View key={i} style={styles.block} testID={`report-page-earlier-${i}`}>
-                  <Text>{e.text}</Text>
-                  <Text variant="caption" tone="muted">
-                    {when(e.localDate, e.localTime)}
-                  </Text>
-                </View>
-              ))}
-            </>
+              <View style={card.card}>
+                {d.post.earlierTexts.map((e, i) => (
+                  <View
+                    // The list is fixed for a render and has no ids: oldest first, so its position is its identity.
+                    // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                    key={i}
+                    style={[styles.block, i > 0 ? card.divider : null]}
+                    testID={`report-page-earlier-${i}`}
+                  >
+                    <Text>{e.text}</Text>
+                    <Text variant="caption" tone="muted">
+                      {when(e.localDate, e.localTime)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
           ) : null}
           {d.post.removedText !== null ? (
-            <>
-              <Heading level="heading" testID="report-page-removed-heading">
+            <View style={styles.section}>
+              <Heading level="heading" caps testID="report-page-removed-heading">
                 {REPORT_PAGE.removedText}
               </Heading>
-              <Text testID="report-page-removed-text">{d.post.removedText}</Text>
-            </>
+              <View style={[card.card, styles.block]}>
+                <Text testID="report-page-removed-text">{d.post.removedText}</Text>
+              </View>
+            </View>
           ) : null}
-          <Text variant="label" testID="report-page-reporter">
-            {REPORT_PAGE.reportedBy(d.report.reporter.name)}
-          </Text>
-          {d.report.note ? <Text testID="report-page-note">{d.report.note}</Text> : null}
-          {d.report.closed ? (
-            <Text testID="report-page-closed">
-              {REPORT_PAGE.closedBy(
-                d.report.closed.byName,
-                when(d.report.closed.localDate, d.report.closed.localTime),
-              )}
+          <View style={[card.card, styles.block]}>
+            <Text variant="label" testID="report-page-reporter">
+              {REPORT_PAGE.reportedBy(d.report.reporter.name)}
             </Text>
-          ) : null}
+            {d.report.note ? <Text testID="report-page-note">{d.report.note}</Text> : null}
+            {d.report.closed ? (
+              <Text testID="report-page-closed">
+                {REPORT_PAGE.closedBy(
+                  d.report.closed.byName,
+                  when(d.report.closed.localDate, d.report.closed.localTime),
+                )}
+              </Text>
+            ) : null}
+          </View>
           {conflict ? (
             <Text accessibilityRole="alert" testID="report-page-conflict">
               {REPORT_PAGE.conflict}
