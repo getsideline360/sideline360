@@ -81,6 +81,16 @@ describe("[US1-9] what room info shows", () => {
   });
 });
 
+describe("[158 A2, A8] team staff who don't coach", () => {
+  it("are listed with their tag, which a screen reader hears", async () => {
+    const base = navyPeople();
+    const r = await open(world({}, { ...base, coaches: [...base.coaches, PEOPLE.amanda] }));
+    const row = r.byTestId(`chat-info-coach-${PEOPLE.amanda.adultId}`);
+    expect(row.props.accessibilityLabel).toContain("Team Mom");
+    expect(textOf(row)).toContain("Team Mom");
+  });
+});
+
 describe("[118a A6] how to reply or report", () => {
   it("says so under the people, but not in a read-only room", async () => {
     const r = await open();
@@ -150,8 +160,13 @@ describe("[nav] the sheet", () => {
   });
 });
 
+const staffedPeople = () => {
+  const base = navyPeople();
+  return { ...base, coaches: [...base.coaches, PEOPLE.amanda], admins: [PEOPLE.dana] };
+};
+
 itIsAccessibleLargest("[FR-031] [SC-006]", "room info", ({ scheme, viewport, fontScale }) =>
-  open(world({ ...roomHeader(), familyCount: 9 }, { ...navyPeople(), admins: [PEOPLE.dana] }), {
+  open(world({ ...roomHeader(), familyCount: 9 }, staffedPeople()), {
     scheme,
     viewport,
     ...(fontScale ? { fontScale } : null),

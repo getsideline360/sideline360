@@ -37,6 +37,7 @@ league's page.
 | Ray Dawson | ray.dawson@example.com | Head coach, 3rd–4th Chargers | Roster and emergency details (Leo, Ella, Lucia, Tomas), schedule, team chat |
 | Kendra Price | kendra.price@example.com | Assistant coach, 3rd–4th Chargers | Same team as Ray |
 | Luis Ortega | luis.ortega@example.com | Head coach, 5th Chargers | Roster (Sofia), schedule, chat |
+| Amanda Brooks | amanda.brooks@example.com | Team Mom, 3rd–4th Chargers | Team chat (violet tag), schedule and staff names; no roster |
 | Priya Ortega | priya.ortega@example.com | Parent | Leo (3rd–4th, **Paid** by card), Sofia (5th, **Unpaid**) |
 | Sam Ortega | sam.ortega@example.com | Parent, second guardian | Same two children as Priya |
 | Rob Brooks | rob.brooks@example.com | Parent | Ella (3rd–4th Chargers, **Paid** by cheque, note "Cheque 1042") |

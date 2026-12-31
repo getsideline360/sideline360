@@ -94,6 +94,21 @@ export const PLANS_015: Record<string, Plan> = {
       );
     },
   },
+  // 158: the same seed with no events needed beyond it; Amanda Brooks is invited as Navy's Team Mom, accepts and writes in the Navy chat.
+  "coach-158-01-team-mom-tag": {
+    seed: async (c) => {
+      await seedOf(PLANS_011, "sched-011-us5-guardian")(c);
+      const amanda = await c.h.adult(c.h.email("amanda"), { first: "Amanda", last: "Brooks" });
+      const invite = await c.h.inviteStaff(c.s.ida, c.s.orgId, {
+        name: "Amanda Brooks",
+        email: amanda.email,
+        roleKey: "team_mom",
+        teamId: c.env.NAVY_ID as string,
+      });
+      await c.h.acceptAdminInvite(amanda, invite.token);
+      await c.h.chatPost(amanda, c.env.NAVY_ID as string, "The water station is all set");
+    },
+  },
   "manage-015-01-coach-team": {
     seed: async (c) => seedOf(PLANS_011, "sched-011-us4-head-coach")(c),
   },

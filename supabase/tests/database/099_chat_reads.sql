@@ -91,15 +91,15 @@ select is(tests.q($$select count(*) from app.chat_post$$) || '/' || tests.nposts
 select is(tests.cols099('app.chat_post(uuid, timestamptz)', true),
   tests.srt('post_id uuid', 'seq text', 'rev text', 'version integer', 'sender_adult_id uuid', 'sender_name text', 'sender_place app.chat_place', 'sender_tag text', 'created_at timestamp with time zone',
             'local_date date', 'local_time text', 'body text', 'removed boolean', 'edited boolean', 'quote_post_id uuid', 'quote_seq text', 'quote_sender_name text', 'quote_body text', 'quote_removed boolean',
-            'mentions jsonb', 'reactions jsonb', 'editable_until timestamp with time zone', 'can_edit boolean', 'can_remove boolean', 'can_report boolean', 'can_react boolean', 'reported_by_me boolean', 'event jsonb'),
+            'mentions jsonb', 'reactions jsonb', 'editable_until timestamp with time zone', 'can_edit boolean', 'can_remove boolean', 'can_report boolean', 'can_react boolean', 'reported_by_me boolean', 'event jsonb', 'sender_coaching boolean'),
   '[data-model §3.5, FR-011] app.chat_post returns exactly Columns P with these types, and none of removed_by, history, notes or reporters');
 select is(tests.cols099('app.chat_posts(uuid, bigint, bigint, uuid, text, integer, timestamptz)'),
   tests.srt('post_id', 'seq', 'rev', 'version', 'sender_adult_id', 'sender_name', 'sender_place', 'sender_tag', 'created_at', 'local_date', 'local_time', 'body', 'removed', 'edited', 'quote_post_id', 'quote_seq',
-            'quote_sender_name', 'quote_body', 'quote_removed', 'mentions', 'reactions', 'editable_until', 'can_edit', 'can_remove', 'can_report', 'can_react', 'reported_by_me', 'event', 'more_before', 'more_after'),
+            'quote_sender_name', 'quote_body', 'quote_removed', 'mentions', 'reactions', 'editable_until', 'can_edit', 'can_remove', 'can_report', 'can_react', 'reported_by_me', 'event', 'sender_coaching', 'more_before', 'more_after'),
   '[data-model §3.5] app.chat_posts: Columns P plus more_before and more_after');
 select is(tests.cols099('app.chat_changes(uuid, bigint, integer, timestamptz)'),
   tests.srt('post_id', 'seq', 'rev', 'version', 'sender_adult_id', 'sender_name', 'sender_place', 'sender_tag', 'created_at', 'local_date', 'local_time', 'body', 'removed', 'edited', 'quote_post_id', 'quote_seq',
-            'quote_sender_name', 'quote_body', 'quote_removed', 'mentions', 'reactions', 'editable_until', 'can_edit', 'can_remove', 'can_report', 'can_react', 'reported_by_me', 'event', 'max_rev', 'more'),
+            'quote_sender_name', 'quote_body', 'quote_removed', 'mentions', 'reactions', 'editable_until', 'can_edit', 'can_remove', 'can_report', 'can_react', 'reported_by_me', 'event', 'sender_coaching', 'max_rev', 'more'),
   '[data-model §3.5] app.chat_changes: Columns P plus max_rev and more');
 select is(tests.qrows($$select c from unnest(string_to_array(regexp_replace(pg_get_function_result('app.chat_changes(uuid, bigint, integer, timestamptz)'::regprocedure) || ', ' || pg_get_function_result('app.chat_posts(uuid, bigint, bigint, uuid, text, integer, timestamptz)'::regprocedure)
                         || ', ' || pg_get_function_result('app.chat_post(uuid, timestamptz)'::regprocedure), '(^|, )TABLE\(', ', ', 'g'), ', ')) c
@@ -113,11 +113,11 @@ select is(tests.cols099('app.chat_room_header(uuid, timestamptz)'),
   tests.srt('team_name', 'team_archived', 'season_id', 'season_name', 'season_archived', 'org_id', 'org_name', 'today', 'access', 'my_place', 'my_tag', 'can_post', 'can_moderate', 'can_mute', 'muted', 'admin_posted',
             'first_unread_seq', 'last_at', 'last_local_date', 'last_local_time', 'family_count'),
   '[data-model §3.5] chat_room_header: the columns of ChatRoomHeader');
-select is(tests.cols099('app.chat_room_people(uuid)'), tests.srt('adult_id', 'name', 'place', 'tag', 'grp'), '[data-model §3.5] chat_room_people: adult_id, name, place, tag, grp');
+select is(tests.cols099('app.chat_room_people(uuid)'), tests.srt('adult_id', 'name', 'place', 'tag', 'grp', 'coaching'), '[data-model §3.5, 158] chat_room_people: adult_id, name, place, tag, grp, coaching');
 select is(tests.cols099('app.chat_post_reactors(uuid)'), tests.srt('emoji', 'adult_id', 'name', 'place', 'tag'), '[data-model §3.5] chat_post_reactors: emoji, adult_id, name, place, tag');
 select is(tests.cols099('app.chat_report_detail(uuid, uuid, timestamptz)'),
   tests.srt('report_id', 'version', 'created_at', 'local_date', 'local_time', 'note', 'reporter_name', 'reporter_place', 'reporter_tag', 'closed_at', 'closed_local_date', 'closed_local_time', 'closed_by_name', 'team_id', 'team_name',
-            'season_name', 'archived', 'post_id', 'post_seq', 'sender_name', 'sender_place', 'sender_tag', 'post_created_at', 'post_local_date', 'post_local_time', 'removed', 'current_text', 'removed_text', 'earlier_texts', 'can_remove', 'can_close'),
+            'season_name', 'archived', 'post_id', 'post_seq', 'sender_name', 'sender_place', 'sender_tag', 'post_created_at', 'post_local_date', 'post_local_time', 'removed', 'current_text', 'removed_text', 'earlier_texts', 'can_remove', 'can_close', 'sender_coaching'),
   '[data-model §3.5] chat_report_detail: the columns of ChatReportDetail; the only read with earlier_texts and removed_text');
 
 -- ---------------------------------------------------------------------------------------------------------

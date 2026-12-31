@@ -6,7 +6,7 @@
 -- A behavioural "a body change without an audit entry fails at commit (SM013)" is impossible here (the seed's entries share this transaction's txid, as in 084); the trigger's
 -- shape is pinned instead. Every database object is named inside a string, so a missing table fails one test and not the file (red state: the chat objects do not exist yet).
 begin;
-select plan(76);
+select plan(77);
 
 select tests.seed_all_012();
 
@@ -20,9 +20,9 @@ create function tests.ins095(p_id uuid default gen_random_uuid(), p_place text d
 language plpgsql as $f$
 declare v_c text;
 begin
-  insert into app.chat_post (id, team_id, organization_id, seq, rev, sender_adult_id, sender_place, sender_tag, body, quote_post_id, created_at, version, removed_at, removed_by_adult_id)
+  insert into app.chat_post (id, team_id, organization_id, seq, rev, sender_adult_id, sender_place, sender_tag, sender_coaching, body, quote_post_id, created_at, version, removed_at, removed_by_adult_id)
   values (p_id, tests.chat_team(p_team), (select t.organization_id from app.team t where t.id = tests.chat_team(p_team)), nextval('app.chat_post_seq'), nextval('app.chat_rev_seq'),
-          tests.uid('luis'), p_place::app.chat_place, p_tag, p_body, p_quote, now(), p_version, p_removed_at, p_removed_by);
+          tests.uid('luis'), p_place::app.chat_place, p_tag, case when p_place = 'team_staff' then true end, p_body, p_quote, now(), p_version, p_removed_at, p_removed_by);
   return 'none';
 exception when others then
   get stacked diagnostics v_c = constraint_name;
@@ -166,6 +166,7 @@ select is(tests.sql_r095(format('update app.chat_post set seq = seq + 1000 where
 select is(tests.sql_r095(format('update app.chat_post set sender_adult_id = %L where id = %L', tests.uid('kendra'), tests.chat_post('Navy', 1))), 'SM009', '[data-model §2.5] the sender is immutable');
 select is(tests.sql_r095(format('update app.chat_post set sender_place = %L where id = %L', 'org_moderator', tests.chat_post('Navy', 1))), 'SM009', '[FR-023] the place at send time is immutable');
 select is(tests.sql_r095(format('update app.chat_post set sender_tag = %L where id = %L', 'Admin', tests.chat_post('Navy', 1))), 'SM009', '[FR-023] the tag at send time is immutable');
+select is(tests.sql_r095(format('update app.chat_post set sender_coaching = not sender_coaching where id = %L', tests.chat_post('Navy', 1))), 'SM009', '[158] whether the sender coached, at send time, is immutable');
 select is(tests.sql_r095(format('update app.chat_post set quote_post_id = %L where id = %L', tests.chat_post('Navy', 2), tests.chat_post('Navy', 1))), 'SM009', '[data-model §2.5] the quote is immutable');
 select is(tests.sql_r095(format('update app.chat_post set created_at = now() - interval ''1 day'' where id = %L', tests.chat_post('Navy', 1))), 'SM009',
   '[quickstart step 8] created_at is immutable to the guard (the tests change it under session_replication_role = replica)');
@@ -257,8 +258,8 @@ select is(tests.q($$select provolatile::text from pg_proc where oid = 'app.chat_
 -- review fixes (migration 73, T105, T108)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select count(*) from pg_attribute a join pg_class c on c.oid = a.attrelid
-                      where c.relnamespace = 'app'::regnamespace and c.relname like 'chat\_%' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped$$), '61',
-  '[T105] premise: the eight chat tables have 61 columns, so the comment checks below are not vacuous');
+                      where c.relnamespace = 'app'::regnamespace and c.relname like 'chat\_%' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped$$), '62',
+  '[T105] premise: the eight chat tables have 62 columns, so the comment checks below are not vacuous');
 select is(tests.qrows($$select c.relname || '.' || a.attname from pg_attribute a join pg_class c on c.oid = a.attrelid
                           where c.relnamespace = 'app'::regnamespace and c.relname like 'chat\_%' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
                             and coalesce(btrim(col_description(c.oid, a.attnum)), '') = ''$$), '<none>',

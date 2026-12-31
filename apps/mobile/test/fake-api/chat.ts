@@ -60,11 +60,18 @@ export const CH = {
 export const PID = (n: number) => `b0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 export type Person = ChatPeople["coaches"][number];
-const person = (n: number, name: string, place: ChatPlace, tag: string | null): Person => ({
+const person = (
+  n: number,
+  name: string,
+  place: ChatPlace,
+  tag: string | null,
+  coach = place === "team_staff",
+): Person => ({
   adultId: `c0a00000-0000-4000-8000-${String(n).padStart(12, "0")}`,
   name,
   place,
   tag,
+  coach,
 });
 export const PEOPLE = {
   luis: person(1, "Luis Ortega", "team_staff", "Head coach"),
@@ -75,6 +82,8 @@ export const PEOPLE = {
   rob: person(5, "Rob Brooks", "family", null),
   carlos: person(6, "Carlos Garza", "family", null),
   jen: person(7, "Jen Collins", "family", null),
+  // 158: team staff who doesn't coach; in no room's people unless a test adds her.
+  amanda: person(8, "Amanda Brooks", "team_staff", "Team Mom", false),
 } as const;
 
 /* ---- time and cursors ---- */
@@ -152,6 +161,7 @@ export function chatPost(i: PostInit): ChatPost {
       name: sender.name,
       place: sender.place,
       tag: sender.tag,
+      coach: sender.coach,
     },
     ...stamp(i.date ?? TODAY, time),
     text: removed ? null : (i.text ?? `Post ${i.n}`),
@@ -506,6 +516,7 @@ export function chatOn(base: FakeApi, init: ChatInit = {}): ChatApi {
             name: chat.me.name,
             place: room.header.me.place,
             tag: room.header.me.tag,
+            coach: room.header.me.place === "team_staff",
           },
           ...t,
           text: req.text,
@@ -758,7 +769,12 @@ export function reportDetail(over: Partial<ChatReportDetail> = {}): ChatReportDe
     post: {
       id: p.id,
       cursor: p.cursor,
-      sender: { name: p.sender.name, place: p.sender.place, tag: p.sender.tag }, // no adultId (FR-030)
+      sender: {
+        name: p.sender.name,
+        place: p.sender.place,
+        tag: p.sender.tag,
+        coach: p.sender.coach,
+      }, // no adultId (FR-030)
       at: p.at,
       localDate: p.localDate,
       localTime: p.localTime,

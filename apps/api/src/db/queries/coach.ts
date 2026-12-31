@@ -40,10 +40,11 @@ interface CoachedRow {
   role_label: string | null;
   position: TeamPosition | null;
   position_label: string | null;
+  coaching: boolean | null;
 }
 
 async function coachedRows(tx: Tx): Promise<CoachedRow[]> {
-  return tx<CoachedRow[]>`
+  const rows = await tx<CoachedRow[]>`
     select c.organization_id, c.org_name, c.league_name, c.season_id, c.season_name,
            c.season_start::text as season_start, c.season_end::text as season_end,
            c.season_age_as_of::text as season_age_as_of, c.division_name, c.division_basis::text as division_basis,
@@ -51,9 +52,15 @@ async function coachedRows(tx: Tx): Promise<CoachedRow[]> {
            c.division_weight_limit_lb::int as division_weight_limit_lb, c.team_id, c.team_name, c.assignment_id,
            c.assignment_version::int as assignment_version, c.role_key, r.label as role_label,
            c.position::text as position,
-           case c.position when 'head' then r.head_label when 'assistant' then r.assistant_label end as position_label
+           case c.position when 'head' then r.head_label when 'assistant' then r.assistant_label end as position_label,
+           r.coaching
       from app.my_coached_teams() c
       left join app.role r on r.key = c.role_key`;
+  // 158: two team roles on one team are still one team, shown under the coaching one.
+  const kept = new Map<string, CoachedRow>();
+  for (const r of rows)
+    if (r.team_id !== null && (!kept.has(r.team_id) || r.coaching)) kept.set(r.team_id, r);
+  return rows.filter((r) => r.team_id === null || kept.get(r.team_id) === r);
 }
 
 const byName = (a: { name: string }, b: { name: string }) => {

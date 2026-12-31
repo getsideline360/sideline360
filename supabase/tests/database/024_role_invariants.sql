@@ -76,7 +76,7 @@ select is(tests.err($$select tests.w024()$$), 'none', 'fixture: org Lions 024, a
 -- ---------------------------------------------------------------------------------------------------------
 -- A. The seed and the fixed permission list (FR-001, FR-002)
 -- ---------------------------------------------------------------------------------------------------------
-select is(tests.q($$select count(*) from app.role$$), '5', '[FR-001, 007, 008b] the seed defines exactly five roles (org_admin, coach, registrar, treasurer, league_admin)');
+select is(tests.q($$select count(*) from app.role$$), '6', '[FR-001, 007, 008b, 158] the seed defines exactly six roles (org_admin, coach, registrar, treasurer, league_admin, team_mom)');
 select is(tests.q($$select concat_ws('|', key, label, plural_label, description, scope, invitable::text, coalesce(head_label, '-'),
                                    coalesce(assistant_label, '-'), sort_order, (retired_at is null)::text) from app.role where key = 'org_admin'$$),
   'org_admin|Admin|Admins|Everything: seasons, teams, people and settings.|org|true|-|-|10|true',
@@ -102,7 +102,7 @@ select is(tests.q($$select concat_ws('/', (select string_agg(e::text, ',' order 
                                     (select string_agg(e::text, ',' order by e) from unnest(enum_range(null::app.assignment_end_reason)) e))$$),
   'org,team,league/head,assistant/active,ended/removed,stepped_down,left_staff', '[§2, 008b §1] the new enums');
 select is(tests.qrows($$select column_name::text from information_schema.columns where table_schema = 'app' and table_name = 'role'$$),
-  tests.srt('key', 'label', 'plural_label', 'description', 'scope', 'invitable', 'head_label', 'assistant_label', 'sort_order',
+  tests.srt('key', 'label', 'plural_label', 'description', 'scope', 'invitable', 'head_label', 'assistant_label', 'sort_order', 'coaching',
             'retired_at', 'created_at', 'updated_at'), '[FR-001, §3.2] a definition has key, labels, scope, invitable, retired and timestamps');
 select is(tests.err($$insert into app.role_permission (role_key, permission_key) values ('coach', 'own_teams.read')$$), '23505', '[§3.3] a role holds a permission once');
 select is(tests.err($$insert into app.role (key, label, plural_label, description, scope, head_label, assistant_label)
@@ -144,7 +144,7 @@ select is(tests.q($$select (actor_kind = 'operator' and actor_adult_id is null a
                       from audit.entry where action = 'role.defined' order by id desc limit 1$$), 'true',
   '[FR-005, §8] actor_kind operator, no org (so in no org''s activity), before null');
 select is(tests.qrows($$select k from audit.entry e, jsonb_object_keys(e.after) k where e.action = 'role.defined' and e.after ->> 'key' = 'mgr24'$$),
-  tests.srt('key', 'label', 'pluralLabel', 'description', 'scope', 'invitable', 'headLabel', 'assistantLabel', 'sortOrder', 'retired', 'permissions'),
+  tests.srt('key', 'label', 'pluralLabel', 'description', 'scope', 'invitable', 'headLabel', 'assistantLabel', 'sortOrder', 'retired', 'permissions', 'coaching'),
   '[§7.4] the payload keys of a role definition');
 select is(tests.q($$select (after ->> 'label') || '/' || (after ->> 'scope') || '/' || (after -> 'permissions')::text
                       from audit.entry where action = 'role.defined' and after ->> 'key' = 'mgr24'$$), 'Label mgr24/team/["own_teams.read"]',
@@ -219,7 +219,7 @@ select is(tests.t24($$select ops.define_role('ros_t24', 'Ros t24', 'Ros t24s', '
 -- 011: grants (data-model §2.5, FR-008)
 select is(tests.qrows($$select permission_key::text from app.role_permission where role_key in ('org_admin', 'coach', 'registrar', 'treasurer', 'league_admin') and permission_key::text in ('schedules.read', 'schedules.manage', 'own_team_schedules.read', 'own_team_practices.manage')$$),
   tests.srt('schedules.read', 'schedules.manage', 'own_team_schedules.read'), '[FR-008, 011 §2.5] role-wide: the org admin holds schedules.read and schedules.manage, the coach own_team_schedules.read; nobody holds own_team_practices.manage role-wide');
-select is(tests.q($$select count(*) from app.role_permission where permission_key::text like 'schedules.%' and role_key <> 'org_admin'$$) || '/' || tests.q($$select count(*) from app.role_permission where permission_key = 'own_team_schedules.read' and role_key <> 'coach'$$), '0/0',
+select is(tests.q($$select count(*) from app.role_permission where permission_key::text like 'schedules.%' and role_key <> 'org_admin'$$) || '/' || tests.q($$select count(*) from app.role_permission where permission_key = 'own_team_schedules.read' and role_key not in ('coach', 'team_mom')$$), '0/0',
   '[FR-008] registrar, treasurer and league admin get nothing new');
 select is(tests.qrows($$select role_key || ':' || position::text || ':' || permission_key::text from app.role_position_permission$$), tests.srt('coach:head:own_team_practices.manage', 'coach:head:own_team_chat.moderate'), '[FR-008, ADR 0017, 012 §2.4] "a coach in the head position" holds the practice permission and own_team_chat.moderate, as data (two rows)');
 select is(tests.qrows($$select key::text || ':' || area from app.permission where key::text in ('schedules.read', 'schedules.manage', 'own_team_schedules.read', 'own_team_practices.manage')$$),
@@ -266,7 +266,7 @@ select is(tests.t24(tests.dr11('ownposok', 'team', '{own_teams.read,own_team_cha
 
 -- 012 §2.4 grants (P28-P35 siblings)
 select is(tests.qrows($$select role_key || ':' || permission_key::text from app.role_permission where permission_key::text in ('team_chats.read', 'team_chats.moderate', 'chat_reports.manage', 'own_team_chat.participate', 'own_team_chat.moderate')$$),
-  tests.srt('org_admin:team_chats.read', 'org_admin:team_chats.moderate', 'org_admin:chat_reports.manage', 'coach:own_team_chat.participate'),
+  tests.srt('org_admin:team_chats.read', 'org_admin:team_chats.moderate', 'org_admin:chat_reports.manage', 'coach:own_team_chat.participate', 'team_mom:own_team_chat.participate'),
   '[012 §2.4] role-wide: the org admin holds the three admin chat permissions, the coach holds own_team_chat.participate; registrar, treasurer and league admin hold none; nobody holds own_team_chat.moderate role-wide');
 select is(tests.qrows($$select role_key || ':' || position::text || ':' || permission_key::text from app.role_position_permission where permission_key::text like 'own\_team\_chat%'$$), 'coach:head:own_team_chat.moderate',
   '[012 §2.4, ADR 0017] the head position holds own_team_chat.moderate as data; the assistant holds nothing');

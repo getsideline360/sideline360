@@ -72,6 +72,7 @@ interface PostRow {
   sender_name: string;
   sender_place: ChatPlace;
   sender_tag: string | null;
+  sender_coaching: boolean | null;
   created_at: Date;
   local_date: string;
   local_time: string;
@@ -97,7 +98,7 @@ interface PostRow {
 /** Columns P, from a function result aliased `p`. Dates and bigints as text; the rest as the database returns them. */
 const postColumns = (tx: Tx) => tx`
   p.post_id, p.seq::text as seq, p.rev::text as rev, p.version, p.sender_adult_id, p.sender_name, p.sender_place::text as sender_place,
-  p.sender_tag, p.created_at, p.local_date::text as local_date, p.local_time::text as local_time, p.body, p.removed, p.edited,
+  p.sender_tag, p.sender_coaching, p.created_at, p.local_date::text as local_date, p.local_time::text as local_time, p.body, p.removed, p.edited,
   p.quote_post_id, p.quote_seq::text as quote_seq, p.quote_sender_name, p.quote_body, p.quote_removed,
   p.mentions, p.reactions, p.editable_until, p.can_edit, p.can_remove, p.can_report, p.can_react, p.reported_by_me, p.event`;
 
@@ -111,6 +112,7 @@ export function toChatPost(r: PostRow): ChatPost {
       name: r.sender_name,
       place: r.sender_place,
       tag: r.sender_tag,
+      coach: r.sender_coaching === true,
     },
     at: r.created_at.toISOString(),
     localDate: r.local_date,
@@ -477,15 +479,23 @@ export async function chatRoomHeader(tx: Tx, teamId: string): Promise<ChatRoomHe
 
 export async function chatPeople(tx: Tx, teamId: string): Promise<ChatPeople> {
   const rows = await tx<
-    { adult_id: string; name: string; place: ChatPlace; tag: string | null; grp: number }[]
+    {
+      adult_id: string;
+      name: string;
+      place: ChatPlace;
+      tag: string | null;
+      grp: number;
+      coaching: boolean | null;
+    }[]
   >`
-    select adult_id, name, place::text as place, tag, grp::int as grp
+    select adult_id, name, place::text as place, tag, grp::int as grp, coaching
       from app.chat_room_people(${teamId}::uuid)`;
   const person = (r: (typeof rows)[number]) => ({
     adultId: r.adult_id,
     name: r.name,
     place: r.place,
     tag: r.tag,
+    coach: r.coaching === true,
   });
   // The function orders by group, position and name; the groups are 1 staff, 2 admins who posted, 3 families.
   return {
@@ -543,6 +553,7 @@ export async function chatReportDetail(
       sender_name: string;
       sender_place: ChatPlace;
       sender_tag: string | null;
+      sender_coaching: boolean | null;
       post_created_at: Date;
       post_local_date: string;
       post_local_time: string;
@@ -558,7 +569,7 @@ export async function chatReportDetail(
            reporter_name, reporter_place::text as reporter_place, reporter_tag, closed_at,
            closed_local_date::text as closed_local_date, closed_local_time::text as closed_local_time, closed_by_name,
            team_id, team_name, season_name, archived, post_id, post_seq::text as post_seq, sender_name,
-           sender_place::text as sender_place, sender_tag, post_created_at, post_local_date::text as post_local_date,
+           sender_place::text as sender_place, sender_tag, sender_coaching, post_created_at, post_local_date::text as post_local_date,
            post_local_time::text as post_local_time, removed, current_text, removed_text, earlier_texts, can_remove, can_close
       from app.chat_report_detail(${orgId}::uuid, ${reportId}::uuid, now())`;
   const r = rows[0];
@@ -589,6 +600,7 @@ export async function chatReportDetail(
         name: r.sender_name,
         place: r.sender_place,
         tag: r.sender_tag,
+        coach: r.sender_coaching === true,
       },
       at: r.post_created_at.toISOString(),
       localDate: r.post_local_date,
