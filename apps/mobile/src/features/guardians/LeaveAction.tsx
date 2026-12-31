@@ -7,12 +7,17 @@ import { announce } from "@/a11y/announce";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ActionError } from "@/features/common/errors";
-import { Button, Card, ConfirmDialog, makeStyles, Text } from "@/ui";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
+import { Button, ConfirmDialog, makeStyles, Text } from "@/ui";
 
-const useStyles = makeStyles((t) => ({ wrap: { gap: t.space.md } }));
+const useStyles = makeStyles((t) => ({
+  wrap: { padding: t.space.md, gap: t.space.md },
+  start: { alignItems: "flex-start" as const },
+  ask: { gap: t.space.sm },
+}));
 
 /**
- * "Leave" on the child's More options page (US3-4..6; 018 FR-009). Shown from the service's `can` flags (`leave`, or `handOff` for the
+ * "Leave" on the child's More options page, the last row of its white card (119c) (US3-4..6; 018 FR-009). Shown from the service's `can` flags (`leave`, or `handOff` for the
  * managing guardian who must hand off first), not worked out here:
  *  - a non-managing guardian is asked to confirm, then leaves and lands on the Family list;
  *  - the managing guardian is told to hand off first (US3-5), with a way to do it (with several others: the child's
@@ -22,6 +27,7 @@ const useStyles = makeStyles((t) => ({ wrap: { gap: t.space.md } }));
  */
 export function LeaveAction({ child }: { child: ChildDetail }) {
   const styles = useStyles();
+  const card = useHomeCardStyles();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
@@ -69,19 +75,21 @@ export function LeaveAction({ child }: { child: ChildDetail }) {
   };
 
   return (
-    <View style={styles.wrap}>
-      <Button
-        variant="secondary"
-        label="Leave as guardian"
-        testID="child-leave"
-        onPress={() => {
-          leave.reset();
-          if (child.can.leave) setAsking(true);
-          else setMustHandOff(true);
-        }}
-      />
+    <View style={[styles.wrap, card.divider]}>
+      <View style={styles.start}>
+        <Button
+          variant="secondary"
+          label="Leave as guardian"
+          testID="child-leave"
+          onPress={() => {
+            leave.reset();
+            if (child.can.leave) setAsking(true);
+            else setMustHandOff(true);
+          }}
+        />
+      </View>
       {mustHandOff ? (
-        <Card>
+        <View style={styles.ask}>
           <Text testID="leave-handoff-first">
             You’re the managing guardian. Hand off the managing role to another guardian before you
             leave.
@@ -97,7 +105,7 @@ export function LeaveAction({ child }: { child: ChildDetail }) {
             testID="leave-handoff-dismiss"
             onPress={() => setMustHandOff(false)}
           />
-        </Card>
+        </View>
       ) : null}
       {leave.isError && !mustHandOff ? (
         <ActionError

@@ -6,19 +6,23 @@ import { focusNode } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { LoadError } from "@/features/common/errors";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { Button, makeStyles, Placeholder, Text } from "@/ui";
 import { useChildRegistrations } from "./useRegistrationQueries";
 import { WithdrawDialog } from "./WithdrawDialog";
 import { SEASONS } from "./wording";
 
-const useStyles = makeStyles((t) => ({ rows: { gap: t.space.md }, row: { gap: t.space.xs } }));
+const useStyles = makeStyles((t) => ({
+  row: { padding: t.space.md, gap: t.space.sm },
+  start: { alignItems: "flex-start" as const },
+}));
 
 type ButtonRef = RefObject<ComponentRef<typeof Button> | null>;
 
 /**
  * Withdraw on More options (009 FR-016/017; moved from the child page, 119b): one row per active sign-up, with Withdraw until the
  * season's start date (the API's `can.withdraw`), then "To withdraw, ask <org>.". Withdraw asks first; Cancel returns focus to the
- * button, and a withdrawal refetches and focuses `headingRef`.
+ * button, and a withdrawal refetches and focuses `headingRef`. Each part is a row of the page's white card (119c).
  */
 export function WithdrawRows({
   childId,
@@ -30,6 +34,7 @@ export function WithdrawRows({
   headingRef: RefObject<ComponentRef<typeof Text> | null>;
 }) {
   const styles = useStyles();
+  const card = useHomeCardStyles();
   const queryClient = useQueryClient();
   const registrations = useChildRegistrations(childId);
   const buttons = useRef(new Map<string, ButtonRef>()).current;
@@ -45,27 +50,35 @@ export function WithdrawRows({
   // A 404 (no longer my child) is the query client's to handle.
   if (registrations.isError && isApiError(registrations.error, "not_found")) return null;
   return (
-    <View style={styles.rows}>
+    <>
       {registrations.isError ? (
-        <LoadError error={registrations.error} onRetry={() => void registrations.refetch()} />
+        <View style={[styles.row, card.divider]}>
+          <LoadError error={registrations.error} onRetry={() => void registrations.refetch()} />
+        </View>
       ) : null}
       {registrations.isPending && registrations.fetchStatus !== "idle" ? (
-        <Placeholder rows={1} />
+        <View style={[styles.row, card.divider]}>
+          <Placeholder rows={1} />
+        </View>
       ) : null}
       {(registrations.data?.items ?? []).map((i) => (
-        <View key={i.id} testID="child-withdraw-row" style={styles.row}>
-          <Text>{SEASONS.seasonLine(i.seasonName, i.orgName)}</Text>
+        <View key={i.id} testID="child-withdraw-row" style={[styles.row, card.divider]}>
+          <Text variant="label">{SEASONS.seasonLine(i.seasonName, i.orgName)}</Text>
           {i.can.withdraw ? (
-            <Button
-              ref={buttonRef(i.id)}
-              variant="secondary"
-              label={SEASONS.withdraw}
-              accessibilityHint={SEASONS.confirm.title(childName, i.seasonName)}
-              testID="child-season-withdraw"
-              onPress={() => setAsking(i)}
-            />
+            <View style={styles.start}>
+              <Button
+                ref={buttonRef(i.id)}
+                variant="secondary"
+                label={SEASONS.withdraw}
+                accessibilityHint={SEASONS.confirm.title(childName, i.seasonName)}
+                testID="child-season-withdraw"
+                onPress={() => setAsking(i)}
+              />
+            </View>
           ) : (
-            <Text testID="child-season-ask">{SEASONS.ask(i.orgName)}</Text>
+            <Text variant="caption" tone="muted" testID="child-season-ask">
+              {SEASONS.ask(i.orgName)}
+            </Text>
           )}
         </View>
       ))}
@@ -90,6 +103,6 @@ export function WithdrawRows({
           void queryClient.invalidateQueries({ queryKey: queryKeys.childRegistrations(childId) })
         }
       />
-    </View>
+    </>
   );
 }

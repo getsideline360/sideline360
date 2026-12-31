@@ -3,6 +3,7 @@ import { dobMessage, utcDateOf, validateDateOfBirth } from "@sm/domain";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
+import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
@@ -10,7 +11,19 @@ import { useChild } from "@/features/children/useChild";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
-import { Button, DateField, Heading, Screen, TextField } from "@/ui";
+import {
+  Button,
+  DateField,
+  Heading,
+  HomeThemeProvider,
+  makeStyles,
+  navyHeaderOptions,
+  Screen,
+  TextField,
+  useKeyboardShown,
+} from "@/ui";
+
+const useStyles = makeStyles((t) => ({ footer: { gap: t.space.sm } }));
 
 type Form = { firstName: string; lastName: string; preferredName: string; dateOfBirth: string };
 type Errors = { [K in keyof Form]?: string | undefined };
@@ -46,6 +59,8 @@ function validate(form: Form, patch: UpdateChildRequest): Errors {
 }
 
 function EditForm({ child }: { child: ChildDetail }) {
+  const styles = useStyles();
+  const keyboardShown = useKeyboardShown();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Form>(() => initialForm(child));
@@ -98,8 +113,24 @@ function EditForm({ child }: { child: ChildDetail }) {
   };
 
   return (
-    <>
-      <Heading>Edit details</Heading>
+    <Screen
+      scroll
+      keyboardPersistTaps
+      // With the keyboard up Save sits at the end of the page, never behind the keyboard.
+      footerFloats={!keyboardShown}
+      footer={
+        <View style={styles.footer}>
+          <ActionError error={save.error} testID="edit-child-error" onRetry={submit} />
+          <Button
+            label="Save"
+            testID="edit-child-submit"
+            loading={save.isPending}
+            onPress={submit}
+          />
+        </View>
+      }
+    >
+      <Heading caps>Edit details</Heading>
       <TextField
         ref={firstRef}
         testID="edit-child-first-name"
@@ -142,24 +173,37 @@ function EditForm({ child }: { child: ChildDetail }) {
         onChange={set("dateOfBirth")}
         error={errors.dateOfBirth}
       />
-      <ActionError error={save.error} testID="edit-child-error" onRetry={submit} />
-      <Button label="Save" testID="edit-child-submit" loading={save.isPending} onPress={submit} />
       {discard}
-    </>
+    </Screen>
   );
 }
 
-/** Edit child (FR-011, US2-9): any guardian edits name, preferred name and date of birth. */
-export default function EditChild() {
+function Page() {
   const childId = useStringParam("childId");
   const child = useChild(childId);
+  const header = <Stack.Screen options={{ title: "Edit details", ...navyHeaderOptions }} />;
+  if (child.data)
+    return (
+      <>
+        {header}
+        <EditForm child={child.data} />
+      </>
+    );
   return (
-    <Screen scroll keyboardPersistTaps>
-      <Stack.Screen options={{ title: "Edit details" }} />
+    <Screen scroll>
+      {header}
       {child.isError ? (
         <LoadError error={child.error} onRetry={() => void child.refetch()} />
       ) : null}
-      {child.data ? <EditForm child={child.data} /> : null}
     </Screen>
+  );
+}
+
+/** Edit child (FR-011, US2-9): any guardian edits name, preferred name and date of birth. New look, Save in view, since 119c. */
+export default function EditChild() {
+  return (
+    <HomeThemeProvider>
+      <Page />
+    </HomeThemeProvider>
   );
 }

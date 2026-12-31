@@ -4,8 +4,10 @@
  * Navigation contract has no row for it (SI-6 covers other views); focus goes to the heading `remove-heading`.
  * Test ids: remove-heading, remove-sentence, remove-confirm, remove-cancel, remove-error.
  */
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
+import { act, userEvent, waitFor } from "@testing-library/react-native";
 import Remove from "@/app/(tabs)/kids/[childId]/remove";
+import { GuardianConfirmSheet } from "@/features/guardians/GuardianConfirmSheet";
 import { allText, itIsAccessible, newApi, press } from "../_support";
 import { aliceMe, c1AsAlice, ID } from "../fixtures";
 import { renderApp } from "../render";
@@ -44,6 +46,48 @@ describe("[US3-1] confirming a removal", () => {
     expect(a.callsTo("POST", /remove$/)).toEqual([]);
     expect(r.router.wentBack()).toBe(true);
   });
+});
+
+describe("[119c A3] the sheet's own ways out", () => {
+  it.each(["remove-sheet-header-close", "remove-sheet-dim"])(
+    "%s leaves as Cancel does: nothing is sent, back one screen, once",
+    async (control) => {
+      const a = world();
+      const r = await open(a);
+      await userEvent.press(r.byTestId(control));
+      await waitFor(() => expect(r.router.wentBack()).toBe(true));
+      expect(a.callsTo("POST", /remove$/)).toEqual([]);
+      expect(r.router.calls.map((c) => c.method)).toEqual(["back"]);
+    },
+  );
+});
+
+describe("[119c] while the request is on its way", () => {
+  it.each(["remove-sheet-header-close", "remove-sheet-dim"])(
+    "%s keeps the sheet open, so the answer never lands on a closed sheet",
+    async (control) => {
+      const r = await renderApp(
+        <GuardianConfirmSheet
+          title="Remove guardian"
+          ids="remove"
+          heading={(name) => name}
+          sentence={(name) => name}
+          confirmLabel="Remove"
+          confirmVariant="danger"
+          byCode={{}}
+          pending
+          error={null}
+          onConfirm={() => {}}
+        />,
+        { api: world(), params: { childId: ID.c1, guardianshipId: ID.gBobC1 } },
+      );
+      await userEvent.press(r.byTestId(control));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(r.router.calls).toEqual([]);
+    },
+  );
 });
 
 describe("errors", () => {

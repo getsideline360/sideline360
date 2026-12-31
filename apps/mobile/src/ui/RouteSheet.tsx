@@ -18,6 +18,10 @@ export type RouteSheetProps = {
   /** Stays in view under the content; `close` leaves as the Close button does. */
   footer?: (close: () => void) => ReactNode;
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  /** False keeps the sheet open (a request is on its way): Close, the dimmed area, a drag and Android back do nothing. Default true. */
+  canClose?: boolean;
+  /** Called once when the sheet starts to leave by its own controls, before the route is popped. */
+  onClosing?: () => void;
 };
 
 /**
@@ -32,23 +36,36 @@ export function RouteSheet({
   tone = "surface",
   footer,
   scrollRef,
+  canClose = true,
+  onClosing,
 }: RouteSheetProps) {
   const router = useRouter();
   const reduceMotion = useReduceMotion();
   const { height } = useWindowDimensions();
   const fade = useRef(new Animated.Value(0)).current;
   const closing = useRef(false);
+  const held = useRef(false);
+  held.current = !canClose;
+  // A drag is ignored while the sheet is leaving or held open.
+  const noDrag = useRef({
+    get current() {
+      return closing.current || held.current;
+    },
+  }).current;
+  const onClosingRef = useRef(onClosing);
+  onClosingRef.current = onClosing;
   const alive = useRef(true);
   const motion = useRef(reduceMotion);
   motion.current = reduceMotion;
   // A sheet that opens with Reduce Motion on never starts below the screen.
-  const { dy, panHandlers } = useSheetDrag(() => close(), reduceMotion ? "rest" : "below", closing);
+  const { dy, panHandlers } = useSheetDrag(() => close(), reduceMotion ? "rest" : "below", noDrag);
   // However the exit animation ends (a drag can interrupt it), the route is popped, once.
   const goBack = useRef<() => void>(once(() => router.back()));
 
   function close() {
-    if (closing.current) return;
+    if (closing.current || held.current) return;
     closing.current = true;
+    onClosingRef.current?.();
     const done = () => {
       if (alive.current) goBack.current();
     };
