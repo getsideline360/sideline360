@@ -102,6 +102,14 @@ iPhone 15, light, no retry. The warm build took 12 minutes.
 Note: a `scripts/verify --quick` that ran during that build failed 87 unit tests in two mobile files (load average 28+).
 `test/screens/loading-states.test.tsx` alone: 120 of 120 pass. A machine problem, not a fault.
 
+**Run 2 (`scripts/verify --all`, first try):** 02:20 to 02:49 CST, commit `fa977ae`. Static, unit, build, release bundle,
+database lint, advisors and pgTAP passed. Stopped at the API integration tests: 119 of 120 files passed;
+`test/integration/schedules-isolation.test.ts` failed in its set-up (`profile setup failed with status 409`, at
+`w.signIn("si-tom")`, `_schedule-util.ts:923`). The file alone, straight after: 10 of 10 pass. No phone flow ran.
+Cause not found: a 409 there means the new sign-in already had a profile; the email carries 2 random bytes.
+
+**Run 3 (`scripts/verify --all`, second try):** started 02:56 CST, commit `b786bea`.
+
 ### Fixed
 
 ### Loosened or deleted
