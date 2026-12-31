@@ -261,7 +261,7 @@ API: same people through real local sessions, plus a request with no `Authorizat
 3. Matrix: every persona × `app.org_branding` × SELECT/INSERT/UPDATE/DELETE. SELECT follows the fee-table convention: `hidden` for session personas; `42501` for anon, service_role, sm_operator and api_service. Writes `42501`. The brief’s earlier “count 0” wording is superseded.
 4. Cross-tenant: org A admin cannot read org B branding even if a later grant is added; keep a named check that queries the other org’s `organization_id`.
 5. Unauthenticated: `anon` cannot SELECT `app.org_branding` or `slug` (`42501`).
-6. Each role: coach, registrar, treasurer, league admin, guardian, Team Manager, and org admin of the other club all see 0 branding rows.
+6. Each role: coach, registrar, treasurer, league admin, guardian, Team Manager, and org admin of the other club are refused on `app.org_branding`: SELECT returns no rows to session personas (`hidden`) and `42501` for anon, service_role, sm_operator and api_service, per the matrix (test 3) and Decided item 9; every write is refused with `42501`.
 7. `team_manager` seed: role row, scope `team`, label `Team Manager`, permissions without `own_team_emergency.read`, plus the approved invitable flag and sort order. Same implementation PR updates `024_role_invariants.sql`, `039_role_as_data.sql`, and any other pin that counts live roles.
 8. Organization create paths still insert with null slug.
 9. Default privileges: after the migration, `pg_default_acl` for `public` grants `anon` and `authenticated` nothing on tables, sequences, or functions for `postgres`. A probe `create table public.be1_priv_probe` as `postgres`, then `has_table_privilege('anon', …)` and `authenticated`, both false; drop the probe in the same test transaction. Do not assert `supabase_admin` default privileges in this test.
@@ -303,11 +303,10 @@ The implementation security review checks:
 
 ### `scripts/verify` plan
 
-- After each implementation edit: `scripts/verify --fast` on the touched files.
-- During the build: `scripts/verify --quick`. pgTAP runs only if the local stack is already up.
-- Full lane, once, after tests-first, build, code review, and security review: `scripts/verify` (the full check). That is the only green. Report which tier ran.
-- `VERIFY_E2E=0` is not a pass. `--all` is for release, not this ticket.
-- This brief-only pull request changes documentation under `specs/`. The brief-required and card-named checks treat a docs/specs-only diff as exempt. Do not run a full database verify for the brief itself.
+- This is the implementation pull request: migration `105`, the tests-first pgTAP and API tests, and the Decided edits to this brief.
+- During the build: `scripts/verify --fast` on touched files and `scripts/verify --quick`.
+- Full lane, once, after tests-first, build, code review, and security review: `scripts/verify` (the full check). That is the only green. The pull request reports which stages ran and their counts.
+- `VERIFY_E2E=0` is not a pass. Stages that cannot run on a Linux build host (phone e2e) are listed in the pull request for CI and the CTO's Mac. `--all` is for release, not this ticket.
 
 ### Rollout
 
