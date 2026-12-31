@@ -65,7 +65,7 @@ the only way out, and nothing on screen says so. 119b left this as "needs a devi
 - [x] Looked at on the simulator: Sam's Guardians over the sheet shows the white Back arrow in the navy band (dark,
       iPhone 15).
 - [x] One review (`/code-review low` on the working tree): no findings
-- [ ] Release blocker 70: mark done (the row is on branch `147b-rerun-phone-flows` until PR 102 merges)
+- [x] Release blocker 70 marked done (after PR 102 merged and main was merged into this branch)
 
 ### Found on the way
 
