@@ -44,8 +44,11 @@ tags: [teams]
     notVisible:
       id: division-remove-refused-dialog
     timeout: 15000
-- assertVisible:
-    id: division-page-heading
+# (147b) the page kept its scroll under the dialog: scroll up to its heading
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: division-page-heading
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -73,10 +76,12 @@ tags: [teams]
       id: division-save
 - tapOn:
     id: division-save
-- extendedWaitUntil:
-    visible:
-      id: division-page-heading
+# (147b) the division page comes back where it was left: on the small phone its heading is above the screen
+- scrollUntilVisible:
+    direction: UP
     timeout: 15000
+    element:
+      id: division-page-heading
 - assertVisible:
     id: division-page-limits
     text: "Grades 3.5 · Max 100 lb"

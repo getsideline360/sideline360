@@ -43,6 +43,11 @@ tags: [admin]
     end: 50%,60%
     duration: 400
 - waitForAnimationToEnd
+# (147b) keep the row's centre clear of the floating tab bar
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-invite-row
 - tapOn:
     id: org-invite-row
 - tapOn:
@@ -77,6 +82,11 @@ tags: [admin]
     end: 50%,60%
     duration: 400
 - waitForAnimationToEnd
+# (147b) keep the row's centre clear of the floating tab bar
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: org-invite-row
 - tapOn:
     id: org-invite-row
 - tapOn:

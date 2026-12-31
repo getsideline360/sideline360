@@ -2,7 +2,6 @@ appId: com.example.sportsmgmt.e2e
 name: "[US2-3] accept: the invitee joins at once and sees the child (025: no confirm step)"
 tags: [guardian-invites]
 ---
-# 025: edited without a simulator run; see release blocker 39
 # RUNNER: seed Alice (EMAIL2, managing) with child Sam; harness creates a pending invite for "Carlos Mendez"
 # (grandparent, invited at the accepter's own address, EMAIL: 025); INVITE_URL = custom-scheme link. EMAIL = a seeded adult with a profile (the
 # accepter, Carla Mendes). Actors take turns on one simulator.
@@ -24,10 +23,11 @@ tags: [guardian-invites]
 # RUNNER: via the API, as Carla: GET the child must be 404 (no access before she accepts).
 - tapOn:
     id: accept-submit
-# 025: accepting joins at once; the app opens the child's profile
+# 025: accepting joins at once. The app opens the Family list with the child in it (owner's decision 2026-12-31, 147b:
+# the list is the right landing, not the child's page)
 - extendedWaitUntil:
     visible:
-      id: child-heading
+      id: kids-title
     timeout: 10000
 - assertVisible: ".*Sam.*"
 # RUNNER: via the API, as Carla: GET the child is now 200 and she has the same can.* as other non-managing guardians.

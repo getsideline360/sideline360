@@ -60,8 +60,18 @@ tags: [schedules]
     text: "Practice"
 - assertVisible:
     id: event-edit
+# (147b) the "Who's coming" card pushed the buttons down: centre before the check
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: event-cancel
 - assertVisible:
     id: event-cancel
+# (147b) the "Who's coming" card pushed the buttons down: centre before the check
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: event-delete
 - assertVisible:
     id: event-delete
 - scrollUntilVisible:
@@ -106,10 +116,12 @@ tags: [schedules]
       id: add-event-save
 - tapOn:
     id: add-event-save
-- extendedWaitUntil:
-    visible:
-      id: event-title
+# (147b) the event page comes back where it was left: on the small phone its title is above the screen
+- scrollUntilVisible:
+    direction: UP
     timeout: 15000
+    element:
+      id: event-title
 - assertVisible:
     id: event-when
     text: ".*· ${NEW_START_TEXT}.*"
@@ -169,6 +181,11 @@ tags: [schedules]
     id: event-edit
 - assertNotVisible:
     id: event-cancel
+# (147b) the "Who's coming" card pushed the buttons down: centre before the check
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: event-delete
 - assertVisible:
     id: event-delete
 - tapOn: "Back"
@@ -196,6 +213,11 @@ tags: [schedules]
     visible:
       id: event-title
     timeout: 15000
+# (147b) the "Who's coming" card pushed the button down: centre before the tap
+- scrollUntilVisible:
+    centerElement: true
+    element:
+      id: event-delete
 - tapOn:
     id: event-delete
 - extendedWaitUntil:

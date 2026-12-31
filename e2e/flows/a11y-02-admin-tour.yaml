@@ -95,11 +95,12 @@ tags: [a11y, admin]
     speed: 90
     element:
       id: org-name-heading
-# rows are tall at the largest text size and a fast swipe can pass over one: slow, and 20% on screen is enough to tap
+# rows are tall at the largest text size and a fast swipe can pass over one: slow, and centred, because a row that is
+# only partly on screen can sit under the floating tab bar, which then takes the tap (147b)
 - scrollUntilVisible:
     timeout: 60000
     speed: 50
-    visibilityPercentage: 20
+    centerElement: true
     element:
       id: org-admin-row
       index: 1

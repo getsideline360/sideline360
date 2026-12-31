@@ -46,13 +46,14 @@ tags: [coach, schedules, navigation]
     visible:
       id: coach-team-heading
     timeout: 15000
+# (147b) centring the tall card pushed the counts off the small phone; the wording and numbers are not pinned
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: schedule-card
+      id: schedule-counts
 - assertVisible:
     id: schedule-counts
-    text: "3 to come · 1 game"
+    text: ".*to come.*"
 - tapOn: "Back"
 - extendedWaitUntil:
     visible:

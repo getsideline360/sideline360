@@ -1,0 +1,49 @@
+appId: com.example.sportsmgmt.e2e
+name: "[118b A1, A6, nav] a parent with two teams opens Chat on the list, and each room goes Back to it"
+tags: [chat, navigation]
+---
+# Covers: [118b A1] with two current chats the Chat tab opens on the list, one card per team; [118b A6] a chat opened from the list is that team's room with a Back button, and Back shows the list again.
+#   One chat (no list) is chat-012-us1-post-and-reply and chat-012-nav-01-push-opens-room.
+# RUNNER: seed (plans-012.ts): org Boerne Youth Chargers; "Fall 2027" with the teams 3rd–4th Navy and Gold. Rob Brooks (EMAIL; harness-created) is the guardian of Ella Brooks on Navy and Max Brooks on Gold,
+#   so both team chats are his. No posts. NAVY_ID and GOLD_ID are the teams' ids.
+# RUNNER: session link for $EMAIL -> SESSION_LINK
+- runFlow:
+    file: _lib/start-signed-in.yaml
+    env:
+      LINK: ${SESSION_LINK}
+- runFlow:
+    file: _lib/open-chat.yaml
+- extendedWaitUntil:
+    visible:
+      id: chat-room-row-${NAVY_ID}
+    timeout: 15000
+- assertVisible:
+    id: chat-room-row-${GOLD_ID}
+- tapOn:
+    id: chat-room-row-${NAVY_ID}
+- extendedWaitUntil:
+    visible:
+      id: chat-room-title
+      text: ".*3rd.4th Navy.*"
+    timeout: 15000
+- tapOn:
+    id: chat-room-back
+- extendedWaitUntil:
+    visible:
+      id: chat-room-row-${GOLD_ID}
+    timeout: 15000
+- tapOn:
+    id: chat-room-row-${GOLD_ID}
+- extendedWaitUntil:
+    visible:
+      id: chat-room-title
+      text: ".*3rd.4th Gold.*"
+    timeout: 15000
+- tapOn:
+    id: chat-room-back
+- extendedWaitUntil:
+    visible:
+      id: chat-room-row-${NAVY_ID}
+    timeout: 15000
+- assertVisible:
+    id: chat-room-row-${GOLD_ID}

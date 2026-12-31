@@ -75,6 +75,11 @@ tags: [teams, seasons]
     element:
       id: season-division-row
       text: "3rd.4th.*3 teams.*"
+# (147b) start from the top so the K-2nd row is not half under the header
+- scrollUntilVisible:
+    direction: UP
+    element:
+      id: season-name-heading
 - runFlow:
     file: _lib/open-division.yaml
     env:

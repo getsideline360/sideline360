@@ -36,7 +36,7 @@ tags: [a11y, seasons]
 - scrollUntilVisible:
     centerElement: true
     timeout: 60000
-    speed: 90
+    speed: 40
     element:
       id: org-seasons-archived-row
 - takeScreenshot: a11y-seasons-org-card-end

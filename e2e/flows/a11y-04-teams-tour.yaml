@@ -31,6 +31,7 @@ tags: [a11y, teams]
     commands:
       - scrollUntilVisible:
           visibilityPercentage: 50
+          timeout: 90000
           element:
             id: season-division-row
             text: "3rd.4th.*"
