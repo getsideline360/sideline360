@@ -1,11 +1,14 @@
+import { onboarding } from "@sm/theme";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { anchored, finalRoute, markOnboarded } from "@/onboarding/next";
 import { useNoBack } from "@/onboarding/useNoBack";
 import { GUARDIAN_NOTICES_PROMPT } from "@/push/consentWording";
 import { enablePush, isPushAvailable, recordPushDeclined } from "@/push/registration";
-import { Banner, Button, Heading, Screen, Text } from "@/ui";
+import { Banner, Button, Heading, HomeThemeProvider, Screen, Text } from "@/ui";
+import { SetupHeader, SetupQuietButton } from "@/ui/Onboarding";
 
 /**
  * Notifications pre-prompt (FR-034, FR-024): says what will be sent before the phone's own permission is
@@ -14,6 +17,14 @@ import { Banner, Button, Heading, Screen, Text } from "@/ui";
  * Kids. A `personal` build has no push and only offers to continue. Focus: the heading; no Back.
  */
 export default function Notifications() {
+  return (
+    <HomeThemeProvider>
+      <Question />
+    </HomeThemeProvider>
+  );
+}
+
+function Question() {
   const router = useRouter();
   const headingRef = useRef(null);
   useInitialFocus(headingRef);
@@ -62,15 +73,17 @@ export default function Notifications() {
   };
 
   return (
-    <Screen scroll headerless>
-      <Heading ref={headingRef} testID="notifications-heading" level="display">
-        Get notified about updates
-      </Heading>
-      <Text testID="notifications-explanation" variant="body">
-        {available
-          ? GUARDIAN_NOTICES_PROMPT.body
-          : "Notifications aren't available in this build. Updates still appear in Activity (the bell on Home), which never includes more than you can already see."}
-      </Text>
+    <Screen scroll headerless header={<SetupHeader />} topColor={onboarding.color.navy}>
+      <View>
+        <Heading ref={headingRef} testID="notifications-heading" caps>
+          Get notified about updates
+        </Heading>
+        <Text testID="notifications-explanation" variant="body" tone="muted">
+          {available
+            ? GUARDIAN_NOTICES_PROMPT.body
+            : "Notifications aren't available in this build. Updates still appear in Activity (the bell on Home), which never includes more than you can already see."}
+        </Text>
+      </View>
       {failed ? (
         <Banner
           kind="error"
@@ -86,12 +99,16 @@ export default function Notifications() {
           testID="notifications-allow"
         />
       ) : null}
-      <Button
-        label={available ? "Not now" : "Continue"}
-        variant="secondary"
-        onPress={() => void skip()}
-        testID="notifications-skip"
-      />
+      {available ? (
+        <SetupQuietButton label="Not now" onPress={() => void skip()} testID="notifications-skip" />
+      ) : (
+        <Button
+          label="Continue"
+          variant="secondary"
+          onPress={() => void skip()}
+          testID="notifications-skip"
+        />
+      )}
     </Screen>
   );
 }
