@@ -144,7 +144,8 @@ directly (`e2e:ios --only … --pass xxxl-se`) because `scripts/verify --flows` 
 | `admin-nav-02-removed-while-open`, `admin-us2-03-revoke-reshare`, `admin-staff-us2-01-assign` | pass |
 | `admin-teams-us4-01-copy`, `manage-015-01-coach-team` | pass |
 | `admin-teams-us2-02`, `admin-teams-us3-01`, `admin-us2-05-remove` | pass on the second repair (more headings scrolled off the top) |
-| `sched-011-us1-add-game-and-practices`, `sched-011-us3-change-cancel-delete` | FAIL: Save on the event form leaves the form open (Parked 4) |
+| `sched-011-us1-add-game-and-practices` | FAIL: Save on the Add event form leaves the form open (Parked 4) |
+| `sched-011-us3-change-cancel-delete` | FAIL on the SE: after Save the event page comes back scrolled, title above the screen (flow, Deferred) |
 
 **Run 6 (iPhone 15, light):** 09:26 to 09:34 CST, `scripts/verify --flows admin-staff-us2-01,sched-011-us3`:
 both pass first try (the two repaired flows that had also failed on the iPhone 15).
@@ -188,10 +189,13 @@ Flow repairs only; no app code changed.
    waits for the child's page, as 025 said. Which is right? Reproduce: `scripts/verify --flows us2-03-accept`.
 3. **`schedules-isolation` integration set-up failed once with a 409** (release blocker 72), passed alone and in the
    next full run. Reproduce: not reliably; it was one full run in two.
-4. **On the SE, Save on the Add/Edit event form leaves the form open.** `sched-011-us1-add-game-and-practices` (three
-   times) and `sched-011-us3-change-cancel-delete` stop right after `add-event-save` is tapped: 30 s later the form
-   is still up with nothing wrong in view. Both pass on the iPhone 15. Not clear whether the tap misses or the app
-   refuses the save on the small screen. Reproduce: `E2E_ALL=1 pnpm --filter @sm/e2e e2e:ios --only sched-011-us1 --pass light-se --no-retry`.
+4. **On the SE, Save on the Add event form leaves the form open.** `sched-011-us1-add-game-and-practices` (three times
+   out of three) stops right after `add-event-save` is tapped: 30 s later the form is still up with nothing wrong in
+   view. It passes on the iPhone 15. Not clear whether the tap misses or the app refuses the save on the small screen.
+   Reproduce: `E2E_ALL=1 pnpm --filter @sm/e2e e2e:ios --only sched-011-us1 --pass light-se --no-retry`.
+   Corrected after the wrap-up: `sched-011-us3-change-cancel-delete` is not this. Its screenshot shows the save worked
+   and the event page came back scrolled down, with `event-title` above the screen: an out-of-date flow, not yet
+   repaired (see Deferred).
 5. **Largest text**: one sentence can fill more than a screen (everything still scrolls), and the floating tab bar
    covers about the bottom 115 points. For a person to judge, with release blocker 2.
 
@@ -203,6 +207,7 @@ Flow repairs only; no app code changed.
 
 ### Deferred
 
+- `sched-011-us3-change-cancel-delete` on the SE: scroll up to `event-title` after Save, then re-run on the SE.
 - The largest-text tours `a11y-03`, `a11y-04`, `a11y-05` (SE) need a repair pass of their own: each has more steps
   that want a scroll at that size. Tracked in release blocker 2's neighbourhood: rows 44 and 46 already say that pass
   was not run.
