@@ -1,21 +1,52 @@
 import { AcceptTermsRequest, AGE_ATTESTATION_VERSION } from "@sm/contracts";
 import { normalizePhone } from "@sm/domain";
+import { onboarding } from "@sm/theme";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { api, isApiError, isNetworkError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { loadPendingInviteEntry } from "@/auth/pendingInvite";
 import { signOut, useSession } from "@/auth/session";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { accountDraftFor, clearAccountDraft } from "@/onboarding/accountDraft";
 import { anchored, nextOnboardingRoute } from "@/onboarding/next";
 import { clearProviderName, isRelayAddress, providerNameFor } from "@/onboarding/prefill";
 import { endStartIntent, setStartIntent, startIntent } from "@/onboarding/startIntent";
 import { clearTermsAccepted, termsAcceptedFor } from "@/onboarding/termsAccepted";
 import { useNoBack } from "@/onboarding/useNoBack";
-import { Banner, Button, Heading, RadioGroup, RadioOption, Screen, Text, TextField } from "@/ui";
+import {
+  Banner,
+  Button,
+  Heading,
+  HomeThemeProvider,
+  makeStyles,
+  RadioGroup,
+  RadioOption,
+  Screen,
+  Tappable,
+  Text,
+  TextField,
+} from "@/ui";
+import { SetupHeader } from "@/ui/Onboarding";
+
+/** As the child page's two columns (119b): narrower than this per unit of text size, one column. */
+const NAMES_BESIDE_FROM_WIDTH = 320;
+
+const useStyles = makeStyles((t) => ({
+  card: { padding: t.space.md, gap: t.space.md },
+  ages: { gap: t.space.xs },
+  names: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: t.space.sm },
+  half: { flexGrow: 1, flexBasis: "45%" as const },
+  whole: { flexBasis: "100%" as const },
+  quiet: {
+    minHeight: t.size.minTapTarget,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+}));
 
 type Age = "adult" | "minor" | null;
 type Errors = Partial<Record<"firstName" | "lastName" | "phone" | "age", string>>;
@@ -32,8 +63,22 @@ function prefillFor(email: string | null) {
  * Profile setup (FR-006, US1-1, US1-7): name, phone and the 18+ confirmation. No Back: finish or sign out.
  * "I am under 18" creates no profile: `POST /v1/me/age-declined` deletes the sign-in account, the phone signs
  * out, and the under-18 screen ends the path (a typed name and phone are not needed for it).
+ * New look (115b): navy bar without Back, the details in one white card and the age question in another.
  */
 export default function Profile() {
+  return (
+    <HomeThemeProvider>
+      <Form />
+    </HomeThemeProvider>
+  );
+}
+
+function Form() {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
+  // The two names sit side by side where both fit, and stack at large text or on a narrow phone.
+  const { fontScale, width } = useWindowDimensions();
+  const name = width / fontScale >= NAMES_BESIDE_FROM_WIDTH ? styles.half : styles.whole;
   const router = useRouter();
   const queryClient = useQueryClient();
   const firstRef = useRef(null);
@@ -166,86 +211,106 @@ export default function Profile() {
     }
   };
 
-  return (
-    <Screen scroll keyboardPersistTaps headerless>
-      <Heading level="display">About you</Heading>
-      <Text variant="body" tone="muted">
-        Your name is shown to the other guardians of your children. Your phone number stays private
-        for now.
+  const relayNotice = isRelayAddress(email) ? (
+    <View testID="profile-relay-notice" style={[card.card, styles.card]}>
+      <Text variant="body">
+        You hid your email address, so this is a new account. Already have an account?
       </Text>
-      {isRelayAddress(email) ? (
-        <View testID="profile-relay-notice">
-          <Text variant="body">
-            You hid your email address, so this is a new account. Already have an account?
-          </Text>
-          <Button
-            label="Sign in with your email"
-            variant="secondary"
-            onPress={() => {
-              clearProviderName();
-              void signOut("local");
-            }}
-            testID="profile-relay-sign-in"
-          />
-        </View>
-      ) : null}
-      <TextField
-        ref={firstRef}
-        testID="profile-first-name"
-        label="First name"
-        value={firstName}
-        onChangeText={setFirstName}
-        error={errors.firstName}
-        autoComplete="given-name"
-        textContentType="givenName"
-        autoCapitalize="words"
+      <Button
+        label="Sign in with your email"
+        variant="secondary"
+        onPress={() => {
+          clearProviderName();
+          void signOut("local");
+        }}
+        testID="profile-relay-sign-in"
       />
-      <TextField
-        testID="profile-last-name"
-        label="Last name"
-        value={lastName}
-        onChangeText={setLastName}
-        error={errors.lastName}
-        autoComplete="family-name"
-        textContentType="familyName"
-        autoCapitalize="words"
-      />
-      <TextField
-        testID="profile-phone"
-        label="Phone number"
-        value={phone}
-        onChangeText={setPhone}
-        error={errors.phone}
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        textContentType="telephoneNumber"
-      />
-      <Heading level="heading">Are you 18 or older?</Heading>
-      <RadioGroup label="Are you 18 or older?">
-        <RadioOption
-          testID="profile-age-adult"
-          label="I confirm I am 18 or older"
-          selected={age === "adult"}
-          onPress={() => setAge("adult")}
-        />
-        <RadioOption
-          testID="profile-age-minor"
-          label="I am under 18"
-          selected={age === "minor"}
-          onPress={() => setAge("minor")}
-        />
-      </RadioGroup>
-      {errors.age ? (
-        <Text
-          testID="profile-age-error"
-          variant="caption"
-          tone="danger"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
-          {errors.age}
+    </View>
+  ) : null;
+
+  return (
+    <Screen
+      scroll
+      keyboardPersistTaps
+      headerless
+      header={<SetupHeader />}
+      topColor={onboarding.color.navy}
+    >
+      <View>
+        <Heading caps>About you</Heading>
+        <Text variant="body" tone="muted">
+          Your name is shown to the other guardians of your children. Your phone number stays
+          private for now.
         </Text>
-      ) : null}
+      </View>
+      {relayNotice}
+      <View style={[card.card, styles.card]}>
+        <View style={styles.names}>
+          <View style={name}>
+            <TextField
+              ref={firstRef}
+              testID="profile-first-name"
+              label="First name"
+              value={firstName}
+              onChangeText={setFirstName}
+              error={errors.firstName}
+              autoComplete="given-name"
+              textContentType="givenName"
+              autoCapitalize="words"
+            />
+          </View>
+          <View style={name}>
+            <TextField
+              testID="profile-last-name"
+              label="Last name"
+              value={lastName}
+              onChangeText={setLastName}
+              error={errors.lastName}
+              autoComplete="family-name"
+              textContentType="familyName"
+              autoCapitalize="words"
+            />
+          </View>
+        </View>
+        <TextField
+          testID="profile-phone"
+          label="Phone number"
+          value={phone}
+          onChangeText={setPhone}
+          error={errors.phone}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+        />
+      </View>
+      <View style={[card.card, styles.card, styles.ages]}>
+        <Heading level="heading">Are you 18 or older?</Heading>
+        <RadioGroup label="Are you 18 or older?">
+          <RadioOption
+            testID="profile-age-adult"
+            label="I confirm I am 18 or older"
+            selected={age === "adult"}
+            onPress={() => setAge("adult")}
+          />
+          <RadioOption
+            testID="profile-age-minor"
+            label="I am under 18"
+            selected={age === "minor"}
+            onPress={() => setAge("minor")}
+          />
+        </RadioGroup>
+        {errors.age ? (
+          <Text
+            testID="profile-age-error"
+            variant="caption"
+            tone="danger"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
+            {errors.age}
+          </Text>
+        ) : null}
+      </View>
       {failure ? (
         failure.kind === "offline" ? (
           <Banner kind="offline" message={failure.message} onRetry={() => void submit()} />
@@ -267,12 +332,13 @@ export default function Profile() {
         loading={busy}
         testID="profile-submit"
       />
-      <Button
-        label="Sign out"
-        variant="secondary"
-        onPress={() => void signOut("local")}
-        testID="profile-sign-out"
-      />
+      <Tappable label="Sign out" onPress={() => void signOut("local")} testID="profile-sign-out">
+        <View style={styles.quiet}>
+          <Text variant="body" tone="accent">
+            Sign out
+          </Text>
+        </View>
+      </Tappable>
     </Screen>
   );
 }

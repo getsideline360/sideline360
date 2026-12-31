@@ -47,6 +47,8 @@ anything change.
   do, one "You're all caught up" line.
 - **Confirms:** a short sheet; X or tap outside cancels.
 - **Edit pages:** grouped cards, buttons under each item; Save stays visible.
+- **Setup pages:** navy bar with logo, no Back; fields in white cards; quiet "Sign out" under the
+  main button.
 - **Words:** each fact once per screen. No greeting.
 - **Large text:** rows wrap; nothing cut off at 2× on a 320-wide phone.
 
