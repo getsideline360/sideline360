@@ -1,5 +1,6 @@
 import type { LookupResponse } from "@sm/contracts";
 import { possessive, relationshipLabel } from "@sm/domain";
+import { onboarding } from "@sm/theme";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
@@ -11,12 +12,14 @@ import { clearPendingInvite, savePendingInvite } from "@/auth/pendingInvite";
 import { signOut } from "@/auth/session";
 import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { INVITE_ADDRESS } from "@/features/staff/wording";
 import { unregisterThisPhone } from "@/push/registration";
-import { Button, Heading, IconButton, makeStyles, Screen, Text } from "@/ui";
+import { Button, Heading, HomeThemeProvider, makeStyles, Screen, Text } from "@/ui";
+import { SetupHeader } from "@/ui/Onboarding";
 
 const useStyles = makeStyles((t) => ({
-  close: { flexDirection: "row" as const, justifyContent: "flex-end" as const },
+  card: { padding: t.space.md, gap: t.space.sm },
   actions: { gap: t.space.sm },
 }));
 
@@ -42,16 +45,25 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
   },
 };
 
+/** The message of every view (115f): a capitals heading and its explanation in one white card. */
+function MessageCard({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
+  return <View style={[card.card, styles.card]}>{children}</View>;
+}
+
 function ClosedView({ kind, onClose }: { kind: Closed; onClose: () => void }) {
   const ref = useRef<ComponentRef<typeof Heading>>(null);
   useFocusWhenReady(ref, true);
   const { testID, title, body } = CLOSED[kind];
   return (
     <>
-      <Heading ref={ref} testID={testID}>
-        {title}
-      </Heading>
-      <Text tone="muted">{body}</Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID={testID}>
+          {title}
+        </Heading>
+        <Text tone="muted">{body}</Text>
+      </MessageCard>
       <Button label="Close" testID="accept-close" onPress={onClose} />
     </>
   );
@@ -73,10 +85,12 @@ function WrongAddressView({
   useFocusWhenReady(ref, true);
   return (
     <>
-      <Heading ref={ref} testID="accept-wrong-address">
-        {INVITE_ADDRESS.wrongTitle}
-      </Heading>
-      <Text tone="muted">{INVITE_ADDRESS.wrongBody(maskedEmail)}</Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID="accept-wrong-address">
+          {INVITE_ADDRESS.wrongTitle}
+        </Heading>
+        <Text tone="muted">{INVITE_ADDRESS.wrongBody(maskedEmail)}</Text>
+      </MessageCard>
       <Button
         label={INVITE_ADDRESS.switchAccount}
         testID="accept-switch-account"
@@ -99,26 +113,26 @@ function NoEmailView({ onClose }: { onClose: () => void }) {
   useFocusWhenReady(ref, true);
   return (
     <>
-      <Heading ref={ref} testID="accept-no-email">
-        {INVITE_ADDRESS.noEmailTitle}
-      </Heading>
-      <Text tone="muted">{INVITE_ADDRESS.noEmailBody}</Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID="accept-no-email">
+          {INVITE_ADDRESS.noEmailTitle}
+        </Heading>
+        <Text tone="muted">{INVITE_ADDRESS.noEmailBody}</Text>
+      </MessageCard>
       <Button label={INVITE_ADDRESS.close} testID="accept-close" onPress={onClose} />
     </>
   );
 }
 
-/** Invitation: who invited you, to be whose what (FR-017), then Accept or Decline. */
+/** Invitation: who invited you, to be whose what (FR-017), then Accept or Decline. Its Close is the X in the bar. */
 function InvitationView({
   invite,
   token,
-  onClose,
   onOutcome,
   onWrongAddress,
 }: {
   invite: Valid;
   token: string;
-  onClose: () => void;
   onOutcome: (o: Outcome) => void;
   /** The answer said the address is wrong: the screen refetches the lookup and shows that view. */
   onWrongAddress: () => void;
@@ -166,15 +180,14 @@ function InvitationView({
 
   return (
     <>
-      <View style={styles.close}>
-        <IconButton icon="close" label="Close" testID="accept-close" onPress={onClose} />
-      </View>
-      <Heading ref={ref} testID="accept-sentence">
-        {sentence}
-      </Heading>
-      <Text tone="muted" testID="accept-effect">
-        {`When you accept, you’ll see ${possessive(invite.childFirstName)} profile and updates straight away.`}
-      </Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID="accept-sentence">
+          {sentence}
+        </Heading>
+        <Text tone="muted" testID="accept-effect">
+          {`When you accept, you’ll see ${possessive(invite.childFirstName)} profile and updates straight away.`}
+        </Text>
+      </MessageCard>
       <View style={styles.actions}>
         <Button
           label="Accept"
@@ -256,6 +269,8 @@ export default function AcceptInvite() {
   }, [alreadyGuardian, closeInvite]);
 
   let body: ReactNode = null;
+  // Only the invitation has the X in the bar (115f); every other view keeps its own full Close button.
+  let barClose = false;
   if (token === "") body = <ClosedView kind="invalid" onClose={close} />;
   else if (lookup.isError) {
     body = <LoadError error={lookup.error} onRetry={() => void lookup.refetch()} />;
@@ -272,11 +287,11 @@ export default function AcceptInvite() {
     );
   } else if (outcome) body = <ClosedView kind={outcome} onClose={close} />;
   else if (data?.state === "valid") {
+    barClose = true;
     body = (
       <InvitationView
         invite={data}
         token={token}
-        onClose={close}
         onOutcome={setOutcome}
         onWrongAddress={() => void lookup.refetch()}
       />
@@ -292,9 +307,22 @@ export default function AcceptInvite() {
   }
 
   return (
-    <Screen scroll>
-      <Stack.Screen options={{ title: "Invitation" }} />
-      {body}
-    </Screen>
+    <HomeThemeProvider>
+      <Screen
+        scroll
+        headerless
+        header={
+          <SetupHeader
+            {...(barClose
+              ? { close: { label: "Close", testID: "accept-close", onPress: close } }
+              : null)}
+          />
+        }
+        topColor={onboarding.color.navy}
+      >
+        <Stack.Screen options={{ title: "Invitation" }} />
+        {body}
+      </Screen>
+    </HomeThemeProvider>
   );
 }

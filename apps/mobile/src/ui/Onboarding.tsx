@@ -5,6 +5,7 @@ import { Image, Platform, TextInput, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
 import { LEGAL_VIEW_ONLY, type LegalDocId, legalDocs } from "./legalContent";
 import { Sheet } from "./Sheet";
 import { Tappable } from "./Tappable";
@@ -154,8 +155,14 @@ export function AuthHeader({
 /**
  * The navy bar of a setup page (115b): the white logo in the middle and no Back, because such a page is finished or
  * signed out of. Pass `topColor={onboarding.color.navy}` to the `Screen` so the strip behind the clock joins it.
+ * `close` (115f) puts a white X at the right end, for a pop-up page that can simply be closed; the logo stays centred.
  */
-export function SetupHeader() {
+export function SetupHeader({
+  close,
+}: {
+  close?: { label: string; onPress: () => void; testID: string };
+} = {}) {
+  const t = useTheme();
   return (
     <View
       testID="setup-header"
@@ -168,6 +175,25 @@ export function SetupHeader() {
     >
       <StatusBar style="light" />
       <BrandLogo height={o.size.headerLogo} tone="white" />
+      {close ? (
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            right: t.space.sm,
+            justifyContent: "center",
+          }}
+        >
+          <IconButton
+            icon="close"
+            tone="onAccent"
+            label={close.label}
+            testID={close.testID}
+            onPress={close.onPress}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
