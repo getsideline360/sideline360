@@ -148,12 +148,12 @@ select is(tests.rb($$select 1$$, $$tests.delflow112()$$), 'true/<none>/Gone even
   '[A3] deleting the event (the schedule delete command) keeps the post and its text and sets its event to null');
 -- the database enforces the team match itself: the owner's direct insert of a cross-team or cross-org event is refused by the composite foreign key
 select is(tests.rb($$select 1$$, format($q$tests.err(%L) || '/' || tests.err(%L) || '/' || tests.err(%L)$q$,
-  $i$insert into app.chat_post (id, team_id, organization_id, sender_adult_id, sender_place, sender_tag, body, event_id)
-     values (gen_random_uuid(), tests.chat_team('Navy'), tests.chat_org('Navy'), tests.uid('luis'), 'team_staff', 'Head coach', 'direct', tests.practice_id('Navy', 1))$i$,
-  $i$insert into app.chat_post (id, team_id, organization_id, sender_adult_id, sender_place, sender_tag, body, event_id)
-     values (gen_random_uuid(), tests.chat_team('Navy'), tests.chat_org('Navy'), tests.uid('luis'), 'team_staff', 'Head coach', 'direct', tests.event_id('Gold', 1))$i$,
-  $i$insert into app.chat_post (id, team_id, organization_id, sender_adult_id, sender_place, sender_tag, body, event_id)
-     values (gen_random_uuid(), tests.chat_team('Navy'), tests.chat_org('Navy'), tests.uid('luis'), 'team_staff', 'Head coach', 'direct', tests.practice_id('Wim', 1))$i$)),
+  $i$insert into app.chat_post (id, team_id, organization_id, sender_adult_id, sender_place, sender_tag, sender_coaching, body, event_id)
+     values (gen_random_uuid(), tests.chat_team('Navy'), tests.chat_org('Navy'), tests.uid('luis'), 'team_staff', 'Head coach', true, 'direct', tests.practice_id('Navy', 1))$i$,
+  $i$insert into app.chat_post (id, team_id, organization_id, sender_adult_id, sender_place, sender_tag, sender_coaching, body, event_id)
+     values (gen_random_uuid(), tests.chat_team('Navy'), tests.chat_org('Navy'), tests.uid('luis'), 'team_staff', 'Head coach', true, 'direct', tests.event_id('Gold', 1))$i$,
+  $i$insert into app.chat_post (id, team_id, organization_id, sender_adult_id, sender_place, sender_tag, sender_coaching, body, event_id)
+     values (gen_random_uuid(), tests.chat_team('Navy'), tests.chat_org('Navy'), tests.uid('luis'), 'team_staff', 'Head coach', true, 'direct', tests.practice_id('Wim', 1))$i$)),
   'none/23503/23503', '[A3, Principle I] the (event_id, team_id) foreign key accepts the room''s own event and refuses another team''s and another org''s even for the owner');
 
 -- ---------------------------------------------------------------------------------------------------------

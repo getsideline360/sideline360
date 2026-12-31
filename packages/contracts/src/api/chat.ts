@@ -66,6 +66,8 @@ export const ChatSender = z.strictObject({
   place: ChatPlace,
   /** Role data at send time ("Head coach", "Coach", "Admin"); null for family ("Parent"). */
   tag: z.string().nullable(),
+  /** 158: team staff who coach (as of sending); false for other team staff, families and admins. */
+  coach: z.boolean(),
 });
 export type ChatSender = z.infer<typeof ChatSender>;
 
@@ -285,9 +287,11 @@ export const ChatPerson = z.object({
   name: z.string(),
   place: ChatPlace,
   tag: z.string().nullable(),
+  /** 158: as `ChatSender.coach`, as the person's role is now. */
+  coach: z.boolean(),
 });
 export const ChatPeople = z.object({
-  /** By position (head first), then name. */
+  /** All team staff, coaching or not (158). By position (head first), then name. */
   coaches: z.array(ChatPerson),
   /** Admins who have posted and aren't members (FR-003). */
   admins: z.array(ChatPerson),

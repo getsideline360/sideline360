@@ -667,6 +667,7 @@ function Room({
           name: meName,
           place: header?.me.place ?? "family",
           tag: header?.me.tag ?? null,
+          coach: header?.me.place === "team_staff", // my own posts show no name or tag
         },
         at: new Date(Date.now()).toISOString(),
         localDate: header?.today ?? "",

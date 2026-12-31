@@ -294,6 +294,12 @@ export const RULES: Rule[] = [
     `${MIG}/*_103_*.sql`, // 157: the count, bar post and own children for the event cards in a chat room
     `${MIG}/*_104_*.sql`, // 179: the card's opponent, arrive time and old values; a new opponent moves the posts
   ),
+  // Team Mom (158): a second team role, on the staff screens, the coach's Teams tab and in chat
+  ...rules(
+    area("chat", "staff", "coach"),
+    "a second team role: migration 105 adds it, with who coaches on the role and on each chat post",
+    `${MIG}/*_105_*.sql`,
+  ),
   // chat (012)
   ...rules(
     area("chat"),

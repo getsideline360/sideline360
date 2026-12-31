@@ -61,6 +61,8 @@ export type ColorRole =
   // 118a: a chat sender's role tag, a word on a faint tint (docs/design.md; `home.roleTag`).
   | "tagCoach"
   | "onTagCoach"
+  | "tagTeamMom"
+  | "onTagTeamMom"
   | "tagAdmin"
   | "onTagAdmin";
 export type SpaceStep = "none" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl"; // none = 0
@@ -168,6 +170,7 @@ const contrastPairs: Theme["contrastPairs"] = [
   { fg: "onChosen", bg: "chosen", use: "text" },
   // 118a: the role tags; quiet words on your own message's pale blue.
   { fg: "onTagCoach", bg: "tagCoach", use: "text" },
+  { fg: "onTagTeamMom", bg: "tagTeamMom", use: "text" },
   { fg: "onTagAdmin", bg: "tagAdmin", use: "text" },
   { fg: "textMuted", bg: "chosen", use: "text" },
 ];
@@ -245,6 +248,8 @@ export const light: Theme = {
     onLockedMuted: home.color.onLockedOther,
     tagCoach: home.roleTag.coach.tint,
     onTagCoach: home.roleTag.coach.text,
+    tagTeamMom: home.roleTag.teamMom.tint,
+    onTagTeamMom: home.roleTag.teamMom.text,
     tagAdmin: home.roleTag.admin.tint,
     onTagAdmin: home.roleTag.admin.text,
   },

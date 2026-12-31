@@ -6,6 +6,7 @@ import {
   ChatBadge,
   ChatLiveClientMessage,
   ChatLiveServerMessage,
+  ChatPerson,
   ChatPost,
   ChatPostsQuery,
   ChatReportSender,
@@ -47,7 +48,13 @@ const post = {
   id,
   cursor,
   version: 1,
-  sender: { adultId: id2, name: "Luis Ortega", place: "team_staff", tag: "Head coach" },
+  sender: {
+    adultId: id2,
+    name: "Luis Ortega",
+    place: "team_staff",
+    tag: "Head coach",
+    coach: true,
+  },
   at: "2027-09-02T21:12:00.000Z",
   localDate: "2027-09-02",
   localTime: "16:12",
@@ -517,9 +524,18 @@ describe("T095, T115 shared changes", () => {
   });
 
   it("the report sender has name, place and tag only: no adultId", () => {
-    const ok = { name: "Luis Ortega", place: "team_staff", tag: "Head coach" };
+    const ok = { name: "Luis Ortega", place: "team_staff", tag: "Head coach", coach: true };
     expect(ChatReportSender.safeParse(ok).success).toBe(true);
     expect(ChatReportSender.safeParse({ ...ok, adultId: id2 }).success).toBe(false);
+  });
+
+  it("[158] a sender and a person in the room must say whether they coach", () => {
+    const sender = { name: "Amanda Brooks", place: "team_staff", tag: "Team Mom" };
+    expect(ChatReportSender.safeParse(sender).success).toBe(false);
+    expect(ChatReportSender.safeParse({ ...sender, coach: false }).success).toBe(true);
+    const person = { ...sender, adultId: id2 };
+    expect(ChatPerson.safeParse(person).success).toBe(false);
+    expect(ChatPerson.safeParse({ ...person, coach: false }).success).toBe(true);
   });
 
   it("a chat edit_conflict carries changedAt: null", () => {

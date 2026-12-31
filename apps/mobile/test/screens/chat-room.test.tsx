@@ -94,6 +94,12 @@ describe("[US1-4] posts, oldest at the top, with day separators", () => {
     expect(textOf(r.view.container)).not.toMatch(/Leo|Ella|Mia/);
   });
 
+  it("[158 A2, A8] a Team Mom's post carries her tag, and a screen reader hears it", async () => {
+    const r = await open(world([post({ n: 1, sender: PEOPLE.amanda })]));
+    expect(textOf(r.byTestId(`chat-tag-${PID(1)}`))).toBe("Team Mom");
+    expect(JSON.stringify(r.view.toJSON())).toContain("Amanda Brooks, Team Mom, ");
+  });
+
   it("[FR-031] a post's accessibility label reads 'Name, tag, time: text', with ', edited' when edited", async () => {
     const r = await open(
       world([
