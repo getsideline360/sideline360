@@ -26,11 +26,10 @@ import {
   RadioGroup,
   RadioOption,
   Screen,
-  Tappable,
   Text,
   TextField,
 } from "@/ui";
-import { SetupHeader } from "@/ui/Onboarding";
+import { SetupHeader, SetupQuietButton } from "@/ui/Onboarding";
 
 /** As the child page's two columns (119b): narrower than this per unit of text size, one column. */
 const NAMES_BESIDE_FROM_WIDTH = 320;
@@ -41,11 +40,6 @@ const useStyles = makeStyles((t) => ({
   names: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: t.space.sm },
   half: { flexGrow: 1, flexBasis: "45%" as const },
   whole: { flexBasis: "100%" as const },
-  quiet: {
-    minHeight: t.size.minTapTarget,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-  },
 }));
 
 type Age = "adult" | "minor" | null;
@@ -332,13 +326,11 @@ function Form() {
         loading={busy}
         testID="profile-submit"
       />
-      <Tappable label="Sign out" onPress={() => void signOut("local")} testID="profile-sign-out">
-        <View style={styles.quiet}>
-          <Text variant="body" tone="accent">
-            Sign out
-          </Text>
-        </View>
-      </Tappable>
+      <SetupQuietButton
+        label="Sign out"
+        onPress={() => void signOut("local")}
+        testID="profile-sign-out"
+      />
     </Screen>
   );
 }

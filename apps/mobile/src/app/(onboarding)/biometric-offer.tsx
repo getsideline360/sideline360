@@ -1,11 +1,14 @@
+import { onboarding } from "@sm/theme";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { promptBiometrics, setBiometricEnabled } from "@/lock/biometrics";
 import { useLockControls } from "@/lock/controls";
 import { anchored, firstPushPromptRoute } from "@/onboarding/next";
 import { useNoBack } from "@/onboarding/useNoBack";
-import { Button, Heading, Screen, Text } from "@/ui";
+import { Button, Heading, HomeThemeProvider, Screen, Text } from "@/ui";
+import { SetupHeader, SetupQuietButton } from "@/ui/Onboarding";
 
 const UNAVAILABLE = new Set(["not_enrolled", "not_available", "passcode_not_set", "lockout"]);
 
@@ -15,6 +18,14 @@ const UNAVAILABLE = new Set(["not_enrolled", "not_available", "passcode_not_set"
  * goes on to the notifications pre-prompt. Focus: the heading; no Back.
  */
 export default function BiometricOffer() {
+  return (
+    <HomeThemeProvider>
+      <Offer />
+    </HomeThemeProvider>
+  );
+}
+
+function Offer() {
   const router = useRouter();
   const headingRef = useRef(null);
   useInitialFocus(headingRef);
@@ -57,15 +68,17 @@ export default function BiometricOffer() {
   };
 
   return (
-    <Screen scroll headerless>
-      <Heading ref={headingRef} testID="biometric-offer-heading" level="display">
-        Unlock with Face ID or fingerprint
-      </Heading>
-      <Text variant="body">
-        Your children's details stay hidden until you unlock. The app asks again after it has been
-        closed or in the background for more than 5 minutes. You still sign in with your email, and
-        you can turn this off in Account.
-      </Text>
+    <Screen scroll headerless header={<SetupHeader />} topColor={onboarding.color.navy}>
+      <View>
+        <Heading ref={headingRef} testID="biometric-offer-heading" caps>
+          Unlock with Face ID or fingerprint
+        </Heading>
+        <Text variant="body" tone="muted">
+          Your children's details stay hidden until you unlock. The app asks again after it has been
+          closed or in the background for more than 5 minutes. You still sign in with your email,
+          and you can turn this off in Account.
+        </Text>
+      </View>
       {error ? (
         <Text
           testID="biometric-offer-error"
@@ -83,12 +96,7 @@ export default function BiometricOffer() {
         loading={busy}
         testID="biometric-offer-enable"
       />
-      <Button
-        label="Not now"
-        variant="secondary"
-        onPress={() => void next()}
-        testID="biometric-offer-skip"
-      />
+      <SetupQuietButton label="Not now" onPress={() => void next()} testID="biometric-offer-skip" />
     </Screen>
   );
 }

@@ -167,6 +167,39 @@ export function SetupHeader() {
   );
 }
 
+/**
+ * The quiet way out under a setup page's main button (115b "Sign out", 115c "Not now"): a blue link, a full tap
+ * target high, still a button to a screen reader.
+ */
+export function SetupQuietButton({
+  label,
+  onPress,
+  disabled,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  testID: string;
+}) {
+  const t = useTheme();
+  return (
+    <Tappable label={label} onPress={onPress} disabled={disabled ?? false} testID={testID}>
+      <View
+        style={{
+          minHeight: t.size.minTapTarget,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text variant="body" tone="accent">
+          {label}
+        </Text>
+      </View>
+    </Tappable>
+  );
+}
+
 export function AccountStepper() {
   const t = useTheme();
   const steps = [
