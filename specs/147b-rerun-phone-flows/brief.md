@@ -57,7 +57,7 @@ Passes: iPhone 15 light, SE light, iPhone 15 dark, SE largest text, iPad.
 
 | Card | Briefs | Its flows | What it owes on a simulator | Result |
 |---|---|---|---|---|
-| #8 First sign-in, accept an invite | none of its own; 026, 135, 115a-c touch it | `us1-01-signin-code`, `us1-02-magic-link`, `us2-02-link-signed-out`, `us2-03-accept-confirm` | Not run since 135 and 115a/b/c merged; `us2-03` still says "edited without a simulator run"; RB 38(b), 39(a), 40 | `us1-01`, `us1-02`, `us2-02` pass on both phones. `us2-03` FAILS on both (Parked 2). **Not fully tested** | |
+| #8 First sign-in, accept an invite | none of its own; 026, 135, 115a-c touch it | `us1-01-signin-code`, `us1-02-magic-link`, `us2-02-link-signed-out`, `us2-03-accept-confirm` | Not run since 135 and 115a/b/c merged; `us2-03` still says "edited without a simulator run"; RB 38(b), 39(a), 40 | `us1-01`, `us1-02`, `us2-02` pass on both phones. `us2-03` failed in run 3; after the owner's decision it waits for the Family list and passes on both (run 7). **Flows green** | |
 | #13 Choose the new look | none | none | Nothing: a design choice, no journey | no flow needed |
 | #16 Home | 060 | `home-015-01`, `-02`, `-04`, `home-016-01` | Last run 12-30, iPhone 15 light only; nothing since later merges; no SE, dark or largest-text pass | All four pass on the iPhone 15 and the SE, light. Dark and largest text: only through `a11y-01-tour`, which stops at Parked 1. **Flows green** | |
 | #17 Schedule | 145, 147, 148, 149 | `home-015-02`, `home-017-01`, `sched-011-us4`, `sched-011-us5` | Passed 12-29, iPhone 15 light only; `sched-011-us5` rewritten by 119b and not run since | All four pass on the iPhone 15 and the SE. **Flows green** | |
@@ -153,6 +153,10 @@ both pass first try (the two repaired flows that had also failed on the iPhone 1
 Repaired flows not re-run on the iPhone 15 after the repair (they passed there in run 3, before it): the eleven
 SE-only ones, and the four other flows that use `_lib/create-admin-invite` and the users of `_lib/add-child`.
 
+**Run 7:** 2026-12-31, after the owner's answers: `us2-03-accept-confirm` (now waits for the Family list) and
+`sched-011-us3-change-cancel-delete` (scrolls up to the title after Save) pass first try on the iPhone 15
+(`scripts/verify --flows`) and on the SE.
+
 ### Fixed
 
 Flow repairs only; no app code changed.
@@ -199,6 +203,14 @@ Flow repairs only; no app code changed.
 5. **Largest text**: one sentence can fill more than a screen (everything still scrolls), and the floating tab bar
    covers about the bottom 115 points. For a person to judge, with release blocker 2.
 
+### Owner's answers, 2026-12-31 (after the wrap-up)
+
+1. Child pages: open in the same card, with a Back button. Not built here (its own brief, card #19).
+2. Invite accept: the Family list is the right landing. `us2-03-accept-confirm` updated; blocker 71 closed.
+3. Add event on the SE: the owner will try it on a phone; the page is due a redo in the new look anyway.
+4. Largest text on the small phone: best effort.
+5. The one-off integration failure: check again at the next full run (blocker 72 stays open).
+
 ### Changed after approval
 
 - 2026-12-31: `scripts/verify --all` ran twice: the first stopped at one integration test before any phone flow.
@@ -207,7 +219,7 @@ Flow repairs only; no app code changed.
 
 ### Deferred
 
-- `sched-011-us3-change-cancel-delete` on the SE: scroll up to `event-title` after Save, then re-run on the SE.
+- (done, run 7) `sched-011-us3-change-cancel-delete` on the SE.
 - The largest-text tours `a11y-03`, `a11y-04`, `a11y-05` (SE) need a repair pass of their own: each has more steps
   that want a scroll at that size. Tracked in release blocker 2's neighbourhood: rows 44 and 46 already say that pass
   was not run.

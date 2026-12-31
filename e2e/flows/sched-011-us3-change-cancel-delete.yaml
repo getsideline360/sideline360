@@ -116,10 +116,12 @@ tags: [schedules]
       id: add-event-save
 - tapOn:
     id: add-event-save
-- extendedWaitUntil:
-    visible:
-      id: event-title
+# (147b) the event page comes back where it was left: on the small phone its title is above the screen
+- scrollUntilVisible:
+    direction: UP
     timeout: 15000
+    element:
+      id: event-title
 - assertVisible:
     id: event-when
     text: ".*· ${NEW_START_TEXT}.*"
