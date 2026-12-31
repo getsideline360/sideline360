@@ -2,6 +2,7 @@ import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, type RefObject, useRef } from "react";
 import { View } from "react-native";
 import { useInitialFocus, useReturnFocus } from "@/a11y/focus";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { useChild } from "@/features/children/useChild";
 import { CHILD_PAGE } from "@/features/children/wording";
 import { LoadError } from "@/features/common/errors";
@@ -38,6 +39,7 @@ function Page() {
   const styles = useStyles();
   const card = useHomeCardStyles();
   const childId = useStringParam("childId");
+  const back = useBackFromChildSheet();
   const child = useChild(childId);
   const router = useRouter();
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
@@ -47,7 +49,7 @@ function Page() {
   useInitialFocus(headingRef);
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: CHILD_PAGE.more, ...navyHeaderOptions }} />
+      <Stack.Screen options={{ title: CHILD_PAGE.more, ...navyHeaderOptions, ...back }} />
       <Heading ref={headingRef} testID="child-more-heading" caps>
         {CHILD_PAGE.more}
       </Heading>

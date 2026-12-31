@@ -5,6 +5,7 @@ import type { ScrollView } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { useOpeners } from "@/features/home/useOpeners";
 import { Card, Heading, Placeholder, Screen, SearchInput, Text } from "@/ui";
@@ -19,6 +20,7 @@ export const SEARCH_DELAY_MS = 300;
  * so a slow answer for older text is never shown for newer text.
  */
 export function FindScreen() {
+  const back = useBackFromChildSheet({ onNavy: false });
   const [text, setText] = useState("");
   const typed = text.trim();
   const [settled, setSettled] = useState(typed);
@@ -49,7 +51,7 @@ export function FindScreen() {
 
   return (
     <Screen scroll scrollRef={scrollRef} keyboardPersistTaps>
-      <Stack.Screen options={{ title: "" }} />
+      <Stack.Screen options={{ title: "", ...back }} />
       <Heading ref={headingRef} testID="find-title">
         {FIND.title}
       </Heading>

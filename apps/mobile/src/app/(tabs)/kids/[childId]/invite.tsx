@@ -10,6 +10,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { RelationshipPicker } from "@/features/children/RelationshipPicker";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { useChild } from "@/features/children/useChild";
 import { ActionError, AlertText, LoadError } from "@/features/common/errors";
 import { formatWhen } from "@/features/common/format";
@@ -132,6 +133,7 @@ export default function InviteScreen() {
 function InvitePage() {
   const styles = useStyles();
   const childId = useStringParam("childId");
+  const back = useBackFromChildSheet();
   const manageId = useStringParam("inviteId");
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -225,7 +227,7 @@ function InvitePage() {
   if (manage || created) {
     return (
       <Screen scroll>
-        <Stack.Screen options={{ title: "Invite a guardian", ...navyHeaderOptions }} />
+        <Stack.Screen options={{ title: "Invite a guardian", ...navyHeaderOptions, ...back }} />
         {manage && child.isError ? (
           <LoadError error={child.error} onRetry={() => void child.refetch()} />
         ) : null}
@@ -330,7 +332,7 @@ function InvitePage() {
 
   return (
     <Screen scroll keyboardPersistTaps>
-      <Stack.Screen options={{ title: "Invite a guardian", ...navyHeaderOptions }} />
+      <Stack.Screen options={{ title: "Invite a guardian", ...navyHeaderOptions, ...back }} />
       <Heading caps>Invite a guardian</Heading>
       <Text tone="muted">Send the invite link yourself, from your own phone.</Text>
       <TextField

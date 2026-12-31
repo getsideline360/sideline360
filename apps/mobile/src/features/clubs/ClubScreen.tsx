@@ -6,6 +6,7 @@ import { type ComponentRef, type RefObject, useRef } from "react";
 import { useReturnFocus } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { retryTransient } from "@/features/common/errors";
 import { Button, Card, Heading, Text } from "@/ui";
 import { clubsApi } from "./clubsApi";
@@ -43,6 +44,7 @@ function SeasonCard({
 /** A public club (046 A2): its open seasons, each with Sign up opening today's sign-up over this page. */
 export function ClubScreen({ orgId }: { orgId: string }) {
   const router = useRouter();
+  const back = useBackFromChildSheet({ onNavy: false });
   const query = useQuery({
     queryKey: queryKeys.publicClub(orgId),
     queryFn: () => clubsApi.club(orgId),
@@ -58,7 +60,7 @@ export function ClubScreen({ orgId }: { orgId: string }) {
   };
   return (
     <>
-      <Stack.Screen options={{ title: "" }} />
+      <Stack.Screen options={{ title: "", ...back }} />
       <PublicPage query={query} gone={PAGE.clubGone}>
         {(club) => (
           <>

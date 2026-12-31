@@ -6,6 +6,7 @@ import { useFocusWhenReady } from "@/a11y/focus";
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { ActivityList } from "@/features/children/ActivityList";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { useChild } from "@/features/children/useChild";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
@@ -31,6 +32,7 @@ export default function ChildActivity() {
 
 function Page() {
   const childId = useStringParam("childId");
+  const back = useBackFromChildSheet();
   const child = useChild(childId);
   const feed = useInfiniteQuery({
     queryKey: [...queryKeys.childActivity(childId), "all"] as const,
@@ -46,7 +48,7 @@ function Page() {
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: "Activity", ...navyHeaderOptions }} />
+      <Stack.Screen options={{ title: "Activity", ...navyHeaderOptions, ...back }} />
       <Heading ref={titleRef} testID="child-activity-title" caps>
         {child.data ? `${possessive(child.data.firstName)} activity` : "Activity"}
       </Heading>

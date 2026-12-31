@@ -3,6 +3,7 @@ import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, useRef } from "react";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { useRefreshOnFocus } from "@/api/refresh-on-focus";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { useChild } from "@/features/children/useChild";
 import { LoadError } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
@@ -26,6 +27,7 @@ const TITLE = "Guardians";
 function Page() {
   const childId = useStringParam("childId");
   const child = useChild(childId);
+  const back = useBackFromChildSheet();
   const router = useRouter();
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   useRefreshOnFocus(child.refetch);
@@ -41,7 +43,7 @@ function Page() {
 
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title, ...navyHeaderOptions }} />
+      <Stack.Screen options={{ title, ...navyHeaderOptions, ...back }} />
       <Heading ref={headingRef} testID="guardians-heading" caps>
         {title}
       </Heading>

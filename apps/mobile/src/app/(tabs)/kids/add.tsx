@@ -6,6 +6,7 @@ import { useInitialFocus } from "@/a11y/focus";
 import { api, isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
 import { RelationshipPicker } from "@/features/children/RelationshipPicker";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { failureBanner } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
 import {
@@ -36,6 +37,7 @@ export default function AddChild() {
 }
 
 function AddChildForm() {
+  const back = useBackFromChildSheet();
   const router = useRouter();
   const queryClient = useQueryClient();
   const firstRef = useRef(null);
@@ -97,7 +99,7 @@ function AddChildForm() {
 
   return (
     <Screen scroll keyboardPersistTaps>
-      <Stack.Screen options={{ title: "Add a child", ...navyHeaderOptions }} />
+      <Stack.Screen options={{ title: "Add a child", ...navyHeaderOptions, ...back }} />
       <Heading level="title" caps>
         Add a child
       </Heading>

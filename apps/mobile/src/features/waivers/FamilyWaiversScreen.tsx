@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { type ComponentRef, useRef } from "react";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { LoadError, retryTransient } from "@/features/common/errors";
 import { Heading, HomeThemeProvider, navyHeaderOptions, Placeholder, Screen, Text } from "@/ui";
 import { SignedPapers } from "./SignedPapers";
@@ -19,6 +20,7 @@ export function FamilyWaiversScreen(props: { childId: string; registrationId: st
 }
 
 function Page({ childId, registrationId }: { childId: string; registrationId: string }) {
+  const back = useBackFromChildSheet();
   const query = useQuery({
     queryKey: queryKeys.childWaivers(childId, registrationId),
     queryFn: () => waiverApi.mine(childId, registrationId),
@@ -29,7 +31,7 @@ function Page({ childId, registrationId }: { childId: string; registrationId: st
   useFocusWhenReady(headingRef, true);
   return (
     <Screen scroll>
-      <Stack.Screen options={{ title: SIGNED.title, ...navyHeaderOptions }} />
+      <Stack.Screen options={{ title: SIGNED.title, ...navyHeaderOptions, ...back }} />
       <Heading ref={headingRef} caps>
         {SIGNED.title}
       </Heading>

@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { isApiError } from "@/api/client";
 import { queryKeys } from "@/api/keys";
+import { useBackFromChildSheet } from "@/features/children/useBackFromChildSheet";
 import { useChild } from "@/features/children/useChild";
 import { ActionError, LoadError } from "@/features/common/errors";
 import { useDiscardGuard } from "@/features/common/useDiscardGuard";
@@ -124,7 +125,8 @@ export function ChildDetailsScreen({ childId }: { childId: string }) {
 function Page({ childId }: { childId: string }) {
   const child = useChild(childId);
   const query = useChildDetails(childId);
-  const header = <Stack.Screen options={{ title: DETAILS.row, ...navyHeaderOptions }} />;
+  const back = useBackFromChildSheet();
+  const header = <Stack.Screen options={{ title: DETAILS.row, ...navyHeaderOptions, ...back }} />;
   if (query.data && child.data)
     return (
       <>
