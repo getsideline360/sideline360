@@ -1,3 +1,4 @@
+import { onboarding } from "@sm/theme";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
@@ -13,7 +14,8 @@ import {
   nextOnboardingRoute,
   type OnboardingRoute,
 } from "@/onboarding/next";
-import { ErrorBox, Screen } from "@/ui";
+import { ErrorBox, HomeThemeProvider, Screen } from "@/ui";
+import { SetupHeader } from "@/ui/Onboarding";
 
 /**
  * Entry route: sends the user where they belong.
@@ -50,9 +52,11 @@ export default function Index() {
   }
   if (me.isError) {
     return (
-      <Screen headerless>
-        <ErrorBox message={describeError(me.error).message} onRetry={() => void me.refetch()} />
-      </Screen>
+      <HomeThemeProvider>
+        <Screen headerless header={<SetupHeader />} topColor={onboarding.color.navy}>
+          <ErrorBox message={describeError(me.error).message} onRetry={() => void me.refetch()} />
+        </Screen>
+      </HomeThemeProvider>
     );
   }
   if (!me.data) return null;
