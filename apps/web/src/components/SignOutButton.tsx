@@ -3,10 +3,10 @@
 import { clearDevSession } from "@/lib/dev-session";
 import { getBrowserAuth } from "@/lib/supabase/browser";
 
-export function SignOutButton() {
+export function SignOutButton({ className }: { className?: string }) {
   return (
     <button
-      className="btn-ghost"
+      className={className ?? "btn-ghost"}
       type="button"
       onClick={() => {
         clearDevSession();

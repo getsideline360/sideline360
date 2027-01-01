@@ -43,7 +43,7 @@ a {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  min-height: 64px;
+  min-height: 72px;
   padding: 0 var(--space-md);
   background: var(--color-brand-surface);
   color: var(--color-on-brand-surface);
@@ -51,6 +51,11 @@ a {
 
 .topbar .logo {
   height: 36px;
+}
+
+.portal .topbar {
+  gap: 16px;
+  padding: 0 20px;
 }
 
 .menubtn {
@@ -103,14 +108,21 @@ a {
 
 .app-body {
   display: grid;
-  grid-template-columns: 236px 1fr;
+  grid-template-columns: 240px 1fr;
   min-height: 0;
+}
+
+.app-body.compact {
+  grid-template-columns: 1fr;
 }
 
 .side {
   background: var(--color-surface);
   border-right: 1px solid var(--color-border-subtle);
   padding: var(--space-md) var(--space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
 }
 
 .navlbl {
@@ -129,23 +141,48 @@ a {
   gap: 2px;
 }
 
-.side .ni {
+.side .ni,
+.navpanel .ni {
   min-height: var(--size-touch-target-min);
-  padding: 0 var(--space-sm);
+  padding: 0 12px;
   border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   gap: 11px;
   color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: var(--type-label-font-size);
+  line-height: var(--type-label-line-height);
+  font-weight: var(--type-label-font-weight);
+  position: relative;
+  white-space: nowrap;
 }
 
-.side .ni.on {
+.side .ni.on,
+.navpanel .ni.on {
   background: var(--color-primary-subtle);
   color: var(--color-text-primary);
 }
 
+.portal .side .ni.on::before,
+.portal .navpanel .ni.on::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--color-primary);
+}
+
 .app-main {
-  padding: var(--space-lg) var(--space-md);
+  padding: var(--space-lg) var(--space-lg);
+}
+
+.stubcard {
+  margin-top: var(--space-lg);
+  padding: var(--space-lg);
 }
 
 .banner {
@@ -220,11 +257,47 @@ a {
 
 .denied {
   max-width: 32rem;
+  margin: var(--space-xl) auto;
+  padding: var(--space-xl) var(--space-lg);
+  text-align: center;
+}
+
+.deniedicon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto var(--space-md);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.denied h1 {
+  margin: 0 0 var(--space-sm);
+  font-family: var(--type-title-font-family);
+  font-size: var(--type-title-font-size);
+  line-height: var(--type-title-line-height);
+  font-weight: var(--type-title-font-weight);
+}
+
+.denied p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-sm-font-size);
+  line-height: var(--type-body-sm-line-height);
 }
 
 [data-theme] {
   color: var(--color-text-primary);
   background: var(--color-bg);
+}
+
+@media (max-width: 1024px) {
+  .profname {
+    display: none;
+  }
 }
 
 @media (max-width: 768px) {
@@ -242,7 +315,17 @@ a {
     grid-template-columns: 1fr;
   }
 
-  .side.desktop {
+  .side.desktop,
+  .seasonwide,
+  .modewide {
+    display: none;
+  }
+
+  .portal .topbar .logo {
+    height: 36px;
+  }
+
+  .portal .orgleague {
     display: none;
   }
 }
@@ -258,8 +341,575 @@ a {
   top: 0;
   left: 0;
   bottom: 0;
-  width: min(280px, 86vw);
+  width: min(320px, 86vw);
   background: var(--color-surface);
   padding: var(--space-md);
   z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  overflow: auto;
+}
+
+.navhead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.navhead h2 {
+  margin: var(--space-xs) 0 0;
+  font-family: var(--type-h3-font-family);
+  font-size: var(--type-h3-font-size);
+  line-height: var(--type-h3-line-height);
+  text-transform: uppercase;
+}
+
+.orgchip,
+.scopecard,
+.chooserrow,
+.profbtn,
+.seasonbtn,
+.droprow,
+.profhead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.orgchip {
+  min-width: 0;
+}
+
+.orgmeta,
+.scopecard span,
+.droprow span,
+.profhead span,
+.chooserrow span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.orgname,
+.scopename,
+.droptitle,
+.profname {
+  font-size: var(--type-label-font-size);
+  line-height: var(--type-label-line-height);
+  font-weight: var(--type-label-font-weight);
+}
+
+.orgleague,
+.scopedetail,
+.dropsub {
+  font-size: var(--type-caption-font-size);
+  line-height: var(--type-caption-line-height);
+  color: var(--color-text-muted);
+}
+
+.orgleague {
+  color: var(--color-on-brand-surface);
+  opacity: 0.8;
+}
+
+.crest,
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f2b418;
+  color: var(--color-brand-surface);
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  flex: none;
+}
+
+.crest.sm {
+  width: 32px;
+  height: 32px;
+}
+
+.avatar {
+  border-radius: 50%;
+}
+
+.scopecard {
+  padding: 10px 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.scopeicon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.seasonctl,
+.bellctl,
+.profctl,
+.seasonblock {
+  position: relative;
+}
+
+.seasonbtn,
+.iconbtn,
+.profbtn {
+  min-height: var(--size-touch-target-min);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  cursor: pointer;
+}
+
+.portal .seasonwide .seasonbtn {
+  background: rgb(255 255 255 / 8%);
+  border-radius: var(--radius-md);
+  padding: 0 12px;
+}
+
+.seasonbtn.light {
+  width: 100%;
+  justify-content: space-between;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  padding: 0 var(--space-sm);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+
+.iconbtn {
+  width: var(--size-touch-target-min);
+  justify-content: center;
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--palette-red-700, #b83219);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.drop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 260px;
+  padding: var(--space-sm);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 24px rgb(8 20 38 / 12%);
+  z-index: 20;
+}
+
+.belldrop,
+.profdrop {
+  width: min(360px, 86vw);
+}
+
+.dropeyebrow,
+.drophead {
+  padding: var(--space-xs) var(--space-sm);
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.droprow {
+  width: 100%;
+  min-height: var(--size-touch-target-min);
+  padding: var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.droprow.on,
+.droprow:hover {
+  background: var(--color-primary-subtle);
+}
+
+.dropback {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-weight: 600;
+  min-height: var(--size-touch-target-min);
+  cursor: pointer;
+}
+
+.dropback svg {
+  transform: rotate(180deg);
+}
+
+.dropsign {
+  padding: var(--space-sm);
+}
+
+.dropsign .btn-ghost,
+.choosersign .btn-ghost,
+.topbar .drop .btn-ghost {
+  border-color: var(--color-border-control);
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+}
+
+.chooser {
+  list-style: none;
+  padding: 8px;
+  margin: 16px 0 0;
+  display: grid;
+  gap: 2px;
+  max-width: 338px;
+}
+
+.chooserrow {
+  padding: 8px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: inherit;
+}
+
+.chooserrow:hover {
+  background: var(--color-primary-subtle);
+}
+
+.choosersign {
+  margin-top: var(--space-lg);
+}
+
+.drawermode {
+  margin-top: auto;
+}
+
+.drawermode .mode {
+  display: flex;
+  width: 100%;
+  background: var(--color-bg);
+  border-radius: var(--radius-pill);
+  padding: 4px;
+}
+
+.drawermode .mode form {
+  flex: 1;
+}
+
+.drawermode .mode button {
+  width: 100%;
+  flex: 1;
+  min-height: 36px;
+  border-color: transparent;
+  color: var(--color-text-primary);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.drawermode .mode button.on {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.seasoncopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.seasonlbl {
+  font-size: var(--type-caption-font-size);
+  line-height: var(--type-caption-line-height);
+  color: var(--color-text-muted);
+}
+
+.belldrop .btn-ghost,
+.drop .btn-ghost {
+  margin-top: var(--space-sm);
+}
+
+.navpanel .nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.portal .side {
+  padding: 16px 12px 12px;
+  gap: 12px;
+}
+
+.portal .navlbl {
+  line-height: var(--type-caption-line-height);
+  margin-bottom: 0;
+}
+
+.portal .side .ni,
+.portal .navpanel .ni {
+  min-height: 40px;
+}
+
+.portal .app-main {
+  padding: 18px 24px 24px;
+}
+
+.portal .rhead h1 {
+  margin: 2px 0 0;
+  font-size: 34px;
+  line-height: 36px;
+}
+
+.portal .rhead .k {
+  font-size: var(--type-body-sm-font-size);
+  line-height: var(--type-body-sm-line-height);
+}
+
+.noticefilters {
+  display: flex;
+  gap: 8px;
+  padding: 4px 8px 8px;
+}
+
+.noticefilters button {
+  min-height: 32px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  padding: 0 12px;
+  font: inherit;
+  font-size: var(--type-caption-font-size);
+  cursor: pointer;
+}
+
+.noticefilters button.on {
+  background: var(--color-brand-surface);
+  color: var(--color-on-brand-surface);
+  border-color: var(--color-brand-surface);
+}
+
+.portal .state-frame,
+.compact .card {
+  margin-top: 0;
+}
+
+.portal .mode {
+  background: rgb(255 255 255 / 8%);
+  border-radius: var(--radius-pill);
+  padding: 4px;
+  gap: 0;
+}
+
+.portal .mode button {
+  min-height: 34px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0 12px;
+  color: var(--color-on-brand-surface);
+}
+
+.portal .mode button.on {
+  background: var(--color-on-brand-surface);
+  color: var(--color-brand-surface);
+}
+
+.portal .navhead .k {
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.portal .navpanel {
+  width: min(320px, 86vw);
+  padding: 16px;
+}
+
+.portal .navhead .k {
+  white-space: normal;
+}
+
+.compact .app-main {
+  padding: 24px;
+}
+
+.portal .topbar .logo {
+  height: 36px;
+}
+
+.drop.seasondrop,
+.seasonctl .drop {
+  width: 278px;
+  min-width: 278px;
+}
+
+.belldrop {
+  width: min(418px, 86vw);
+}
+
+.profdrop {
+  width: min(338px, 86vw);
+}
+
+.drophead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--type-label-font-size);
+  color: var(--color-text-primary);
+}
+
+.markread {
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  font-size: var(--type-caption-font-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.droprow .noticeicon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  flex: none;
+}
+
+.unreaddot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  margin-left: auto;
+  flex: none;
+}
+
+.dropstate {
+  padding: 12px 8px 8px;
+  text-align: center;
+}
+
+.portalstate {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.portalstate h2 {
+  margin: 0 0 8px;
+  font-family: var(--type-title-font-family);
+  font-size: var(--type-title-font-size);
+  line-height: var(--type-title-line-height);
+  font-weight: var(--type-title-font-weight);
+}
+
+.portalstate p,
+.dropstate p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-sm-font-size);
+  line-height: var(--type-body-sm-line-height);
+}
+
+.portalstateicon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.portalskeleton {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.portalskeleton span {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--color-border-subtle);
+}
+
+.portalskeleton span:nth-child(1) {
+  width: 42%;
+  margin: 0 auto;
+}
+
+.portalskeleton span:nth-child(2) {
+  width: 68%;
+  margin: 0 auto;
+}
+
+.portalskeleton span:nth-child(3) {
+  width: 54%;
+  margin: 0 auto;
+}
+
+.dropsign .droprow {
+  justify-content: flex-start;
+  font: inherit;
+  font-weight: 600;
+}
+
+.portal .drawermode .mode button {
+  color: var(--color-text-primary);
+}
+
+.portal .drawermode .mode button.on {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
 }
