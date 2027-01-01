@@ -1,10 +1,15 @@
-import { useRef, useState } from "react";
+import { onboarding } from "@sm/theme";
+import { useNavigation } from "expo-router";
+import { useLayoutEffect, useRef, useState } from "react";
+import { View } from "react-native";
 import { useInitialFocus } from "@/a11y/focus";
 import { ADULT_KEYS, setAdultSecure } from "@/auth/secure-storage";
 import { currentAdultId } from "@/auth/session";
 import { AlertText } from "@/features/common/errors";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import { recordStaffNoticesConsent, STAFF_CONSENT_VERSIONS } from "@/push/registration";
-import { Button, Heading, Screen, Text } from "@/ui";
+import { Button, Heading, HomeThemeProvider, makeStyles, Screen, Text } from "@/ui";
+import { SetupHeader } from "@/ui/Onboarding";
 import { ALERTS_PROMPT, INVITE_ORG_ALERTS_PROMPT, TEAMS_PROMPT } from "./wording";
 
 /** Remember on this phone that this adult has answered, yes or no (asked once per adult per phone; plan D19). */
@@ -16,6 +21,11 @@ async function markAnswered(variant: Variant): Promise<void> {
 }
 
 type Variant = "invite_org" | "teams";
+
+const useStyles = makeStyles((t) => ({
+  card: { padding: t.space.md, gap: t.space.sm },
+  actions: { gap: t.space.sm },
+}));
 
 const COPY = {
   invite_org: {
@@ -36,19 +46,40 @@ const ID_PREFIX = { invite_org: "invite", teams: "teams" } as const;
  * is asked, then records the answer under purpose `staff_notices`. Either answer marks the adult as asked on this phone
  * (`ADULT_KEYS.staffPushPromptAnswered`) and stores the wording version they answered (`staffPushPromptVersion`) and calls `onDone`; a failed "Turn on alerts" stays here with an error so the
  * person can try again. The caller shows this only when push is available. Focus: the heading.
+ *
+ * The look (209, "Pop-up pages" in docs/design.md; `specs/209-alerts-question-look/mockup.html`): the question and its explanation in
+ * one white card, the two answers under it. With `root` it draws the navy bar with the logo itself, with no X and no Back (the page
+ * needs an answer), and sets the clock light while it shows; under a page's own bar it draws none.
  */
-export function StaffNotificationsPrompt({
-  variant,
-  onDone,
-  root = false,
-}: {
+export function StaffNotificationsPrompt(props: Props) {
+  return (
+    <HomeThemeProvider>
+      <Question {...props} />
+    </HomeThemeProvider>
+  );
+}
+
+type Props = {
   variant: Variant;
   onDone: () => void;
-  /** Shown as a tab's root (no native header): keep the clock clear. Pushed pages and the invite modal have a header. */
+  /** No bar is drawn above this (a tab's root, the invite pop-up): it draws the navy bar. A pushed page keeps its own header. */
   root?: boolean;
-}) {
+};
+
+function Question({ variant, onDone, root = false }: Props) {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
+  const navigation = useNavigation();
   const headingRef = useRef(null);
   useInitialFocus(headingRef);
+  // The clock reads light over the navy bar. A screen option, because iOS takes the style from the screen in front; it is put
+  // cleared when the question leaves, before the page that follows sets its own (unset, the clock is the app's usual dark, or
+  // what that page's own bar asks for).
+  useLayoutEffect(() => {
+    if (!root) return;
+    navigation.setOptions({ statusBarStyle: "light" });
+    return () => navigation.setOptions({ statusBarStyle: undefined });
+  }, [navigation, root]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const copy = COPY[variant];
@@ -83,26 +114,36 @@ export function StaffNotificationsPrompt({
   };
 
   return (
-    <Screen scroll testID={`${prefix}-notifications-prompt`} headerless={root}>
-      <Heading ref={headingRef} testID={`${prefix}-notifications-heading`} level="display">
-        {copy.title}
-      </Heading>
-      <Text variant="body">{copy.body}</Text>
+    <Screen
+      scroll
+      testID={`${prefix}-notifications-prompt`}
+      {...(root
+        ? { headerless: true, header: <SetupHeader />, topColor: onboarding.color.navy }
+        : null)}
+    >
+      <View style={[card.card, styles.card]}>
+        <Heading ref={headingRef} testID={`${prefix}-notifications-heading`} level="heading" caps>
+          {copy.title}
+        </Heading>
+        <Text tone="muted">{copy.body}</Text>
+      </View>
       {failed ? (
         <AlertText message={ALERTS_PROMPT.failed} testID={`${prefix}-notifications-error`} />
       ) : null}
-      <Button
-        label={copy.allow}
-        onPress={() => void allow()}
-        loading={busy}
-        testID={`${prefix}-notifications-allow`}
-      />
-      <Button
-        label={copy.notNow}
-        variant="secondary"
-        onPress={() => void later()}
-        testID={`${prefix}-notifications-not-now`}
-      />
+      <View style={styles.actions}>
+        <Button
+          label={copy.allow}
+          onPress={() => void allow()}
+          loading={busy}
+          testID={`${prefix}-notifications-allow`}
+        />
+        <Button
+          label={copy.notNow}
+          variant="secondary"
+          onPress={() => void later()}
+          testID={`${prefix}-notifications-not-now`}
+        />
+      </View>
     </Screen>
   );
 }
