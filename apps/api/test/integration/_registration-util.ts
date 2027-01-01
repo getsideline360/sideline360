@@ -109,7 +109,7 @@ export async function ensureContactEmail(
 ): Promise<void> {
   const put = await admin.put(
     `/v1/admin/orgs/${orgId}/contact-email`,
-    { contactEmail: email },
+    { contactEmail: email, expectedContactEmail: null },
     { headers: { "Idempotency-Key": randomUUID() } },
   );
   expect(put.status, JSON.stringify(put.body)).toBe(200);

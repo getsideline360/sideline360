@@ -31,13 +31,18 @@ import {
 } from "../db/queries/admin.js";
 import { inviteClubAdmin, renameWaiting, sendAgain, startClub } from "../db/queries/approval.js";
 import { requireAdminArea, requirePermission } from "../db/queries/authz.js";
-import { getOrgContactEmail, setOrgContactEmail } from "../db/queries/contact-email.js";
+import {
+  getOrgContactEmail,
+  lastOrgContactEmailChange,
+  setOrgContactEmail,
+} from "../db/queries/contact-email.js";
 import { decodeCursor } from "../db/queries/cursor.js";
 import { hashToken, newInviteToken } from "../db/queries/invites.js";
 import type { AppDeps } from "../deps.js";
 import { ApiProblem, parseJson, parseWith } from "../middleware/errors.js";
 import { requireIdempotencyKey } from "../middleware/idempotency.js";
 import { CLUB_INVITE_RULES, INVITE_CREATE_RULES, rateLimit } from "../middleware/rate-limit.js";
+import { withListingConflict } from "./withConflict.js";
 
 /**
  * contracts/api.md "The gate". Order of refusals: the permission not held in the org -> 404, then the action's own
@@ -138,10 +143,20 @@ export function adminRoutes(deps: AppDeps): Hono<AppEnv> {
 
   app.put("/admin/orgs/:orgId/contact-email", async (c) => {
     const { orgId } = parseWith(OrgIdParams, c.req.param());
-    await asCaller(deps.sql, c, (tx) => requirePermission(tx, orgId, "staff.manage"));
     requireIdempotencyKey(c);
-    const { contactEmail } = await parseJson(c, PutOrgContactEmailRequest);
-    const body = await asCaller(deps.sql, c, (tx) => setOrgContactEmail(tx, orgId, contactEmail));
+    const { contactEmail, expectedContactEmail } = await parseJson(c, PutOrgContactEmailRequest);
+    const body = await withListingConflict(
+      deps,
+      c,
+      async (tx) => {
+        await requirePermission(tx, orgId, "staff.manage");
+        return setOrgContactEmail(tx, orgId, contactEmail, expectedContactEmail);
+      },
+      async (tx) => {
+        await requirePermission(tx, orgId, "staff.manage");
+        return lastOrgContactEmailChange(tx, orgId);
+      },
+    );
     return c.json(body);
   });
 

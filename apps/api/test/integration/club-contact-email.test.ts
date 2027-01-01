@@ -49,11 +49,12 @@ async function putEmail(
   actor: Actor,
   orgId: string,
   contactEmail: string,
+  expectedContactEmail: string | null = null,
   key: string | null = randomUUID(),
 ) {
   return actor.put(
     emailUrl(orgId),
-    { contactEmail },
+    { contactEmail, expectedContactEmail },
     key === null ? {} : { headers: { "Idempotency-Key": key } },
   );
 }
@@ -87,11 +88,50 @@ describe("[185 A4] Org Admin reads and sets the club contact email", () => {
   it("a replay of the same Idempotency-Key returns the same result", async () => {
     const a = await newAdminOrg(w, "ce-replay");
     const key = randomUUID();
-    const first = await putEmail(a.admin, a.org.orgId, "replay@example.test", key);
+    const first = await putEmail(a.admin, a.org.orgId, "replay@example.test", null, key);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
-    const second = await putEmail(a.admin, a.org.orgId, "replay@example.test", key);
+    const second = await putEmail(
+      a.admin,
+      a.org.orgId,
+      "replay@example.test",
+      "replay@example.test",
+      key,
+    );
     expect(second.status, JSON.stringify(second.body)).toBe(200);
     expect(second.body).toEqual(first.body);
+  });
+
+  it("a stale retry is 409 edit_conflict and GET still holds the newer value", async () => {
+    const a = await newAdminOrg(w, "ce-stale");
+    const key = randomUUID();
+    const first = await putEmail(a.admin, a.org.orgId, "club-a@example.test", null, key);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(
+      (await putEmail(a.admin, a.org.orgId, "club-b@example.test", "club-a@example.test")).status,
+    ).toBe(200);
+    expectError(
+      await putEmail(a.admin, a.org.orgId, "club-a@example.test", null, key),
+      409,
+      "edit_conflict",
+    );
+    const got = await a.admin.get(emailUrl(a.org.orgId));
+    expect(got.status).toBe(200);
+    expect(got.body).toEqual({ contactEmail: "club-b@example.test" });
+  });
+
+  it("a reused Idempotency-Key with a different body and a stale expected is 409 edit_conflict", async () => {
+    const a = await newAdminOrg(w, "ce-keystale");
+    const key = randomUUID();
+    expect((await putEmail(a.admin, a.org.orgId, "first@example.test", null, key)).status).toBe(
+      200,
+    );
+    expectError(
+      await putEmail(a.admin, a.org.orgId, "other@example.test", null, key),
+      409,
+      "edit_conflict",
+    );
+    const got = await a.admin.get(emailUrl(a.org.orgId));
+    expect(got.body).toEqual({ contactEmail: "first@example.test" });
   });
 
   it("a malformed or over-length address is 422 validation_failed", async () => {
@@ -110,7 +150,7 @@ describe("[185 A4] Org Admin reads and sets the club contact email", () => {
     expectError(await putEmail(a.admin, a.org.orgId, ""), 422, "validation_failed");
     const cleared = await a.admin.put(
       emailUrl(a.org.orgId),
-      { contactEmail: null },
+      { contactEmail: null, expectedContactEmail: "keep@example.test" },
       { headers: { "Idempotency-Key": randomUUID() } },
     );
     expectError(cleared, 422, "validation_failed");
@@ -128,7 +168,7 @@ describe("[185 A9] callers without staff.manage get 404, never forbidden", () =>
     expectError(
       await a.admin.put(
         emailUrl(a.org.orgId),
-        { contactEmail: "club@example.test" },
+        { contactEmail: "club@example.test", expectedContactEmail: null },
         { token: null, headers: { "Idempotency-Key": randomUUID() } },
       ),
       401,

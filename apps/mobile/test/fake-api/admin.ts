@@ -211,11 +211,34 @@ export function installAdmin(t: RouteTable): void {
     const w = adminWorld(world);
     const org = w.orgs.find((o) => o.id === params.orgId);
     if (!org?.permissions.includes("staff.manage")) return fail(404, "not_found");
-    const raw = (body as { contactEmail?: unknown }).contactEmail;
-    if (typeof raw !== "string") return fail(422, "validation_failed");
-    const email = raw.trim().toLowerCase();
+    const raw = body as { contactEmail?: unknown; expectedContactEmail?: unknown };
+    if (typeof raw.contactEmail !== "string") return fail(422, "validation_failed");
+    if (raw.expectedContactEmail !== null && typeof raw.expectedContactEmail !== "string") {
+      return fail(422, "validation_failed");
+    }
+    const email = raw.contactEmail.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) {
       return fail(422, "validation_failed");
+    }
+    const current = w.contactEmails?.[params.orgId as string] ?? null;
+    const expected =
+      raw.expectedContactEmail === null
+        ? null
+        : (raw.expectedContactEmail as string).trim().toLowerCase();
+    if (current !== expected) {
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: "edit_conflict" as const,
+            message: "fake",
+            conflict: {
+              changedBy: { name: "Another admin", isMe: false },
+              changedAt: DEFAULT_TODAY,
+            },
+          },
+        },
+      };
     }
     w.contactEmails = { ...w.contactEmails, [params.orgId as string]: email };
     return ok({ contactEmail: email });

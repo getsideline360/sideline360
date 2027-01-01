@@ -443,7 +443,7 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
   say("setting the club contact email ...");
   const contact = await dana.put(
     `${base}/contact-email`,
-    { contactEmail: "chargers@example.test" },
+    { contactEmail: "chargers@example.test", expectedContactEmail: null },
     { "Idempotency-Key": randomUUID() },
   );
   check(contact.status === 200, `set contact email answered ${contact.status}`);

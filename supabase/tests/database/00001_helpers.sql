@@ -1392,11 +1392,15 @@ end $$;
 -- 185: set a club contact email so a later open_registration can succeed. p_org is the club name.
 create or replace function tests.club_email(p_who text, p_org text, p_email text default null) returns void
 language plpgsql as $$
+declare v_cur text;
 begin
+  perform tests.become_owner();
+  select contact_email into v_cur from app.organization where id = tests.org_id(p_org);
   perform tests.authenticate_as_adult(p_who);
   perform app.set_organization_contact_email(
     tests.org_id(p_org),
-    coalesce(p_email, lower(replace(p_org, ' ', '-')) || '@pgtap.example.test'));
+    coalesce(p_email, lower(replace(p_org, ' ', '-')) || '@pgtap.example.test'),
+    v_cur);
   perform tests.become_owner();
 end $$;
 

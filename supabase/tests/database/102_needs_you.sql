@@ -38,7 +38,7 @@ begin
   perform app.create_season(tests.org_id(p_org), tests.uid('season:' || p_org || ':' || p_name), p_name, 'tackle_football', tests.day016(p_start), tests.day016(p_end), tests.day016(p_start + 30), null);
   perform app.add_division(tests.org_id(p_org), tests.uid('season:' || p_org || ':' || p_name), tests.uid('division:' || p_org || ':' || p_name || ':3rd–4th'), '3rd–4th', 'grade', 3, 4, 100);
   if p_open then
-    perform app.set_organization_contact_email(tests.org_id(p_org), lower(replace(p_org, ' ', '-')) || '@pgtap.example.test');
+    perform app.set_organization_contact_email(tests.org_id(p_org), lower(replace(p_org, ' ', '-')) || '@pgtap.example.test', null);
     perform app.open_registration(tests.org_id(p_org), tests.uid('season:' || p_org || ':' || p_name), null, case when p_close is null then null else tests.day016(p_close) end, tests.code('016:' || p_org || ':' || p_name));
   end if;
   perform tests.become_owner();

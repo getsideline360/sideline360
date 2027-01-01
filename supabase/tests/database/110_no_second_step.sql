@@ -46,13 +46,13 @@ begin
   perform app.create_season(v_oa, tests.uid('ns:sa'), 'NS Season A', 'tackle_football', current_date + 60, current_date + 150, current_date + 90, null);
   perform app.add_division(v_oa, tests.uid('ns:sa'), tests.uid('ns:da'), 'NS Div A', 'grade', 0, 2, 75);
   perform app.add_team(v_oa, (select id from app.division where season_id = tests.uid('ns:sa') limit 1), tests.uid('ns:ta'), 'NS Team A');
-  perform app.set_organization_contact_email(v_oa, 'ns-org-a@pgtap.example.test');
+  perform app.set_organization_contact_email(v_oa, 'ns-org-a@pgtap.example.test', null);
   perform app.open_registration(v_oa, tests.uid('ns:sa'), null, current_date + 30, tests.code('ns:a'));
   perform tests.authenticate_as_adult('ns_admin_b');
   perform app.create_season(v_ob, tests.uid('ns:sb'), 'NS Season B', 'tackle_football', current_date + 60, current_date + 150, current_date + 90, null);
   perform app.add_division(v_ob, tests.uid('ns:sb'), tests.uid('ns:db'), 'NS Div B', 'grade', 0, 2, 75);
   perform app.add_team(v_ob, (select id from app.division where season_id = tests.uid('ns:sb') limit 1), tests.uid('ns:tb'), 'NS Team B');
-  perform app.set_organization_contact_email(v_ob, 'ns-org-b@pgtap.example.test');
+  perform app.set_organization_contact_email(v_ob, 'ns-org-b@pgtap.example.test', null);
   perform app.open_registration(v_ob, tests.uid('ns:sb'), null, current_date + 30, tests.code('ns:b'));
 
   -- the people under test: invited by ns_setup, accepted on plain sessions

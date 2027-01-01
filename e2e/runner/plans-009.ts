@@ -72,6 +72,7 @@ export async function openAsIda(
     `/v1/admin/orgs/${c.s.orgId}/contact-email`,
     {
       contactEmail: "chargers@example.test",
+      expectedContactEmail: null,
     },
     { "Idempotency-Key": randomUUID() },
   );
@@ -174,6 +175,7 @@ export const PLANS_009: Record<string, Plan> = {
         `/v1/admin/orgs/${c.s.orgId}/contact-email`,
         {
           contactEmail: "chargers@example.test",
+          expectedContactEmail: null,
         },
         { "Idempotency-Key": randomUUID() },
       );

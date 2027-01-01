@@ -355,6 +355,8 @@ export const OrgContactEmail = z.object({
 export type OrgContactEmail = z.infer<typeof OrgContactEmail>;
 export const PutOrgContactEmailRequest = z.object({
   contactEmail: z.string(),
+  /** The value the client last read; stale retries are 409 `edit_conflict`. */
+  expectedContactEmail: z.string().nullable(),
 });
 export type PutOrgContactEmailRequest = z.infer<typeof PutOrgContactEmailRequest>;
 

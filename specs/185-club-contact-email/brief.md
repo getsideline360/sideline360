@@ -21,12 +21,12 @@ Families need a club email when a division is full or when they read a waitlist 
 These are the later implementation checks. This brief does not do them.
 
 - A1. A migration adds nullable `app.organization.contact_email text` with check `organization_contact_email_valid`: the value is null, or it matches `lower(contact_email) ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'` and `char_length(contact_email) <= 254`. That follows `app.valid_contact` for email in `supabase/migrations/20261201000021_21_commands_admin.sql`, with a length cap.
-- A2. `app.set_organization_contact_email(p_org uuid, p_email text)` runs as security definer, requires `authz.has_permission(p_org, 'staff.manage')`, normalizes with the same rules as the column check, updates the row, and writes an `audit.entry` in the same transaction. A no-op set writes no audit row. League Admin, Coach, Team Manager, parents, and the operator CLI cannot call it.
+- A2. `app.set_organization_contact_email(p_org uuid, p_email text, p_expected text)` runs as security definer, requires `authz.has_permission(p_org, 'staff.manage')`, compares the normalized `p_expected` with the current value (`is distinct from`; null-safe), raises SM022 `edit_conflict` on mismatch with no write and no audit, normalizes `p_email` with the same rules as the column check, updates the row, and writes an `audit.entry` in the same transaction. A no-op set writes no audit row. League Admin, Coach, Team Manager, parents, and the operator CLI cannot call it.
 - A3. `app.open_registration` refuses to open when `contact_email` is null. The SQLSTATE is `SM074`. Spec 139 on this `main` already claims `SM073` for `division_capacity_below_usage`, so 185 takes the next code after that reservation. It maps to 422 `club_contact_email_required`. `POST /v1/admin/orgs/:orgId/seasons/:seasonId/registration/open` returns that envelope. A season that is already open stays open.
 - A4. This brief owns the endpoint. An Org Admin of that club reads and sets the email with:
   - `GET /v1/admin/orgs/:orgId/contact-email` returns `{ contactEmail: string | null }`
-  - `PUT /v1/admin/orgs/:orgId/contact-email` body `{ contactEmail: string }`
-  The write requires a valid `Idempotency-Key`. A missing or invalid key returns 422 `validation_failed` and writes nothing. A malformed or over-length address returns 422 `validation_failed`.
+  - `PUT /v1/admin/orgs/:orgId/contact-email` body `{ contactEmail: string, expectedContactEmail: string | null }`
+  The write requires a valid `Idempotency-Key` (presence only on this route). A missing or invalid key returns 422 `validation_failed` and writes nothing. A stale `expectedContactEmail` returns 409 `edit_conflict` with no write and no audit. A malformed or over-length address returns 422 `validation_failed`.
 - A5. The field sits on a screen that exists today: the club Org page, `apps/mobile/src/features/admin/OrgPage.tsx`. The page shows one email field to a caller who holds `staff.manage`. The caption under the field says families will see this email during sign-up. `apps/web` has no club admin page today, so this brief adds no web screen. Look follows `docs/design.md`. Reuse `apps/mobile/src/ui`. No new shared component.
 - A6. New clubs are not asked for the email when they are created. `app.start_club(p_id, p_name)`, `ops.create_org(p_league, p_name)`, and `app.add_league_club(p_league, p_id, p_name, p_i_run_it)` stay as they are and leave `contact_email` null. The admin sets the email later on the Org page, before a season can open.
 - A7. Families receive the value only as `clubEmail` (string or null) on registration and waitlist responses owned by specs 102a, 164, and 184. Those briefs name the checkout and waitlist routes. This brief does not add a family route. The apps word the message. When the value is null, the apps show a generic contact-the-club message and no address. Coach and Team Manager roster reads do not include the email. A season cannot open without a contact email (A3). A season that is already open may still have a null email until an admin sets one.
@@ -128,6 +128,7 @@ None.
 - Audit assertions use `org.contact_email_changed` and snake_case `contact_email`.
 - PUT of an empty or null email is 422.
 - Season-open refusal is SM074, because spec 139 reserved SM073.
+- The Idempotency-Key on this PUT is presence-only. Stale retries are blocked by `expectedContactEmail` optimistic concurrency (409 `edit_conflict`, SM022), not a server-side idempotency store (spec 102a owns that pattern for money).
 
 ### Deferred
 

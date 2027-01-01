@@ -67,18 +67,32 @@ begin
   return v;
 end $$;
 
-create function app.set_organization_contact_email(p_org uuid, p_email text) returns text
+drop function if exists app.set_organization_contact_email(uuid, text);
+
+create function app.set_organization_contact_email(p_org uuid, p_email text, p_expected text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   v_actor uuid;
   v_email text;
   v_before text;
+  v_expected_norm text;
 begin
   perform app.require_permission(p_org, 'staff.manage');
   v_actor := authz.current_adult_id();
-  v_email := app.normalized_contact_email(p_email);
 
   select o.contact_email into v_before from app.organization o where o.id = p_org;
+
+  if p_expected is null then
+    v_expected_norm := null;
+  else
+    v_expected_norm := app.normalized_contact_email(p_expected);
+  end if;
+
+  if v_before is distinct from v_expected_norm then
+    raise exception 'edit_conflict' using errcode = 'SM022';
+  end if;
+
+  v_email := app.normalized_contact_email(p_email);
   if v_before is not distinct from v_email then
     return v_email;
   end if;
@@ -171,7 +185,7 @@ begin
 end $$;
 
 revoke all on function app.normalized_contact_email(text) from public, anon, authenticated, service_role, api_service, sm_operator;
-revoke all on function app.organization_contact_email(uuid), app.set_organization_contact_email(uuid, text)
+revoke all on function app.organization_contact_email(uuid), app.set_organization_contact_email(uuid, text, text)
   from public, anon, authenticated, service_role, api_service, sm_operator;
-grant execute on function app.organization_contact_email(uuid), app.set_organization_contact_email(uuid, text)
+grant execute on function app.organization_contact_email(uuid), app.set_organization_contact_email(uuid, text, text)
   to authenticated;

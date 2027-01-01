@@ -198,7 +198,7 @@ begin
   perform app.create_season(tests.org_id('Chargers'), v_id, p_name, 'flag_football', v_today + p_start, v_today + p_start + 60, v_today, null);
   perform app.add_division(tests.org_id('Chargers'), v_id, gen_random_uuid(), 'K', 'grade', 1, 1, null);
   if p_open then
-    perform app.set_organization_contact_email(tests.org_id('Chargers'), 'chargers@pgtap.example.test');
+    perform app.set_organization_contact_email(tests.org_id('Chargers'), 'chargers@pgtap.example.test', null);
     perform app.open_registration(tests.org_id('Chargers'), v_id, null, v_today + 20, tests.code(p_name));
   end if;
   perform tests.become_owner();

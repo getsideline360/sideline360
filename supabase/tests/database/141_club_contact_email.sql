@@ -4,7 +4,7 @@
 -- Missing objects fail one test at a time through tests.q / tests.err.
 -- Decisions: specs/185-club-contact-email (nullable, no backfill, Org Admin write, 404 not forbidden).
 begin;
-select plan(61);
+select plan(66);
 
 select tests.seed_all_009();
 
@@ -74,7 +74,7 @@ select is(tests.q($$select prosecdef::text from pg_proc p
   'true', '[185 A2] app.set_organization_contact_email is security definer');
 select is(tests.q($$select pg_get_function_arguments(p.oid) from pg_proc p
                      where p.pronamespace = 'app'::regnamespace and p.proname = 'set_organization_contact_email'$$),
-  'p_org uuid, p_email text', '[185 A2] the signature is (p_org uuid, p_email text)');
+  'p_org uuid, p_email text, p_expected text', '[185 A2] the signature is (p_org uuid, p_email text, p_expected text)');
 select is(tests.q($$select has_function_privilege('authenticated', p.oid, 'EXECUTE')::text
                        || '/' || has_function_privilege('anon', p.oid, 'EXECUTE')::text
                        || '/' || has_function_privilege('sm_operator', p.oid, 'EXECUTE')::text
@@ -82,7 +82,7 @@ select is(tests.q($$select has_function_privilege('authenticated', p.oid, 'EXECU
                      where p.pronamespace = 'app'::regnamespace and p.proname = 'set_organization_contact_email'$$),
   'true/false/false', '[185 A2] authenticated can execute it; anon and sm_operator cannot');
 
-select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'Club-A@Pgtap.Example.TEST')$$),
+select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'Club-A@Pgtap.Example.TEST', null)$$),
   'none', '[185 A2] Org Admin (staff.manage) can set the email');
 select is(tests.q($$select contact_email from app.organization where id = tests.org_id('Chargers')$$),
   'club-a@pgtap.example.test', '[185 A2] the stored value is lowercased');
@@ -99,9 +99,9 @@ select is(tests.q($$select coalesce(before ->> 'contact_email', '<null>')
                      order by id desc limit 1$$),
   '<null>/club-a@pgtap.example.test', '[185 A2, IV] the audit entry records before null and after the new email');
 
-select is(tests.audit_delta_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'club-a@pgtap.example.test')$$),
+select is(tests.audit_delta_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'club-a@pgtap.example.test', 'club-a@pgtap.example.test')$$),
   '0/0/-', '[185 A2] the same value is a no-op and writes no audit row');
-select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'club-a2@pgtap.example.test')$$),
+select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'club-a2@pgtap.example.test', 'club-a@pgtap.example.test')$$),
   'none', '[185 A2] Org Admin can change the email');
 select is(tests.q($$select count(*) from audit.entry
                      where organization_ids @> array[tests.org_id('Chargers')]
@@ -116,10 +116,21 @@ select is(tests.q($$select coalesce(before ->> 'contact_email', '<null>')
                      order by id desc limit 1$$),
   'club-a@pgtap.example.test/club-a2@pgtap.example.test', '[185 A2, IV] the change audit records before and after');
 
-select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'not-an-email')$$),
+select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'not-an-email', 'club-a2@pgtap.example.test')$$),
   'SM009', '[185 A2] a malformed address is SM009');
-select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'aa@b.' || repeat('c', 250))$$),
+select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'aa@b.' || repeat('c', 250), 'club-a2@pgtap.example.test')$$),
   'SM009', '[185 A2] an over-length address is SM009');
+
+select is(tests.q($$select count(*) from audit.entry where organization_ids @> array[tests.org_id('Chargers')] and action = 'org.contact_email_changed'$$),
+  '2', '[185 optimistic] premise: two contact-email audit rows so far');
+select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'stale@pgtap.example.test', null)$$),
+  'SM022', '[185 optimistic] null expected against a set value is SM022 edit_conflict');
+select is(tests.q($$select contact_email from app.organization where id = tests.org_id('Chargers')$$),
+  'club-a2@pgtap.example.test', '[185 optimistic] a mismatch writes no change');
+select is(tests.q($$select count(*) from audit.entry where organization_ids @> array[tests.org_id('Chargers')] and action = 'org.contact_email_changed'$$),
+  '2', '[185 optimistic] a mismatch writes no audit row');
+select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'club-a2@pgtap.example.test', 'Club-A2@Pgtap.Example.TEST')$$),
+  'none', '[185 optimistic] a normalized-equal expected value is accepted');
 
 -- Team Manager on Chargers Gold, for this rolled-back file only.
 select is(tests.q($$select count(*) from app.role where key = 'team_manager'$$) || '/' ||
@@ -140,7 +151,7 @@ select is(tests.err_as('hal', format($$select * from app.create_admin_invite(tes
 select is(tests.err_as('mona141', $$select app.accept_admin_invite(tests.admin_token('mona141'))$$), 'none',
   'machinery: mona141 accepts Team Mom');
 
-select is(tests.err_as(who, $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'denied@pgtap.example.test')$$), refused,
+select is(tests.err_as(who, $$select app.set_organization_contact_email(tests.org_id('Chargers'), 'denied@pgtap.example.test', 'club-a2@pgtap.example.test')$$), refused,
   '[185 A2, A9] ' || who || ' cannot set Chargers contact_email')
   from (values
     ('priya', 'SM001'),
@@ -155,11 +166,11 @@ select is(tests.err_as(who, $$select app.set_organization_contact_email(tests.or
     ('sm_operator', '42501')
   ) v(who, refused);
 
-select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Mustangs'), 'cross@pgtap.example.test')$$),
+select is(tests.err_as('hal', $$select app.set_organization_contact_email(tests.org_id('Mustangs'), 'cross@pgtap.example.test', null)$$),
   'SM001', '[185 A9] Chargers admin cannot set Mustangs contact_email');
 select is(tests.q($$select contact_email is null from app.organization where id = tests.org_id('Mustangs')$$),
   'true', '[185 A9] Mustangs contact_email stays null after the refused write');
-select is(tests.err_as('dana', $$select app.set_organization_contact_email(tests.org_id('Mustangs'), 'club-b@pgtap.example.test')$$),
+select is(tests.err_as('dana', $$select app.set_organization_contact_email(tests.org_id('Mustangs'), 'club-b@pgtap.example.test', null)$$),
   'none', '[185 A9] Mustangs admin can set Mustangs contact_email');
 select is(tests.q($$select contact_email from app.organization where id = tests.org_id('Chargers')$$),
   'club-a2@pgtap.example.test', '[185 A9] Chargers keeps its own email after Mustangs is set');
@@ -173,7 +184,7 @@ select is(tests.rb('', format($c$tests.err_as('ida', %L)$c$,
     format($o$select app.open_registration(tests.org_id('Rams'), tests.season_id('Rams', 'Reg Fall'), null, null, %L)$o$,
            tests.code('rams-185')))),
   'SM074', '[185 A3] app.open_registration refuses when contact_email is null');
-select is(tests.err_as('ida', $$select app.set_organization_contact_email(tests.org_id('Rams'), 'rams@pgtap.example.test')$$),
+select is(tests.err_as('ida', $$select app.set_organization_contact_email(tests.org_id('Rams'), 'rams@pgtap.example.test', null)$$),
   'none', '[185 A3] Rams admin sets the contact email');
 select is(tests.err_as('ida', format($$select app.open_registration(tests.org_id('Rams'), tests.season_id('Rams', 'Reg Fall'), null, null, %L)$$,
                                     tests.code('rams-185'))),

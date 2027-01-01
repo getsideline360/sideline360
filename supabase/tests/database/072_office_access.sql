@@ -207,7 +207,7 @@ create function tests.g72_cmds() returns table (name text, sql text) language sq
     ('place_registration', $c$select app.place_registration(tests.org_id('Chargers'), tests.uid('g72:reg'), 1, tests.division_id('Chargers', 'Fall 2027', '3rd–4th'))$c$),
     ('remove_registration', $c$select app.remove_registration(tests.org_id('Chargers'), tests.uid('g72:reg'), 1)$c$),
     ('organization_contact_email', $c$select app.organization_contact_email(tests.org_id('Chargers'))$c$),
-    ('set_organization_contact_email', $c$select app.set_organization_contact_email(tests.org_id('Chargers'), 'denied@pgtap.example.test')$c$)
+    ('set_organization_contact_email', $c$select app.set_organization_contact_email(tests.org_id('Chargers'), 'denied@pgtap.example.test', null)$c$)
   ) v(name, sql)
 $f$;
 
