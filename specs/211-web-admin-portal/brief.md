@@ -3,9 +3,9 @@
 **Lane:** full — sign-in, Org Admin access, registration setup (seasons, divisions, fees, questions, waivers, opening sign-ups).
 
 **Card:** #111  
-**Depends on:** spec **144** (web scaffold) and spec **169** (API CORS) merged on `main`; spec **136** (org foundation) merged; spec **185** implemented on branch `285-club-contact-email-build` before opening sign-ups in production; spec **139** merged before shipping division cap refusal UX.  
+**Depends on:** spec **144** (web scaffold) and spec **169** (API CORS) merged on `main`; spec **136** (org foundation) merged; spec **185** merged to `main` before build PR 3 (contact email and open/close); spec **139** merged before shipping division cap refusal UX.  
 **[WEB PORTAL]**  
-**Approval:** product owner, 2027-01-01.
+**Approval:** Card #111 approved by the product owner 2027-01-01; brief approval by the CTO on this PR.
 
 ## What and why
 
@@ -15,27 +15,29 @@ Club admins set up registration in the browser; parents register on the phone (A
 
 - A1. A signed-in adult with `staff.manage` on a club lands in the Org Admin portal shell: top toolbar and full side tab bar per the approved portal mockups (Latest Mockups), using existing primitives (`AppFrame`, `Drawer`, `PageHead`, tokens 1.5). Tabs without a built feature show a real “not available yet” empty state (reuse `EmptyState`); no placeholder numbers or fake rows.
 - A2. **Registration setup (pilot):** for a chosen club and season, the web reproduces the admin setup the phone already drives against `apps/api`: create or edit a season; add and edit divisions including `placeLimit`; set the season fee; configure sign-up questions; attach waivers (upload PDF, assign per kind, equipment amount when applicable); set club contact email; open, close, and set close date on sign-ups. Success and errors match the API (including `edit_conflict`, `club_contact_email_required` after spec 185).
-- A3. **Permissions:** only Org Admins (`staff.manage` on that club) use the portal. Coach, Team Manager, Team Mom (`team_manager`), and Parent callers are refused by the API and see `apps/web/src/app/denied` (or equivalent gate) without child or roster data. Admin of club A gets `404 not_found` on club B’s URLs; the web does not reveal club B.
+- A3. **Permissions:** only Org Admins (`staff.manage` on that club) use the portal. Coach, Team Manager (`team_manager`), Team Mom (`team_mom`), and Parent callers are refused by the API and see `apps/web/src/app/denied` (or equivalent gate) without child or roster data. Admin of club A gets `404 not_found` on club B’s URLs; the web does not reveal club B.
 - A4. **API usage:** every write uses `Authorization: Bearer <Supabase access token>` via `@sm/api-client`. Bodies and responses match `packages/contracts` (no invented fields). Routes that will require `Idempotency-Key` after spec **185** (`PUT …/contact-email`) send it in the pilot once 185 is merged.
 - A5. **Tests:** web Vitest for gate helpers and error mapping; Playwright — Org Admin completes season registration setup against a running API; Coach denied; second club denied. New API routes from the gap table get integration tests.
 - A6. `scripts/verify --quick` passes; `e2e/selection/areas.ts` maps every new file under `apps/web`.
 
 ## Out of scope
 
-Other tab features (overview widgets, teams table, coaches, schedules, announcements, volunteers management, finance, add-ons beyond registration, org settings beyond contact email in this slice), checkout (**102a**), waitlist (**184**), club extras (**160**), moving the phone app to `@sm/api-client`, Render deploy, and changing `WEB_ORIGINS` on staging (product owner or CTO deploy step per `docs/staging.md`).
+Other tab features (overview widgets, teams table, coaches, schedules, announcements, volunteers management, finance, add-ons beyond registration, org settings beyond contact email in this slice), checkout (**102a**), waitlist (**184**), club extras (**160**), moving the phone app to `@sm/api-client`, Render deploy, and changing `WEB_ORIGINS` on staging (no change needed unless the portal is served from a different origin; if so, a product owner or CTO deploy step per `docs/staging.md`).
 
 ## What changes
 
 - **Data:** none in spec 211 (see Build gate and API gaps for dependent specs).
 - **API:** reuse existing admin routes (below); no new Hono routes in 211 unless the gap table still has open rows at build time.
 - **Screens (new in `apps/web`):** Org Admin shell (toolbar + side nav labels/icons aligned with mockups and `apps/web/src/ui/icons.tsx`); club chooser from `GET /v1/admin/orgs`; season list from `OrgDetail.seasons`; registration-setup flows and drawers; “not available yet” stubs for other tabs. Reuse `AppFrame`, `Drawer`, `Modal`, `Stepper`, `EmptyState`, `ErrorState`, `Toast`, `button`, token CSS — no new shared package components unless the approved brief names one.
-- **CORS:** browser calls require spec **169** (`WEB_ORIGINS` on the API). Staging origin is set only by the product owner or CTO in Render; this brief does not change hosted env.
+- **CORS:** browser calls require spec **169** (`WEB_ORIGINS` on the API). The staging portal origin is already set (2026-12-30): no change is needed unless the portal is served from a different origin, in which case the product owner or CTO updates `WEB_ORIGINS` in Render. This brief does not change hosted env.
 
 ### Portal shell (spec 144 extension)
 
-Extend `apps/web/src/components/AppFrame.tsx` and `Shell.tsx`: signed-in Org Admin layout per mockups; sign-in unchanged (`apps/web/src/app/sign-in/page.tsx`, Supabase OTP). Gate: `GET /v1/me` then `GET /v1/admin/orgs`; only orgs where `permissions` includes `staff.manage` enter the portal. Deep link to `/orgs/:orgId/...` loads that org only when listed; otherwise denied or not found per mockup pattern.
+Extend `apps/web/src/components/AppFrame.tsx` and `Shell.tsx`: signed-in Org Admin layout per mockups; sign-in unchanged (`apps/web/src/app/sign-in/page.tsx`, Supabase OTP). Gate: `GET /v1/me` then `GET /v1/admin/orgs`; only orgs where `permissions` includes `staff.manage` enter the portal. For the pilot the portal gate is `staff.manage`: Office Staff (spec 007) who hold only `registrations.manage` are kept out of the web portal even though the API would allow their registration-setup calls. This is a deliberate pilot limit, to revisit after the pilot. Deep link to `/orgs/:orgId/...` loads that org only when listed; otherwise denied or not found per mockup pattern.
 
 Side nav tabs (labels and order per approved portal mockups (Latest Mockups); icons from `icons.tsx`): Overview, Seasons, Registrations, Teams, Coaches, Schedules, Announcements, Volunteers, Finance, Add-ons, Settings. Pilot implements **Seasons** / registration-setup paths only; others render “not available yet”.
+
+Tab labels and order are provisional, taken from `icons.tsx`. Frontend confirms them against the approved portal mockups (Latest Mockups) before PR 1 and notes any differences in that PR.
 
 ### API by screen (prefix `/v1`; header `Authorization: Bearer <token>` on all)
 
@@ -126,7 +128,7 @@ No gap for season list, season detail, fees, questions, waivers, or registration
 | **135** sign-in / roles | brief + phone work merged (PR #67); not a web dependency | no for web OTP | Web uses spec **144** sign-in, not 135 shells |
 | **137** RLS / workspaces | brief only; **not** merged | no for pilot if using `GET /admin/orgs` | Needed only for workspaces-shaped club switcher (gap table) |
 | **139** division capacity | brief only; **not** merged | yes before release if caps show 409 UX | PATCH works today; refusal code not in API yet |
-| **185** club contact email | brief on `main`; **implementation not** on `main` (build on `285-club-contact-email-build`) | yes before open sign-ups in envs that enforce email | Open route and contact field |
+| **185** club contact email | brief on `main`; **implementation not** on `main` (build on `285-club-contact-email-build`) | yes, merged to `main` before build PR 3 (contact email and open/close) | Open route and contact field |
 
 **Migration for spec 211:** none. Any migration comes from **185** and/or **139** via their own builds.
 
@@ -159,7 +161,7 @@ None.
 
 ## Work log
 
-- [x] Brief for card #111 (product owner approved 2027-01-01)
+- [x] Brief for card #111. Card #111 approved by the product owner 2027-01-01; brief approval by the CTO on this PR.
 - [ ] Implementation
 - [ ] `scripts/verify --quick`
 
