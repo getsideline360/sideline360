@@ -11,6 +11,9 @@ export function PermissionDenied({ mode }: { mode: Mode }) {
         </span>
         <h1>You don’t have access to this portal</h1>
         <p>This portal is only for club administrators. Ask an Org Admin if you need access.</p>
+        <p>
+          <a href="/">Back to Home</a>
+        </p>
       </main>
     </AppFrame>
   );

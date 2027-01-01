@@ -289,6 +289,10 @@ a {
   line-height: var(--type-body-sm-line-height);
 }
 
+.denied p + p {
+  margin-top: var(--space-md);
+}
+
 [data-theme] {
   color: var(--color-text-primary);
   background: var(--color-bg);
@@ -422,7 +426,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #f2b418;
+  background: var(--palette-amber);
   color: var(--color-brand-surface);
   font-size: var(--type-caption-font-size);
   font-weight: 700;
@@ -683,6 +687,11 @@ a {
   margin-bottom: 0;
 }
 
+.portal .side .navlbl {
+  margin-top: 7px;
+  margin-bottom: -7px;
+}
+
 .portal .side .ni,
 .portal .navpanel .ni {
   min-height: 40px;
@@ -737,14 +746,27 @@ a {
   border-radius: var(--radius-pill);
   padding: 4px;
   gap: 0;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.portal .mode form {
+  display: flex;
+  flex-shrink: 0;
 }
 
 .portal .mode button {
-  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
   border: 0;
   border-radius: var(--radius-pill);
   padding: 0 12px;
   color: var(--color-on-brand-surface);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .portal .mode button.on {

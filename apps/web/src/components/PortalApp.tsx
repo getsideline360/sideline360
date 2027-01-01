@@ -8,6 +8,7 @@ import { PermissionDenied } from "@/components/PermissionDenied";
 import { Shell } from "@/components/Shell";
 import { isDevSessionActive } from "@/lib/dev-session";
 import { MODE_COOKIE, modeFromUserChoice } from "@/lib/mode";
+import { noticeSentence } from "@/lib/notice-sentence";
 import {
   fetchAdminOrg,
   fetchAdminOrgs,
@@ -25,13 +26,6 @@ import { AppFrame, type PortalChrome, type PortalNotice } from "./AppFrame";
 function readMode() {
   const match = document.cookie.match(new RegExp(`(?:^|; )${MODE_COOKIE}=([^;]*)`));
   return modeFromUserChoice(match?.[1]);
-}
-
-function noticeTitle(kind: string): string {
-  return kind
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
 }
 
 function noticeWhen(iso: string): string {
@@ -86,9 +80,11 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
     retry: false,
   });
 
+  const detailAllowsPortal = Boolean(detail.data?.permissions.includes("staff.manage"));
+
   const notices = useQuery({
     queryKey: ["notices"],
-    enabled: Boolean(allowedOrgId) && detail.isSuccess,
+    enabled: Boolean(allowedOrgId) && detail.isSuccess && detailAllowsPortal,
     queryFn: fetchNotices,
     retry: false,
   });
@@ -133,7 +129,7 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
     return rows.map((item) => ({
       id: item.id,
       kind: item.kind,
-      title: noticeTitle(item.kind),
+      title: noticeSentence(item),
       when: noticeWhen(item.createdAt),
       unread: item.readAt === null,
     }));

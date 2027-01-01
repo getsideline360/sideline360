@@ -1,9 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
-const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "marcus.reyes@example.com";
-const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "ray.dawson@example.com";
-const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "carla.mendez@example.com";
+function requiredEmail(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} must be set for the portal Playwright run`);
+  return value;
+}
+
+const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "";
+const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "";
+const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "";
+const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
@@ -17,19 +23,22 @@ async function requireStack() {
   }
 }
 
-async function latestCode(email: string, afterCount: number): Promise<string> {
+async function mailFor(email: string): Promise<{ ID: string }[]> {
+  const list = (await fetch(`${MAILPIT}/api/v1/messages?limit=200`).then((r) => r.json())) as {
+    messages?: { ID: string; To: { Address: string }[] }[];
+  };
+  return (list.messages ?? []).filter((m) =>
+    m.To.some((t) => t.Address.toLowerCase() === email.toLowerCase()),
+  );
+}
+
+async function latestCode(email: string, previousId: string | null): Promise<string> {
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
-    const list = (await fetch(`${MAILPIT}/api/v1/messages?limit=50`).then((r) => r.json())) as {
-      messages?: { ID: string; To: { Address: string }[] }[];
-    };
-    const mine = (list.messages ?? []).filter((m) =>
-      m.To.some((t) => t.Address.toLowerCase() === email.toLowerCase()),
-    );
-    if (mine.length > afterCount) {
-      const body = (await fetch(`${MAILPIT}/api/v1/message/${mine[0]?.ID}`).then((r) =>
-        r.json(),
-      )) as {
+    const mine = await mailFor(email);
+    const newest = mine[0]?.ID ?? null;
+    if (newest && newest !== previousId) {
+      const body = (await fetch(`${MAILPIT}/api/v1/message/${newest}`).then((r) => r.json())) as {
         HTML?: string;
         Text?: string;
       };
@@ -42,23 +51,14 @@ async function latestCode(email: string, afterCount: number): Promise<string> {
   throw new Error("sign-in code did not arrive");
 }
 
-async function mailCount(email: string): Promise<number> {
-  const list = (await fetch(`${MAILPIT}/api/v1/messages?limit=50`).then((r) => r.json())) as {
-    messages?: { To: { Address: string }[] }[];
-  };
-  return (list.messages ?? []).filter((m) =>
-    m.To.some((t) => t.Address.toLowerCase() === email.toLowerCase()),
-  ).length;
-}
-
 async function signIn(page: Page, email: string) {
-  const before = await mailCount(email);
+  const previousId = (await mailFor(email))[0]?.ID ?? null;
   if (!page.url().includes("/sign-in")) {
     await page.goto("/sign-in");
   }
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: /email|code|send/i }).click();
-  const code = await latestCode(email, before);
+  const code = await latestCode(email, previousId);
   await page.getByLabel(/code/i).fill(code);
   await page.getByRole("button", { name: /sign in|continue|verify/i }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
@@ -85,6 +85,10 @@ async function accessToken(page: Page): Promise<string> {
 }
 
 test.beforeEach(async () => {
+  requiredEmail("PORTAL_E2E_ADMIN_EMAIL");
+  requiredEmail("PORTAL_E2E_COADMIN_EMAIL");
+  requiredEmail("PORTAL_E2E_COACH_EMAIL");
+  requiredEmail("PORTAL_E2E_LEAGUE_EMAIL");
   await requireStack();
 });
 
@@ -97,16 +101,21 @@ test("an Org Admin lands in the portal shell", async ({ page }) => {
 
 test("a Coach is denied and sees no roster data", async ({ page }) => {
   const childCalls: string[] = [];
+  const noticeCalls: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
     if (url.includes("/v1/children") || url.includes("/rosters") || url.includes("/teams/")) {
       childCalls.push(url);
+    }
+    if (url.includes("/v1/notices")) {
+      noticeCalls.push(url);
     }
   });
   await signIn(page, COACH_EMAIL);
   await expect(page).toHaveURL(/\/denied/);
   await expect(page.getByRole("heading", { name: /access|permission/i })).toBeVisible();
   expect(childCalls).toEqual([]);
+  expect(noticeCalls).toEqual([]);
 });
 
 test("an admin of club A who deep-links to club B is denied", async ({ page, request }) => {
