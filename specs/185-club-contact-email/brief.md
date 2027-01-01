@@ -22,7 +22,7 @@ These are the later implementation checks. This brief does not do them.
 
 - A1. A migration adds nullable `app.organization.contact_email text` with check `organization_contact_email_valid`: the value is null, or it matches `lower(contact_email) ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'` and `char_length(contact_email) <= 254`. That follows `app.valid_contact` for email in `supabase/migrations/20261201000021_21_commands_admin.sql`, with a length cap.
 - A2. `app.set_organization_contact_email(p_org uuid, p_email text)` runs as security definer, requires `authz.has_permission(p_org, 'staff.manage')`, normalizes with the same rules as the column check, updates the row, and writes an `audit.entry` in the same transaction. A no-op set writes no audit row. League Admin, Coach, Team Manager, parents, and the operator CLI cannot call it.
-- A3. `app.open_registration` refuses to open when `contact_email` is null. The SQLSTATE is `SM073`, the next free code after `SM072` on this `main`, and maps to 422 `club_contact_email_required`. `POST /v1/admin/orgs/:orgId/seasons/:seasonId/registration/open` returns that envelope. A season that is already open stays open.
+- A3. `app.open_registration` refuses to open when `contact_email` is null. The SQLSTATE is `SM074`. Spec 139 on this `main` already claims `SM073` for `division_capacity_below_usage`, so 185 takes the next code after that reservation. It maps to 422 `club_contact_email_required`. `POST /v1/admin/orgs/:orgId/seasons/:seasonId/registration/open` returns that envelope. A season that is already open stays open.
 - A4. This brief owns the endpoint. An Org Admin of that club reads and sets the email with:
   - `GET /v1/admin/orgs/:orgId/contact-email` returns `{ contactEmail: string | null }`
   - `PUT /v1/admin/orgs/:orgId/contact-email` body `{ contactEmail: string }`
@@ -54,7 +54,7 @@ This branch adds this brief only.
 
 The later implementation, after approval:
 
-- **Data:** migration `108` (the next number after `107` on this `main`) adds nullable `contact_email` and its check on `app.organization`; `app.set_organization_contact_email`; the `app.open_registration` guard. The error code is `SM073`, mapped to `club_contact_email_required`.
+- **Data:** migration `108` (the next number after `107` on this `main`) adds nullable `contact_email` and its check on `app.organization`; `app.set_organization_contact_email`; the `app.open_registration` guard. The error code is `SM074`, mapped to `club_contact_email_required`. `SM073` stays reserved for spec 139.
 - **API:** `GET` and `PUT /v1/admin/orgs/:orgId/contact-email` (Idempotency-Key on PUT). Registration and waitlist handlers in 102a, 164, and 184 load `clubEmail` from the org row. The API returns the field. The apps word the message.
 - **Screens:** one email field on the Org page, with the caption that families will see this email during sign-up.
 
@@ -94,6 +94,15 @@ The implementation review checks: only an Org Admin of that club can set the ema
 
 - This brief: `scripts/verify --quick`. That is not a full pass.
 - After approval: tests first, then the build, `scripts/verify --quick` during the work, a security review, and one full `scripts/verify`. `VERIFY_E2E=0` is not a pass.
+- Specs 168 and 137 add the absence assertions for `GET /v1/public/orgs/:slug/branding` and `GET /v1/me/workspaces` when those routes exist.
+
+## Decided
+
+- backend, 2027-01-01: audit action `org.contact_email_changed`, before/after JSON with snake_case `contact_email`.
+- backend, 2027-01-01: PUT success is 200 `{ "contactEmail": "..." }`. Clearing to null or empty is refused with 422 as an invalid email.
+- backend, 2027-01-01: `GET /v1/public/orgs/:slug/branding` and `GET /v1/me/workspaces` are not on main. This build does not add them. Tests assert the contact email is absent from existing routes, including org detail for a registrar.
+- backend, 2027-01-01: a malformed email is SM009, mapped to 422 `validation_failed`.
+- backend, 2027-01-01: spec 139 on main claims `SM073` for `division_capacity_below_usage`, though that code is not in `errors.ts` yet. 185 uses `SM074` for `club_contact_email_required`. `SM073` stays in the consecutive SM list, mapped to `internal` until 139 lands.
 
 ## Open questions
 
@@ -108,14 +117,17 @@ None.
 - [x] Brief drafted for card #85.
 - [x] Own endpoint and the Org page named. New clubs are not asked at creation. Seed, phone flow, and tests named. Next free error code at build time. Spec 137 named as the source of `forbidden`.
 - [x] Depends on and build order corrected: 136 is merged (#93); 185 needs no 137 or 139 build; club routes return 404, not `forbidden`; writes use existing `authz.has_permission(..., 'staff.manage')`. PR #87 approval note cited. Endpoint named `GET` and `PUT /v1/admin/orgs/:orgId/contact-email`. Migration 108.
-- [ ] Owner approval
-- [ ] Tests first
-- [ ] Implementation
+- [x] Owner approval
+- [x] Tests first
+- [x] Implementation
 - [ ] Security review
 
 ### Changed after approval
 
-None yet.
+- Tests for branding and workspaces now check existing routes, because those two routes are not on main.
+- Audit assertions use `org.contact_email_changed` and snake_case `contact_email`.
+- PUT of an empty or null email is 422.
+- Season-open refusal is SM074, because spec 139 reserved SM073.
 
 ### Deferred
 

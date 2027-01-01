@@ -75,6 +75,8 @@ export const SM_CODES = [
   "SM070",
   "SM071",
   "SM072",
+  "SM073",
+  "SM074",
 ] as const;
 export type SmCode = (typeof SM_CODES)[number];
 
@@ -149,6 +151,7 @@ export const API_ERROR_CODES = [
   "waiting_limit",
   "club_limit",
   "already_approved",
+  "club_contact_email_required",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
@@ -223,6 +226,7 @@ export const HTTP_STATUS_BY_ERROR_CODE: Record<ApiErrorCode, number> = {
   waiting_limit: 409,
   club_limit: 409,
   already_approved: 409,
+  club_contact_email_required: 422,
   payment_provider_failed: 502,
 };
 
@@ -308,6 +312,9 @@ export const SM_MAPPING: Record<SmCode, SmMapping> = {
   SM070: { name: "waiting_limit", code: "waiting_limit", status: 409 },
   SM071: { name: "club_limit", code: "club_limit", status: 409 },
   SM072: { name: "already_approved", code: "already_approved", status: 409 },
+  // 139 reserves SM073 for division_capacity_below_usage; that brief is on main and the code is not mapped yet.
+  SM073: { name: "division_capacity_below_usage_reserved", code: "internal", status: 500 },
+  SM074: { name: "club_contact_email_required", code: "club_contact_email_required", status: 422 },
 };
 
 export function isSmCode(value: unknown): value is SmCode {

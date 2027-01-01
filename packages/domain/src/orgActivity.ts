@@ -395,6 +395,8 @@ export function orgActivitySentence(
       return `${actor} declined ${org}`;
     case "org.listing_changed":
       return listingChanged(org, actor, item.changes);
+    case "org.contact_email_changed":
+      return `${actor} changed the contact email of ${org}`;
     case "org.league_changed": {
       const c = (item.changes ?? []).find((x) => x.field === "league");
       const before = str(c?.before);

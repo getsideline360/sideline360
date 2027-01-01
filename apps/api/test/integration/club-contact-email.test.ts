@@ -103,6 +103,21 @@ describe("[185 A4] Org Admin reads and sets the club contact email", () => {
       "validation_failed",
     );
   });
+
+  it("clearing to null or empty is 422 validation_failed", async () => {
+    const a = await newAdminOrg(w, "ce-clear");
+    expect((await putEmail(a.admin, a.org.orgId, "keep@example.test")).status).toBe(200);
+    expectError(await putEmail(a.admin, a.org.orgId, ""), 422, "validation_failed");
+    const cleared = await a.admin.put(
+      emailUrl(a.org.orgId),
+      { contactEmail: null },
+      { headers: { "Idempotency-Key": randomUUID() } },
+    );
+    expectError(cleared, 422, "validation_failed");
+    const got = await a.admin.get(emailUrl(a.org.orgId));
+    expect(got.status, JSON.stringify(got.body)).toBe(200);
+    expect(got.body).toEqual({ contactEmail: "keep@example.test" });
+  });
 });
 
 describe("[185 A9] callers without staff.manage get 404, never forbidden", () => {
@@ -250,32 +265,28 @@ describe("[185 A3] opening a season needs a contact email", () => {
 });
 
 describe("[185 A8] branding, workspaces and org detail omit the email", () => {
-  it("public branding, workspaces, and org detail for non-admins have no contact email", async () => {
+  it("existing routes, including org detail for non-admins, have no contact email", async () => {
     const sw = await officeWorld(w, "ce-hide");
     expect((await putEmail(sw.admin, sw.org.orgId, "hidden@example.test")).status).toBe(200);
-
-    const slugRow = (
-      await w.sql<{ slug: string | null }>("select slug from app.organization where id = $1", [
-        sw.org.orgId,
-      ])
-    )[0];
-    const slug = slugRow?.slug ?? "ce-hide-club";
-    const branding = await sw.admin.get(`/v1/public/orgs/${slug}/branding`, { token: null });
-    expect(bodyHasContactEmail(branding.body)).toBe(false);
-    expect(JSON.stringify(branding.body)).not.toContain("hidden@example.test");
-    const clubsBranding = await sw.admin.get(`/v1/public/clubs/${slug}/branding`, { token: null });
-    expect(bodyHasContactEmail(clubsBranding.body)).toBe(false);
-    expect(JSON.stringify(clubsBranding.body)).not.toContain("hidden@example.test");
-
-    const guardian = await w.signIn("ce-hide-g");
-    const workspaces = await guardian.get("/v1/me/workspaces");
-    expect(bodyHasContactEmail(workspaces.body)).toBe(false);
-    expect(JSON.stringify(workspaces.body)).not.toContain("hidden@example.test");
 
     const registrarDetail = await sw.priya.actor.get(`/v1/admin/orgs/${sw.org.orgId}`);
     expect(registrarDetail.status, JSON.stringify(registrarDetail.body)).toBe(200);
     expect(bodyHasContactEmail(registrarDetail.body)).toBe(false);
     expect(JSON.stringify(registrarDetail.body)).not.toContain("hidden@example.test");
+
+    const listed = await sw.admin.get("/v1/admin/orgs");
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    expect(bodyHasContactEmail(listed.body)).toBe(false);
+    expect(JSON.stringify(listed.body)).not.toContain("hidden@example.test");
+
+    const me = await sw.admin.get("/v1/me");
+    expect(me.status, JSON.stringify(me.body)).toBe(200);
+    expect(bodyHasContactEmail(me.body)).toBe(false);
+    expect(JSON.stringify(me.body)).not.toContain("hidden@example.test");
+
+    const club = await sw.priya.actor.get(`/v1/clubs/orgs/${sw.org.orgId}`);
+    expect(bodyHasContactEmail(club.body)).toBe(false);
+    expect(JSON.stringify(club.body)).not.toContain("hidden@example.test");
   });
 
   it("API_ERROR_CODES does not include forbidden", () => {

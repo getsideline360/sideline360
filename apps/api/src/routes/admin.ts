@@ -8,6 +8,7 @@ import {
   NameRequest,
   OrgActivityQuery,
   OrgIdParams,
+  PutOrgContactEmailRequest,
   StartRequest,
 } from "@sm/contracts";
 import { withArticle } from "@sm/domain";
@@ -30,10 +31,12 @@ import {
 } from "../db/queries/admin.js";
 import { inviteClubAdmin, renameWaiting, sendAgain, startClub } from "../db/queries/approval.js";
 import { requireAdminArea, requirePermission } from "../db/queries/authz.js";
+import { getOrgContactEmail, setOrgContactEmail } from "../db/queries/contact-email.js";
 import { decodeCursor } from "../db/queries/cursor.js";
 import { hashToken, newInviteToken } from "../db/queries/invites.js";
 import type { AppDeps } from "../deps.js";
 import { ApiProblem, parseJson, parseWith } from "../middleware/errors.js";
+import { requireIdempotencyKey } from "../middleware/idempotency.js";
 import { CLUB_INVITE_RULES, INVITE_CREATE_RULES, rateLimit } from "../middleware/rate-limit.js";
 
 /**
@@ -122,6 +125,24 @@ export function adminRoutes(deps: AppDeps): Hono<AppEnv> {
     });
     if (!detail) throw ApiProblem.of("not_found");
     return c.json(detail);
+  });
+
+  app.get("/admin/orgs/:orgId/contact-email", async (c) => {
+    const { orgId } = parseWith(OrgIdParams, c.req.param());
+    const body = await asCaller(deps.sql, c, async (tx) => {
+      await requirePermission(tx, orgId, "staff.manage");
+      return getOrgContactEmail(tx, orgId);
+    });
+    return c.json(body);
+  });
+
+  app.put("/admin/orgs/:orgId/contact-email", async (c) => {
+    const { orgId } = parseWith(OrgIdParams, c.req.param());
+    await asCaller(deps.sql, c, (tx) => requirePermission(tx, orgId, "staff.manage"));
+    requireIdempotencyKey(c);
+    const { contactEmail } = await parseJson(c, PutOrgContactEmailRequest);
+    const body = await asCaller(deps.sql, c, (tx) => setOrgContactEmail(tx, orgId, contactEmail));
+    return c.json(body);
   });
 
   app.get("/admin/orgs/:orgId/activity", async (c) => {

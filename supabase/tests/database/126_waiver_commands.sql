@@ -5,6 +5,7 @@ select plan(191);
 
 set local check_function_bodies = off;
 select tests.seed_all_010();
+select tests.club_email('hal', 'Chargers');
 
 -- Signs C1 up with p_over on top of a correct p_signatures, everything opened first. Refusals leave nothing behind.
 create function tests.try(p_over jsonb default '{}', p_label text default 'x') returns text language sql as $f$

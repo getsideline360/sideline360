@@ -353,7 +353,7 @@ export const RULES: Rule[] = [
     `${Q}/{registrations,details}.ts`,
     "packages/contracts/src/api/{registrations,details,questions}.ts",
     "packages/domain/src/{registration,details}.ts",
-    `${MIG}/*_{61,62,63,88,89,90}_*.sql`,
+    `${MIG}/*_{61,62,63,88,89,90,108}_*.sql`,
   ),
   // staff (006 staff and roles, 007 office)
   ...rules(
@@ -504,10 +504,12 @@ export const RULES: Rule[] = [
     `${M}/features/admin/**`,
     `${API}/routes/{admin,admin-invites}.ts`,
     `${Q}/admin.ts`,
+    `${Q}/contact-email.ts`,
     `${API}/{admin,operator}/**`,
     "packages/contracts/src/api/{admin,mfa-history}.ts",
     "packages/domain/src/orgActivity.ts",
     `${MIG}/*_{15,16,21,22,23,55}_*.sql`, // 16, 22, 55: the second sign-in step, removed in 026
+    `${MIG}/*_108_*.sql`, // 185: club contact email
   ),
   ...rules(
     area("notices"),

@@ -13,6 +13,7 @@ begin;
 select plan(232);
 
 select tests.seed_all_009();
+select tests.club_email('hal', 'Chargers');
 
 select is(tests.q($$select count(*) from app.season_registration$$) || '/' || tests.q($$select count(*) from app.registration_window$$), '7/3',
   'premise: the 009 world exists (7 registrations, 3 windows), so the "reads nothing" checks below are not vacuous');

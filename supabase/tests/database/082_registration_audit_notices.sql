@@ -9,6 +9,8 @@ begin;
 select plan(63);
 
 select tests.seed_all_009();
+select tests.club_email('hal', 'Chargers');
+select tests.club_email('ida', 'Rams');
 
 -- refusal check: the SQLSTATE and the audit entries it added, the count read immediately before the action
 create function tests.refused082(p_who text, p_sql text) returns text language plpgsql as $f$

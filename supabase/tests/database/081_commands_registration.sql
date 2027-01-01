@@ -12,6 +12,8 @@ begin;
 select plan(132);
 
 select tests.seed_all_009();
+select tests.club_email('hal', 'Chargers');
+select tests.club_email('ida', 'Rams');
 
 -- SQL builders (text) for the commands; every date is relative to org today (America/Chicago)
 create function tests.td081(p_days int) returns text language sql as $f$ select format('((now() at time zone ''America/Chicago'')::date + %s)', p_days) $f$;

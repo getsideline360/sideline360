@@ -15,6 +15,7 @@ import { ApprovalCard } from "@/features/start/ApprovalCard";
 import { Banner, Button, Card, Heading, Placeholder, Row, Screen, Text } from "@/ui";
 import { ActivityCard, OrgActivityList } from "./ActivityCard";
 import { AdminsCard } from "./AdminsCard";
+import { ContactEmailCard } from "./ContactEmailCard";
 import { getGoneNotice, setGoneNotice, useGoneNotice } from "./goneNotice";
 import { InviteRowActions } from "./InviteRowActions";
 import { useOrg } from "./useAdminQueries";
@@ -105,6 +106,7 @@ export function OrgPage({
             approval={data.approval}
             canManage={can("staff.manage")}
           />
+          {can("staff.manage") ? <ContactEmailCard orgId={orgId} /> : null}
           {can("staff.manage") &&
           data.admins.length === 1 &&
           data.openInvites.length === 0 &&

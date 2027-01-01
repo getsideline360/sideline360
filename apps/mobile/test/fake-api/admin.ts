@@ -58,6 +58,8 @@ export interface AdminWorld {
   leagues?: LeagueDetail[];
   /** 006: each org's staff by org id (`GET …/staff`, `GET …/people/{id}`, the staff invites). Absent: none. */
   staff?: Record<string, StaffWorld>;
+  /** 185: club contact email by org id. Absent or missing key: null. */
+  contactEmails?: Record<string, string | null>;
 }
 
 export const emptyAdminWorld = (): AdminWorld => ({
@@ -196,6 +198,27 @@ export function installAdmin(t: RouteTable): void {
     return org
       ? ok({ ...recomputeOrg(org, w), ...(approval ? { approval } : {}) })
       : fail(404, "not_found");
+  });
+
+  t.route("GET", "/v1/admin/orgs/:orgId/contact-email", ({ world, params }) => {
+    const w = adminWorld(world);
+    const org = w.orgs.find((o) => o.id === params.orgId);
+    if (!org?.permissions.includes("staff.manage")) return fail(404, "not_found");
+    return ok({ contactEmail: w.contactEmails?.[params.orgId as string] ?? null });
+  });
+
+  t.route("PUT", "/v1/admin/orgs/:orgId/contact-email", ({ world, params, body }) => {
+    const w = adminWorld(world);
+    const org = w.orgs.find((o) => o.id === params.orgId);
+    if (!org?.permissions.includes("staff.manage")) return fail(404, "not_found");
+    const raw = (body as { contactEmail?: unknown }).contactEmail;
+    if (typeof raw !== "string") return fail(422, "validation_failed");
+    const email = raw.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) {
+      return fail(422, "validation_failed");
+    }
+    w.contactEmails = { ...w.contactEmails, [params.orgId as string]: email };
+    return ok({ contactEmail: email });
   });
 
   t.route("GET", "/v1/admin/orgs/:orgId/activity", ({ world, params, query }) => {

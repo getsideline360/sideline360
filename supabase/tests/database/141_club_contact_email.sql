@@ -1,6 +1,6 @@
 -- 141_club_contact_email.sql  (185, tests-first; A1–A3, A6, A9, A11)
 -- Pins the club contact email the later migration must add: nullable column, named CHECK, definer write,
--- staff.manage only, audit on change, two-club isolation, no direct SELECT, and the season-open gate (SM073).
+-- staff.manage only, audit on change, two-club isolation, no direct SELECT, and the season-open gate (SM074).
 -- Missing objects fail one test at a time through tests.q / tests.err.
 -- Decisions: specs/185-club-contact-email (nullable, no backfill, Org Admin write, 404 not forbidden).
 begin;
@@ -90,11 +90,12 @@ select is(tests.q($$select count(*) from audit.entry
                      where organization_ids @> array[tests.org_id('Chargers')]
                        and after::text like '%club-a@pgtap.example.test%'$$),
   '1', '[185 A2, IV] the first set writes one audit entry whose after holds the email');
-select is(tests.q($$select coalesce(before ->> 'contact_email', before ->> 'contactEmail', '<null>')
-                       || '/' || coalesce(after ->> 'contact_email', after ->> 'contactEmail', '<null>')
+select is(tests.q($$select coalesce(before ->> 'contact_email', '<null>')
+                       || '/' || coalesce(after ->> 'contact_email', '<null>')
                       from audit.entry
                      where organization_ids @> array[tests.org_id('Chargers')]
-                       and after::text like '%club-a@pgtap.example.test%'
+                       and action = 'org.contact_email_changed'
+                       and after ->> 'contact_email' = 'club-a@pgtap.example.test'
                      order by id desc limit 1$$),
   '<null>/club-a@pgtap.example.test', '[185 A2, IV] the audit entry records before null and after the new email');
 
@@ -106,11 +107,12 @@ select is(tests.q($$select count(*) from audit.entry
                      where organization_ids @> array[tests.org_id('Chargers')]
                        and after::text like '%club-a2@pgtap.example.test%'$$),
   '1', '[185 A2, IV] a change writes one audit entry');
-select is(tests.q($$select coalesce(before ->> 'contact_email', before ->> 'contactEmail', '<null>')
-                       || '/' || coalesce(after ->> 'contact_email', after ->> 'contactEmail', '<null>')
+select is(tests.q($$select coalesce(before ->> 'contact_email', '<null>')
+                       || '/' || coalesce(after ->> 'contact_email', '<null>')
                       from audit.entry
                      where organization_ids @> array[tests.org_id('Chargers')]
-                       and after::text like '%club-a2@pgtap.example.test%'
+                       and action = 'org.contact_email_changed'
+                       and after ->> 'contact_email' = 'club-a2@pgtap.example.test'
                      order by id desc limit 1$$),
   'club-a@pgtap.example.test/club-a2@pgtap.example.test', '[185 A2, IV] the change audit records before and after');
 
@@ -163,14 +165,14 @@ select is(tests.q($$select contact_email from app.organization where id = tests.
   'club-a2@pgtap.example.test', '[185 A9] Chargers keeps its own email after Mustangs is set');
 
 -- ---------------------------------------------------------------------------------------------------------
--- A3. app.open_registration refuses a null contact email (SM073)
+-- A3. app.open_registration refuses a null contact email (SM074)
 -- ---------------------------------------------------------------------------------------------------------
 select is(tests.q($$select contact_email is null from app.organization where id = tests.org_id('Rams')$$),
   'true', '[185 A3] premise: Rams still has a null contact_email');
 select is(tests.rb('', format($c$tests.err_as('ida', %L)$c$,
     format($o$select app.open_registration(tests.org_id('Rams'), tests.season_id('Rams', 'Reg Fall'), null, null, %L)$o$,
            tests.code('rams-185')))),
-  'SM073', '[185 A3] app.open_registration refuses when contact_email is null');
+  'SM074', '[185 A3] app.open_registration refuses when contact_email is null');
 select is(tests.err_as('ida', $$select app.set_organization_contact_email(tests.org_id('Rams'), 'rams@pgtap.example.test')$$),
   'none', '[185 A3] Rams admin sets the contact email');
 select is(tests.err_as('ida', format($$select app.open_registration(tests.org_id('Rams'), tests.season_id('Rams', 'Reg Fall'), null, null, %L)$$,

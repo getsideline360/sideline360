@@ -199,6 +199,7 @@ export const ORG_AUDIT_ACTIONS = [
   "org.sent_again",
   "org.approved",
   "org.declined",
+  "org.contact_email_changed",
 ] as const;
 export const OrgAuditAction = z.enum(ORG_AUDIT_ACTIONS);
 export type OrgAuditAction = z.infer<typeof OrgAuditAction>;
@@ -346,6 +347,16 @@ export const OrgDetail = z.object({
   approval: Approval.optional(),
 });
 export type OrgDetail = z.infer<typeof OrgDetail>;
+
+/** 185: `GET`/`PUT /v1/admin/orgs/:orgId/contact-email`. */
+export const OrgContactEmail = z.object({
+  contactEmail: z.string().nullable(),
+});
+export type OrgContactEmail = z.infer<typeof OrgContactEmail>;
+export const PutOrgContactEmailRequest = z.object({
+  contactEmail: z.string(),
+});
+export type PutOrgContactEmailRequest = z.infer<typeof PutOrgContactEmailRequest>;
 
 export const OrgActivityQuery = CursorQuery;
 export const OrgActivityResponse = z.object({

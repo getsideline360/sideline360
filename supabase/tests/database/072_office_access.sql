@@ -13,6 +13,7 @@ select plan(83);
 
 select tests.seed_world_or_diag();
 select tests.seed_office_or_diag();
+select tests.club_email('hal', 'Chargers');
 
 create function tests.q_sess(p_who text, p_session text, p_sql text) returns text language plpgsql as $f$
 declare v text;
@@ -204,7 +205,9 @@ create function tests.g72_cmds() returns table (name text, sql text) language sq
     ('close_registration', $c$select app.close_registration(tests.org_id('Chargers'), tests.season_id('Chargers', 'Spring 2027 Flag'), null)$c$),
     ('set_registration_close_date', $c$select app.set_registration_close_date(tests.org_id('Chargers'), tests.season_id('Chargers', 'Spring 2027 Flag'), null, null)$c$),
     ('place_registration', $c$select app.place_registration(tests.org_id('Chargers'), tests.uid('g72:reg'), 1, tests.division_id('Chargers', 'Fall 2027', '3rd–4th'))$c$),
-    ('remove_registration', $c$select app.remove_registration(tests.org_id('Chargers'), tests.uid('g72:reg'), 1)$c$)
+    ('remove_registration', $c$select app.remove_registration(tests.org_id('Chargers'), tests.uid('g72:reg'), 1)$c$),
+    ('organization_contact_email', $c$select app.organization_contact_email(tests.org_id('Chargers'))$c$),
+    ('set_organization_contact_email', $c$select app.set_organization_contact_email(tests.org_id('Chargers'), 'denied@pgtap.example.test')$c$)
   ) v(name, sql)
 $f$;
 

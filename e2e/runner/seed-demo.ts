@@ -17,7 +17,9 @@
  * connected by an admin in the app). Each real adult becomes a guardian of Leo and Sofia; `--real-admin` adults are also org
  * co-admins. Those addresses exist only on the command line, never in a file in the repo.
  */
+
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -437,6 +439,14 @@ async function seed(h: Harness, opts: SeedOptions): Promise<{ rows: Row[] }> {
     items: ["second_guardian", "contact_2", "school", "doctor", "jersey", "pants", "helmet"],
   });
   check(asked.status === 200, `set questions answered ${asked.status}`);
+
+  say("setting the club contact email ...");
+  const contact = await dana.put(
+    `${base}/contact-email`,
+    { contactEmail: "chargers@example.test" },
+    { "Idempotency-Key": randomUUID() },
+  );
+  check(contact.status === 200, `set contact email answered ${contact.status}`);
 
   say("opening registration ...");
   const open = await dana.post<{ registration: { link: string } }>(

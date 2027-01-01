@@ -29,6 +29,7 @@ export const queryKeys = {
   league: (leagueId: string) => ["admin", "leagues", leagueId] as const,
   leagueActivity: (leagueId: string) => ["admin", "leagues", leagueId, "activity"] as const,
   org: (orgId: string) => ["admin", "orgs", orgId] as const,
+  orgContactEmail: (orgId: string) => ["admin", "orgs", orgId, "contact-email"] as const,
   orgActivity: (orgId: string) => ["admin", "orgs", orgId, "activity"] as const,
   adminDetail: (orgId: string, membershipId: string) =>
     ["admin", "orgs", orgId, "admins", membershipId] as const,

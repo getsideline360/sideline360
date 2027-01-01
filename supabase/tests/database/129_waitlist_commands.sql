@@ -5,6 +5,7 @@ select plan(233);
 
 set local check_function_bodies = off;
 select tests.seed_all_010();
+select tests.club_email('hal', 'Chargers');
 
 -- ---------------------------------------------------------------------------------------------------------
 -- 1. Places (A1)

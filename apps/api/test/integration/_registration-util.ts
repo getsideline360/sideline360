@@ -101,11 +101,26 @@ export async function regWorld(
   };
 }
 
+/** 185: a season cannot open without a club contact email. */
+export async function ensureContactEmail(
+  admin: Actor,
+  orgId: string,
+  email = "club@example.test",
+): Promise<void> {
+  const put = await admin.put(
+    `/v1/admin/orgs/${orgId}/contact-email`,
+    { contactEmail: email },
+    { headers: { "Idempotency-Key": randomUUID() } },
+  );
+  expect(put.status, JSON.stringify(put.body)).toBe(200);
+}
+
 /** POST …/registration/open; asserts 200 and returns the season page and the link's code. */
 export async function openRegistration(
   rw: { admin: Actor; org: { orgId: string }; seasonId: string },
   body: { expectedVersion?: number | null; closeDate?: string | null } = {},
 ): Promise<{ page: SeasonDetail; code: string; link: string }> {
+  await ensureContactEmail(rw.admin, rw.org.orgId);
   const page = parsed(
     await rw.admin.post(`${windowUrl(rw.org.orgId, rw.seasonId)}/open`, {
       expectedVersion: null,
