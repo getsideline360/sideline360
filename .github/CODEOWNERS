@@ -4,3 +4,9 @@
 # The web app (owner's decision, 2026-12-29): either of these two accounts can approve, so web-only
 # changes merge without the owner. Anything outside apps/web still needs the owner (the line above).
 /apps/web/ @Sideline360 @jrandersn
+
+# Web-portal briefs (Jason's decision, 2027-01-01): a brief folder with "web" in its name, like
+# specs/211-web-admin-portal/, can be approved by either account above. Other briefs still need the owner.
+/specs/*web*/ @Sideline360 @jrandersn
+# Web build PRs must map new web files here, so the web owners can approve it too (2027-01-01).
+/e2e/selection/areas.ts @Sideline360 @jrandersn
