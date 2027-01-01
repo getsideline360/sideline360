@@ -202,7 +202,7 @@ select is(tests.q($$select string_agg(role_key || ':' || permission_key::text, '
 select is(tests.q($$select app.role_is_admin('registrar')::text || '/' || app.role_is_admin('treasurer')::text || '/' || app.role_is_admin('org_admin')::text || '/' || app.role_is_admin('coach')::text$$), 'false/false/true/false',
   '[FR-001, ADR 0015] neither office role is an admin role (they cannot manage staff); org_admin is, coach is not');
 select is(tests.q($$select count(*) from app.role where key in ('registrar', 'treasurer') and scope = 'org' and invitable and retired_at is null$$), '2', '[FR-001] both roles are org-wide and invitable');
-select is(tests.q($$select string_agg(key, ',' order by sort_order, key) from app.role$$), 'org_admin,registrar,treasurer,coach,league_admin,team_mom', '[FR-001, 008b] the roles'' order: Admin, Registrar, Treasurer, Coach, League admin (sort_order 10, 12, 14, 20, 30)');
+select is(tests.q($$select string_agg(key, ',' order by sort_order, key) from app.role$$), 'org_admin,registrar,treasurer,coach,team_manager,league_admin,team_mom', '[FR-001, 008b, 136, 158] the roles'' order: Admin, Registrar, Treasurer, Coach, Team Manager, League admin, Team Mom (sort_order 10, 12, 14, 20, 25, 30, 30)');
 select is(tests.g37_run('tom', 'SM001'), 'ok', '[FR-001, SC-003] tom (treasurer of O1): every command is SM001: he holds none of their permissions');
 select is(tests.g37_run('priya', 'SM001'), 'ok', '[FR-001, SC-003] priya (registrar and assistant coach of O1): every command is SM001');
 select is(tests.q_as('tom', 'select tests.g37_reads()'),

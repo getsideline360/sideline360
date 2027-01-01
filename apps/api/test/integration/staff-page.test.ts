@@ -405,13 +405,36 @@ describe("[US3, FR-010, FR-006] office staff on the Staff page", () => {
     expect(detail.openInvites).toEqual([]);
   });
 
-  it("[FR-001, US1-1] GET /v1/roles lists Admin, Registrar, Treasurer, Coach in the roles' order, with label, plural label, description and scope from the data", async () => {
+  it("[FR-001, US1-1, 136] GET /v1/roles lists Admin, Registrar, Treasurer, Coach, Team Manager in the roles' order, with label, plural label, description and scope from the data", async () => {
     const sw = await officeWorld(w, "sp7-roles");
     const roles = (await sw.admin.get<RolesResponse>("/v1/roles")).body.roles;
     const ours = roles.filter((r) =>
-      ["org_admin", "registrar", "treasurer", "coach"].includes(r.key),
+      ["org_admin", "registrar", "treasurer", "coach", "team_manager"].includes(r.key),
     );
-    expect(ours.map((r) => r.key)).toEqual(["org_admin", "registrar", "treasurer", "coach"]);
+    expect(ours.map((r) => r.key)).toEqual([
+      "org_admin",
+      "registrar",
+      "treasurer",
+      "coach",
+      "team_manager",
+    ]);
+    expect(ours.find((r) => r.key === "team_manager")).toMatchObject({
+      label: "Team Manager",
+      pluralLabel: "Team Managers",
+      description: "Helps run the teams to which this adult is assigned.",
+      scope: "team",
+      invitable: false,
+      isAdmin: false,
+      positions: null,
+      retired: false,
+      sortOrder: 25,
+      permissions: [
+        "own_teams.read",
+        "own_team_rosters.read",
+        "own_team_schedules.read",
+        "own_team_chat.participate",
+      ],
+    });
     expect(ours.find((r) => r.key === "registrar")).toMatchObject({
       label: "Registrar",
       pluralLabel: "Registrars",
