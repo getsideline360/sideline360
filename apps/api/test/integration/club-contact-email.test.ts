@@ -49,9 +49,10 @@ async function putEmail(
   actor: Actor,
   orgId: string,
   contactEmail: string,
-  expectedContactEmail: string | null = null,
-  key: string | null = randomUUID(),
+  opts: { expectedContactEmail?: string | null; idempotencyKey?: string | null } = {},
 ) {
+  const expectedContactEmail = opts.expectedContactEmail ?? null;
+  const key = opts.idempotencyKey === undefined ? randomUUID() : opts.idempotencyKey;
   return actor.put(
     emailUrl(orgId),
     { contactEmail, expectedContactEmail },
@@ -76,7 +77,7 @@ describe("[185 A4] Org Admin reads and sets the club contact email", () => {
   it("PUT without Idempotency-Key is 422 validation_failed and writes nothing", async () => {
     const a = await newAdminOrg(w, "ce-nokey");
     expectError(
-      await putEmail(a.admin, a.org.orgId, "club@example.test", null),
+      await putEmail(a.admin, a.org.orgId, "club@example.test", { idempotencyKey: null }),
       422,
       "validation_failed",
     );
@@ -88,15 +89,14 @@ describe("[185 A4] Org Admin reads and sets the club contact email", () => {
   it("a replay of the same Idempotency-Key returns the same result", async () => {
     const a = await newAdminOrg(w, "ce-replay");
     const key = randomUUID();
-    const first = await putEmail(a.admin, a.org.orgId, "replay@example.test", null, key);
+    const first = await putEmail(a.admin, a.org.orgId, "replay@example.test", {
+      idempotencyKey: key,
+    });
     expect(first.status, JSON.stringify(first.body)).toBe(200);
-    const second = await putEmail(
-      a.admin,
-      a.org.orgId,
-      "replay@example.test",
-      "replay@example.test",
-      key,
-    );
+    const second = await putEmail(a.admin, a.org.orgId, "replay@example.test", {
+      expectedContactEmail: "replay@example.test",
+      idempotencyKey: key,
+    });
     expect(second.status, JSON.stringify(second.body)).toBe(200);
     expect(second.body).toEqual(first.body);
   });
@@ -104,13 +104,19 @@ describe("[185 A4] Org Admin reads and sets the club contact email", () => {
   it("a stale retry is 409 edit_conflict and GET still holds the newer value", async () => {
     const a = await newAdminOrg(w, "ce-stale");
     const key = randomUUID();
-    const first = await putEmail(a.admin, a.org.orgId, "club-a@example.test", null, key);
+    const first = await putEmail(a.admin, a.org.orgId, "club-a@example.test", {
+      idempotencyKey: key,
+    });
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect(
-      (await putEmail(a.admin, a.org.orgId, "club-b@example.test", "club-a@example.test")).status,
+      (
+        await putEmail(a.admin, a.org.orgId, "club-b@example.test", {
+          expectedContactEmail: "club-a@example.test",
+        })
+      ).status,
     ).toBe(200);
     expectError(
-      await putEmail(a.admin, a.org.orgId, "club-a@example.test", null, key),
+      await putEmail(a.admin, a.org.orgId, "club-a@example.test", { idempotencyKey: key }),
       409,
       "edit_conflict",
     );
@@ -122,11 +128,11 @@ describe("[185 A4] Org Admin reads and sets the club contact email", () => {
   it("a reused Idempotency-Key with a different body and a stale expected is 409 edit_conflict", async () => {
     const a = await newAdminOrg(w, "ce-keystale");
     const key = randomUUID();
-    expect((await putEmail(a.admin, a.org.orgId, "first@example.test", null, key)).status).toBe(
-      200,
-    );
+    expect(
+      (await putEmail(a.admin, a.org.orgId, "first@example.test", { idempotencyKey: key })).status,
+    ).toBe(200);
     expectError(
-      await putEmail(a.admin, a.org.orgId, "other@example.test", null, key),
+      await putEmail(a.admin, a.org.orgId, "other@example.test", { idempotencyKey: key }),
       409,
       "edit_conflict",
     );
@@ -147,7 +153,11 @@ describe("[185 A4] Org Admin reads and sets the club contact email", () => {
   it("clearing to null or empty is 422 validation_failed", async () => {
     const a = await newAdminOrg(w, "ce-clear");
     expect((await putEmail(a.admin, a.org.orgId, "keep@example.test")).status).toBe(200);
-    expectError(await putEmail(a.admin, a.org.orgId, ""), 422, "validation_failed");
+    expectError(
+      await putEmail(a.admin, a.org.orgId, "", { expectedContactEmail: "keep@example.test" }),
+      422,
+      "validation_failed",
+    );
     const cleared = await a.admin.put(
       emailUrl(a.org.orgId),
       { contactEmail: null, expectedContactEmail: "keep@example.test" },
