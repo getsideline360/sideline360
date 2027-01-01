@@ -565,6 +565,7 @@ export default function AcceptAdminInvite() {
         <StaffNotificationsPrompt
           variant={data?.state === "valid" ? alertsVariant(data) : "teams"}
           onDone={() => (staffResult ? afterAlerts(staffResult) : void land())}
+          root
         />
       </>
     );

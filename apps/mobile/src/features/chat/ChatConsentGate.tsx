@@ -92,8 +92,9 @@ export function ChatConsentGate({ children }: { children: ReactNode }) {
   if (!prompt) return <AskingContext value={{ asking, recheck }}>{children}</AskingContext>;
   return (
     <>
-      {/* The page under it may have set the clock light for its navy header (118b). */}
-      <Stack.Screen options={{ statusBarStyle: "dark" }} />
+      {/* The page under it may have set the clock light for its navy header (118b). The staff question has a navy bar of its own and
+          sets the clock itself (209). */}
+      {next === "staff_notices" ? null : <Stack.Screen options={{ statusBarStyle: "dark" }} />}
       {prompt}
     </>
   );
