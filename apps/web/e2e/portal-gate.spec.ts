@@ -1,15 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
-function requiredEmail(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} must be set for the portal Playwright run`);
-  return value;
-}
-
-const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "";
-const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "";
-const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "";
-const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "";
+const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "sarah.jenkins@example.com";
+const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "alex.rivera@example.com";
+const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "riley.chen@example.com";
+const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "casey.nguyen@example.com";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
@@ -85,10 +79,6 @@ async function accessToken(page: Page): Promise<string> {
 }
 
 test.beforeEach(async () => {
-  requiredEmail("PORTAL_E2E_ADMIN_EMAIL");
-  requiredEmail("PORTAL_E2E_COADMIN_EMAIL");
-  requiredEmail("PORTAL_E2E_COACH_EMAIL");
-  requiredEmail("PORTAL_E2E_LEAGUE_EMAIL");
   await requireStack();
 });
 

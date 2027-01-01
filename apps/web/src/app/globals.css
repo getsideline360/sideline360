@@ -5,6 +5,7 @@
 :root {
   --font-display: var(--font-display-loaded), Anton, Impact, sans-serif;
   --font-ui: var(--font-ui-loaded), Inter, system-ui, sans-serif;
+  --portal-crest: #f2b418;
 }
 
 html,
@@ -426,7 +427,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--palette-amber);
+  background: var(--portal-crest);
   color: var(--color-brand-surface);
   font-size: var(--type-caption-font-size);
   font-weight: 700;
@@ -619,7 +620,7 @@ a {
 }
 
 .drawermode {
-  margin-top: auto;
+  margin-top: 8px;
 }
 
 .drawermode .mode {
@@ -927,11 +928,29 @@ a {
   font-weight: 600;
 }
 
+.portal .drawermode {
+  margin-top: 8px;
+}
+
+.portal .drawermode .mode {
+  background: var(--color-bg);
+  width: 100%;
+}
+
+.portal .drawermode .mode form {
+  flex: 1;
+  flex-shrink: 1;
+}
+
 .portal .drawermode .mode button {
-  color: var(--color-text-primary);
+  width: 100%;
+  flex: 1;
+  color: var(--color-text-muted);
+  background: transparent;
 }
 
 .portal .drawermode .mode button.on {
   background: var(--color-surface);
   color: var(--color-text-primary);
+  box-shadow: 0 0 0 1px var(--color-border);
 }

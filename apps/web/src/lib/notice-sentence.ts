@@ -1,4 +1,4 @@
-import type { NoticeItem } from "@sm/contracts";
+import { NOTICE_KINDS, type NoticeItem } from "@sm/contracts";
 import {
   chatNoticeSentence,
   FIELD_LABELS,
@@ -148,12 +148,29 @@ function staffRoleAdminSentence(n: NoticeItem, subject: string, org: string): st
   }
 }
 
+const GENERIC_NOTICE = "You have a new notice.";
+
+function isKnownKind(kind: string): kind is NoticeItem["kind"] {
+  return (NOTICE_KINDS as readonly string[]).includes(kind);
+}
+
 /**
  * The notice as one plain sentence (FR-024), built from the names the notice carries (snapshots, so a
  * removed guardian can still read theirs, FR-025). `audience` says who the reader is:
  * `subject` = the person it is about ("you"), `managing` = the managing guardian, `guardian` = the others.
  */
 export function noticeSentence(n: NoticeItem): string {
+  try {
+    if (!n.params || typeof n.params !== "object" || !isKnownKind(n.kind)) {
+      return GENERIC_NOTICE;
+    }
+    return knownNoticeSentence(n);
+  } catch {
+    return GENERIC_NOTICE;
+  }
+}
+
+function knownNoticeSentence(n: NoticeItem): string {
   const actor = n.params.actorName ?? "Someone";
   const subject = n.params.subjectName ?? "Someone";
   const child = n.params.childFirstName ?? "the child";

@@ -26,4 +26,19 @@ describe("noticeSentence", () => {
     expect(first).toContain("Alex Rivera");
     expect(second).toContain("Jordan Hale");
   });
+
+  it("returns a generic sentence for an unknown kind or missing params", () => {
+    const known = confirmed("Alex Rivera", "Oakridge Youth");
+    const unknown = noticeSentence({
+      ...known,
+      kind: "future_kind" as NoticeItem["kind"],
+    });
+    const missing = noticeSentence({
+      ...known,
+      params: undefined as unknown as NoticeItem["params"],
+    });
+    expect(unknown).not.toBe("future_kind");
+    expect(unknown.length).toBeGreaterThan(0);
+    expect(missing).toBe(unknown);
+  });
 });
