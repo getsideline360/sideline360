@@ -3,6 +3,7 @@ import type {
   AdminInviteLookupResponse,
   MeResponse,
 } from "@sm/contracts";
+import { onboarding } from "@sm/theme";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
@@ -18,6 +19,7 @@ import { StaffNotificationsPrompt } from "@/features/coach/StaffNotificationsPro
 import { coversSchedule } from "@/features/coach/TeamsGate";
 import { ActionError, LoadError, retryTransient } from "@/features/common/errors";
 import { useStringParam } from "@/features/common/params";
+import { useHomeCardStyles } from "@/features/home/HomeSection";
 import {
   ACCEPT,
   ACCEPT_LEAGUE,
@@ -26,10 +28,11 @@ import {
   teamPlace,
 } from "@/features/staff/wording";
 import { isPushAvailable, unregisterThisPhone } from "@/push/registration";
-import { Button, Heading, IconButton, makeStyles, Screen, Text } from "@/ui";
+import { Button, Heading, HomeThemeProvider, makeStyles, Screen, Text } from "@/ui";
+import { SetupHeader } from "@/ui/Onboarding";
 
 const useStyles = makeStyles((t) => ({
-  close: { flexDirection: "row" as const, justifyContent: "flex-end" as const },
+  card: { padding: t.space.md, gap: t.space.sm },
   actions: { gap: t.space.sm },
 }));
 
@@ -66,6 +69,13 @@ const CLOSED: Record<Closed, { testID: string; title: string; body: string }> = 
     body: ACCEPT.alreadyOnTeamBody,
   },
 };
+
+/** The message of every view (115g, as 115f): a capitals heading and its explanation in one white card. */
+function MessageCard({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  const card = useHomeCardStyles();
+  return <View style={[card.card, styles.card]}>{children}</View>;
+}
 
 /** Where an adult's staff work is (038): admin mode with any club or league role, else a coach's Teams tab, else Home. */
 const workOf = (me: MeResponse): "/(tabs)/admin" | "/(tabs)/teams" | "/(tabs)/home" =>
@@ -104,14 +114,16 @@ function ClosedView({
   const { testID, title, body } = CLOSED[kind];
   return (
     <>
-      <Heading ref={ref} testID={testID}>
-        {kind === "already_on_team" && teamName
-          ? ACCEPT.alreadyOnTeam(teamName)
-          : kind === "already" && heldRoleLabel
-            ? ACCEPT.alreadyHeld(heldRoleLabel)
-            : title}
-      </Heading>
-      <Text tone="muted">{body}</Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID={testID}>
+          {kind === "already_on_team" && teamName
+            ? ACCEPT.alreadyOnTeam(teamName)
+            : kind === "already" && heldRoleLabel
+              ? ACCEPT.alreadyHeld(heldRoleLabel)
+              : title}
+        </Heading>
+        <Text tone="muted">{body}</Text>
+      </MessageCard>
       <Button label="Close" testID="admin-accept-close" onPress={onClose} />
     </>
   );
@@ -133,10 +145,12 @@ function WrongAddressView({
   useFocusWhenReady(ref, true);
   return (
     <>
-      <Heading ref={ref} testID="admin-accept-wrong-address">
-        {INVITE_ADDRESS.wrongTitle}
-      </Heading>
-      <Text tone="muted">{INVITE_ADDRESS.wrongBody(maskedEmail)}</Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID="admin-accept-wrong-address">
+          {INVITE_ADDRESS.wrongTitle}
+        </Heading>
+        <Text tone="muted">{INVITE_ADDRESS.wrongBody(maskedEmail)}</Text>
+      </MessageCard>
       <Button
         label={INVITE_ADDRESS.switchAccount}
         testID="admin-accept-switch-account"
@@ -159,10 +173,12 @@ function NoEmailView({ onClose }: { onClose: () => void }) {
   useFocusWhenReady(ref, true);
   return (
     <>
-      <Heading ref={ref} testID="admin-accept-no-email">
-        {INVITE_ADDRESS.noEmailTitle}
-      </Heading>
-      <Text tone="muted">{INVITE_ADDRESS.noEmailBody}</Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID="admin-accept-no-email">
+          {INVITE_ADDRESS.noEmailTitle}
+        </Heading>
+        <Text tone="muted">{INVITE_ADDRESS.noEmailBody}</Text>
+      </MessageCard>
       <Button label={INVITE_ADDRESS.close} testID="admin-accept-close" onPress={onClose} />
     </>
   );
@@ -188,16 +204,18 @@ function JoinedView({
   const headTaken = result.headTaken && !result.noTeam;
   return (
     <>
-      <Heading ref={ref} testID="admin-accept-joined">
-        {headTaken
-          ? ACCEPT.joinedAs(invite?.team?.name ?? "the team", assistant)
-          : ACCEPT.joinedOrg(orgName)}
-      </Heading>
-      <Text tone="muted">
-        {headTaken
-          ? ACCEPT.joinedHeadTakenBody(invite?.team?.positionLabel ?? "Head", assistant)
-          : ACCEPT.joinedNoTeamBody}
-      </Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID="admin-accept-joined">
+          {headTaken
+            ? ACCEPT.joinedAs(invite?.team?.name ?? "the team", assistant)
+            : ACCEPT.joinedOrg(orgName)}
+        </Heading>
+        <Text tone="muted">
+          {headTaken
+            ? ACCEPT.joinedHeadTakenBody(invite?.team?.positionLabel ?? "Head", assistant)
+            : ACCEPT.joinedNoTeamBody}
+        </Text>
+      </MessageCard>
       <Button label={ACCEPT.continue} testID="admin-accept-continue" onPress={onContinue} />
     </>
   );
@@ -224,18 +242,16 @@ async function asksForAlerts(invite: Valid): Promise<boolean> {
 const alertsVariant = (invite: Valid): "teams" | "invite_org" =>
   invite.role.scope === "org" ? "invite_org" : "teams";
 
-/** Who invited you, to be an admin of what (FR-015), then Accept or Decline. */
+/** Who invited you, to be an admin of what (FR-015), then Accept or Decline. Its Close is the X in the bar (115g). */
 function InvitationView({
   invite,
   token,
-  onClose,
   onOutcome,
   onAccepted,
   onWrongAddress,
 }: {
   invite: Valid;
   token: string;
-  onClose: () => void;
   onOutcome: (o: Outcome) => void;
   onAccepted: (res: AdminInviteAcceptResponse) => Promise<void>;
   onWrongAddress: () => void;
@@ -288,13 +304,12 @@ function InvitationView({
 
   return (
     <>
-      <View style={styles.close}>
-        <IconButton icon="close" label="Close" testID="admin-accept-close" onPress={onClose} />
-      </View>
-      <Heading ref={ref} testID="admin-accept-sentence">
-        {sentence}
-      </Heading>
-      {invite.role.isAdmin ? null : <Text testID="admin-accept-role-line">{roleLine}</Text>}
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID="admin-accept-sentence">
+          {sentence}
+        </Heading>
+        {invite.role.isAdmin ? null : <Text testID="admin-accept-role-line">{roleLine}</Text>}
+      </MessageCard>
       <View style={styles.actions}>
         <Button
           label="Accept"
@@ -333,14 +348,12 @@ function InvitationView({
 function LeagueInvitationView({
   invite,
   token,
-  onClose,
   onOutcome,
   onAccepted,
   onWrongAddress,
 }: {
   invite: ValidLeague;
   token: string;
-  onClose: () => void;
   onOutcome: (o: Outcome) => void;
   onAccepted: (res: AdminInviteAcceptResponse) => Promise<void>;
   onWrongAddress: () => void;
@@ -369,13 +382,12 @@ function LeagueInvitationView({
   const who = invite.inviter.kind === "operator" ? "The Sports app team" : invite.inviter.firstName;
   return (
     <>
-      <View style={styles.close}>
-        <IconButton icon="close" label="Close" testID="admin-accept-close" onPress={onClose} />
-      </View>
-      <Heading ref={ref} testID="admin-accept-sentence">
-        {ACCEPT_LEAGUE.sentence(who, invite.role.label, invite.leagueName)}
-      </Heading>
-      <Text testID="admin-accept-role-line">{invite.role.label}</Text>
+      <MessageCard>
+        <Heading ref={ref} level="heading" caps testID="admin-accept-sentence">
+          {ACCEPT_LEAGUE.sentence(who, invite.role.label, invite.leagueName)}
+        </Heading>
+        <Text testID="admin-accept-role-line">{invite.role.label}</Text>
+      </MessageCard>
       <View style={styles.actions}>
         <Button
           label="Accept"
@@ -522,6 +534,8 @@ export default function AcceptAdminInvite() {
     data?.state === "valid" ? { label: data.role.label, isAdmin: data.role.isAdmin } : null;
 
   let body: ReactNode = null;
+  // Only the two invitations have the X in the bar (115g); every other view keeps its own full button.
+  let barClose = false;
   if (token === "") body = <ClosedView kind="invalid" onClose={close} />;
   else if (lookup.isError) {
     body = <LoadError error={lookup.error} onRetry={() => void lookup.refetch()} />;
@@ -564,22 +578,22 @@ export default function AcceptAdminInvite() {
       />
     );
   } else if (data?.state === "valid") {
+    barClose = true;
     body = (
       <InvitationView
         invite={data}
         token={token}
-        onClose={close}
         onOutcome={setOutcome}
         onAccepted={onAccepted}
         onWrongAddress={onWrongAddress}
       />
     );
   } else if (data?.state === "valid_league") {
+    barClose = true;
     body = (
       <LeagueInvitationView
         invite={data}
         token={token}
-        onClose={close}
         onOutcome={setOutcome}
         onAccepted={onAccepted}
         onWrongAddress={onWrongAddress}
@@ -600,9 +614,22 @@ export default function AcceptAdminInvite() {
   }
 
   return (
-    <Screen scroll>
-      <Stack.Screen options={{ title: ACCEPT.title(role) }} />
-      {body}
-    </Screen>
+    <HomeThemeProvider>
+      <Screen
+        scroll
+        headerless
+        header={
+          <SetupHeader
+            {...(barClose
+              ? { close: { label: "Close", testID: "admin-accept-close", onPress: close } }
+              : null)}
+          />
+        }
+        topColor={onboarding.color.navy}
+      >
+        <Stack.Screen options={{ title: ACCEPT.title(role) }} />
+        {body}
+      </Screen>
+    </HomeThemeProvider>
   );
 }
