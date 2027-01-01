@@ -2789,7 +2789,7 @@ truncate tests.matrix;
 --  admin orgs (authz.my_admin_area_org_ids): hal {O1}; ida {O1, O3}; dana {O2}; jon {O2}; kim (removed), lee, mia, olga and every 001
 --            persona: {} (no active admin role).
 --  league       = distinct leagues of my orgs: hal 1 (L1); ida 2 (L1, L2); dana 1 (L1, through O2); jon 1.
---  organization = my orgs: hal 1; ida 2; dana 1; jon 1.
+--  organization = my orgs: hal 1; ida 2; dana 1; jon 1. 185 adds contact_email; authenticated still counts rows through the granted columns, and the matrix does not grant SELECT of contact_email.
 --  membership   = every row (any status) of my orgs + my own rows (any status).
 --            Rows: O1 = hal, ida, kim(removed) = 3; O2 = dana, jon = 2; O3 = ida = 1.
 --            hal 3; kim own row only = 1; ida 3 + 1 = 4; dana 2; jon 2; lee, mia, others 0.
@@ -2933,6 +2933,9 @@ select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role
   from (select distinct persona from tests.matrix) p
   cross join tests.matrix_tables() t
  where t.ord = 70;
+
+-- 185: app.organization stays column 16. SELECT counts are unchanged. The new contact_email column is not granted
+-- to authenticated or anon (141 and 010 pin that). A mistaken table-level GRANT SELECT would expose the column.
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
 -- 42501, except the dispatcher's rights for api_service: update+delete on push_outbox, delete on push_registration.
