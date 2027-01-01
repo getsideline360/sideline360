@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "sarah.jenkins@example.com";
-const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "alex.rivera@example.com";
-const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "riley.chen@example.com";
-const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "casey.nguyen@example.com";
+const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
+const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "marcus.reyes@example.com";
+const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "ray.dawson@example.com";
+const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "carla.mendez@example.com";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
