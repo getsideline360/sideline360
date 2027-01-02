@@ -116,17 +116,22 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: 0;
 }
 
 .overviewrow {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+
+.overviewlist .overviewrow:last-child {
+  border-bottom: 0;
 }
 
 .overviewrowtext {
@@ -139,6 +144,9 @@
 .overviewrowtext strong {
   font-size: var(--type-body-sm-font-size);
   line-height: var(--type-body-sm-line-height);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .overviewrowtext span {
@@ -159,6 +167,28 @@
   flex-shrink: 0;
 }
 
+.overviewhub {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  flex-wrap: nowrap;
+}
+
+.overviewhubcountwrap {
+  display: grid;
+  justify-items: end;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+.overviewhubcountwrap span {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-font-size);
+  line-height: var(--type-caption-line-height);
+  white-space: nowrap;
+}
+
 .overviewhubcount {
   font-family: var(--font-display);
   font-size: 22px;
@@ -169,6 +199,8 @@
 .overviewmanage {
   min-height: 36px;
   padding: 0 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .overview .pill.overviewpill-open {
@@ -217,13 +249,14 @@
   }
 
   .overviewhub {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px;
     padding: 10px;
   }
 
   .overviewhub .overviewrowtext {
-    flex: 1 1 140px;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .overviewmanage {
@@ -259,7 +292,7 @@
   }
 
   .overviewhub {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   .overviewkpichev {

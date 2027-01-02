@@ -86,7 +86,7 @@ test.beforeEach(async () => {
   await requireStack();
 });
 
-test("an Org Admin sees Overview counts from the API", async ({ page }) => {
+test("an Org Admin sees Overview counts from the API", async ({ page, request }) => {
   await signIn(page, ADMIN_EMAIL);
   await expect(page.getByRole("heading", { name: /overview/i })).toBeVisible();
   await expect(page.getByText("Registered Athletes")).toBeVisible();
@@ -95,8 +95,58 @@ test("an Org Admin sees Overview counts from the API", async ({ page }) => {
   await expect(page.getByText("No team", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Active Registrations Hub" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upcoming Org Schedule" })).toBeVisible();
-  await page.getByRole("link", { name: "Manage" }).click();
-  await expect(page).toHaveURL(/\/registrations/);
+  await expect(page.getByRole("link", { name: "Manage" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View calendar →" })).toHaveCount(0);
+
+  const token = await accessToken(page);
+  const orgs = (await request
+    .get(`${API_BASE}/v1/admin/orgs`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    .then((r) => r.json())) as { orgs: { id: string; permissions: string[] }[] };
+  const club = orgs.orgs.find((org) => org.permissions.includes("staff.manage"));
+  expect(club).toBeTruthy();
+  const org = (await request
+    .get(`${API_BASE}/v1/admin/orgs/${club?.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    .then((r) => r.json())) as { seasons: { items: { id: string }[] } };
+  const seasonId = org.seasons.items[0]?.id;
+  expect(seasonId).toBeTruthy();
+  const registrations = (await request
+    .get(`${API_BASE}/v1/admin/orgs/${club?.id}/seasons/${seasonId}/registrations`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    .then((r) => r.json())) as { total: number; noTeamTotal: number };
+  const season = (await request
+    .get(`${API_BASE}/v1/admin/orgs/${club?.id}/seasons/${seasonId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    .then((r) => r.json())) as { registration: { needsDivisionCount: number } | null };
+  const payments = (await request
+    .get(`${API_BASE}/v1/admin/orgs/${club?.id}/seasons/${seasonId}/payments`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    .then((r) => r.json())) as { summary: { paid: { count: number } } };
+
+  await expect(
+    page
+      .locator(".overviewkpi")
+      .filter({ hasText: "Registered Athletes" })
+      .locator(".overviewkpivalue"),
+  ).toHaveText(String(registrations.total));
+  await expect(
+    page
+      .locator(".overviewkpi")
+      .filter({ hasText: "Needs a division" })
+      .locator(".overviewkpivalue"),
+  ).toHaveText(String(season.registration?.needsDivisionCount ?? 0));
+  await expect(
+    page.locator(".overviewkpi").filter({ hasText: "Payments" }).locator(".overviewkpivalue"),
+  ).toHaveText(String(payments.summary.paid.count));
+  await expect(
+    page.locator(".overviewkpi").filter({ hasText: "No team" }).locator(".overviewkpivalue"),
+  ).toHaveText(String(registrations.noTeamTotal));
 });
 
 test("a Coach opening Overview sees no access and no child data", async ({ page }) => {

@@ -15,12 +15,12 @@ import { mapPortalFailure } from "../src/lib/portal-gate";
 import { overviewActivityLine } from "../src/overview/overview-activity";
 import { portalTabHref } from "../src/overview/overview-links";
 import {
+  clockLabel,
   closeDateLabel,
   dateTileParts,
   eventTitle,
   mapOverviewView,
   noTeamDetail,
-  overviewFailureKind,
   registrationLabel,
 } from "../src/overview/overview-view";
 
@@ -130,6 +130,7 @@ describe("overview view mapping", () => {
     });
     expect(view.registration?.state).toBe("open");
     expect(view.events).toHaveLength(1);
+    expect(view.events[0]?.startTime).toBe("6:00 PM");
     expect(view.activity[0]?.line).not.toContain("Alex Rivera");
     expect(view.staff?.teamsWithout).toBe(1);
   });
@@ -146,6 +147,8 @@ describe("overview view mapping", () => {
     expect(registrationLabel("closed")).toBe("Closed");
     expect(dateTileParts("2027-08-03")).toEqual({ month: "AUG", day: "3" });
     expect(closeDateLabel("2027-07-15")).toContain("2027");
+    expect(clockLabel("18:00")).toBe("6:00 PM");
+    expect(clockLabel("10:00")).toBe("10:00 AM");
     expect(noTeamDetail(1)).not.toBe(noTeamDetail(3));
     expect(
       eventTitle({
@@ -157,10 +160,10 @@ describe("overview view mapping", () => {
     ).toContain("Westlake");
   });
 
-  it("links Overview to sign-ups and schedules, and hides tabs that are still stubs", () => {
+  it("hides links to tabs that are still stubs on main", () => {
     expect(portalTabHref("org", "overview")).toBe("/orgs/org/overview");
-    expect(portalTabHref("org", "registrations")).toBe("/orgs/org/registrations");
-    expect(portalTabHref("org", "schedules")).toBe("/orgs/org/schedules");
+    expect(portalTabHref("org", "registrations")).toBeNull();
+    expect(portalTabHref("org", "schedules")).toBeNull();
     expect(portalTabHref("org", "finance")).toBeNull();
   });
 });
@@ -170,8 +173,6 @@ describe("overview error mapping", () => {
     expect(mapPortalFailure(new ApiError(404, "not_found"))).toBe("denied");
     expect(mapPortalFailure(new ApiError(403, "not_found"))).toBe("denied");
     expect(mapPortalFailure(new NetworkError())).toBe("error");
-    expect(overviewFailureKind(new ApiError(404, "not_found"))).toBe("denied");
-    expect(overviewFailureKind(new NetworkError())).toBe("error");
   });
 });
 

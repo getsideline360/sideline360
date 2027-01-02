@@ -107,6 +107,16 @@ export function eventDetail(row: SeasonSchedule["items"][number]): string {
   return bits.join(" · ");
 }
 
+export function clockLabel(hhmm: string): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(hhmm);
+  if (!match) return hhmm;
+  const hour24 = Number(match[1]);
+  const minute = match[2];
+  const suffix = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${minute} ${suffix}`;
+}
+
 export function eventPill(row: SeasonSchedule["items"][number]): string {
   if (row.cancelled !== null) return "Cancelled";
   if (row.kind === "game") return row.homeAway === "away" ? "Away" : "Home";
@@ -161,7 +171,7 @@ export function mapOverviewView(input: {
     events: input.schedule.items.slice(0, 5).map((row) => ({
       id: row.id,
       date: row.date,
-      startTime: row.startTime,
+      startTime: clockLabel(row.startTime),
       title: eventTitle(row),
       detail: eventDetail(row),
       cancelled: row.cancelled !== null,
@@ -180,16 +190,4 @@ export function mapOverviewView(input: {
         }
       : null,
   };
-}
-
-export function overviewFailureKind(error: unknown): "denied" | "error" {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "status" in error &&
-    (error.status === 403 || error.status === 404)
-  ) {
-    return "denied";
-  }
-  return "error";
 }

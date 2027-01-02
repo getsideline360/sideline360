@@ -18,13 +18,7 @@ import {
   fetchOverviewSeason,
 } from "./overview-api";
 import { portalTabHref } from "./overview-links";
-import {
-  closeDateLabel,
-  dateTileParts,
-  mapOverviewView,
-  noTeamDetail,
-  registrationLabel,
-} from "./overview-view";
+import { closeDateLabel, dateTileParts, mapOverviewView, registrationLabel } from "./overview-view";
 import "./overview.css";
 
 export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: string | null }) {
@@ -184,7 +178,7 @@ export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: str
         <KpiCard
           label="Needs a division"
           value={String(view.kpis.needsDivision)}
-          detail={noTeamDetail(view.kpis.noTeam)}
+          detail="Sign-ups waiting for a division"
           href={registrationsHref}
         />
         <KpiCard
@@ -280,9 +274,12 @@ export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: str
               >
                 {registrationLabel(view.registration.state)}
               </span>
-              <strong className="overviewhubcount tabular">
-                {view.registration.registeredCount}
-              </strong>
+              <span className="overviewhubcountwrap">
+                <strong className="overviewhubcount tabular">
+                  {view.registration.registeredCount}
+                </strong>
+                <span>registered</span>
+              </span>
               {registrationsHref ? (
                 <Link className="btn btn-ghost overviewmanage" href={registrationsHref}>
                   Manage
@@ -419,6 +416,10 @@ function OverviewSkeleton() {
         <div className="card overviewcard overviewskel tall" />
         <div className="card overviewcard overviewskel tall" />
       </div>
+      <div className="overviewgrid">
+        <div className="card overviewcard overviewskel tall" />
+        <div className="card overviewcard overviewskel tall" />
+      </div>
     </div>
   );
 }
@@ -455,5 +456,11 @@ function OverviewStatus({ title, detail }: { title: string; detail?: string }) {
 function whenLabel(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString();
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
