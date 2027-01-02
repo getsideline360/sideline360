@@ -40,9 +40,8 @@ const ids = (r: Awaited<ReturnType<typeof open>>, section: string) =>
 const rowIds = (...events: string[]) => events.map((id) => `home-week-row-${id}`);
 
 describe("[FR-003] [US1] the header", () => {
-  it("the heading is today's weekday, with no count under it; focus lands on it", async () => {
+  it("the heading has no count under it; focus lands on it", async () => {
     const r = await open();
-    expect(textOf(r.byTestId("home-title"))).toBe("Saturday");
     expectHeaders(r, "home-title");
     expect(allText(r)).not.toContain("events today");
     expect(r.focus.testID()).toBe("home-title");

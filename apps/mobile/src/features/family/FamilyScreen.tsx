@@ -1,5 +1,5 @@
 import type { ChildDetail, ChildSummary } from "@sm/contracts";
-import { listAnd, weekdayName } from "@sm/domain";
+import { listAnd } from "@sm/domain";
 import { home } from "@sm/theme";
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, Stack, useFocusEffect, useRouter, useScrollToTop } from "expo-router";
@@ -20,7 +20,7 @@ import { HomeSection, useHomeCardStyles } from "@/features/home/HomeSection";
 import { openInHome } from "@/features/home/openInHome";
 import { useNeedsYou } from "@/features/home/useNeedsYou";
 import { useOpeners } from "@/features/home/useOpeners";
-import { isoOfDate } from "@/features/home/wording";
+import { HEADER_TITLE } from "@/features/home/wording";
 import { usePhoneNotifications } from "@/push/usePhoneNotifications";
 import {
   Banner,
@@ -216,11 +216,11 @@ function Family() {
             "bell",
             FAMILY.notifications,
             push.on === undefined ? "" : push.on ? FAMILY.notificationsOn : FAMILY.notificationsOff,
-            () => openInHome(router, "/(tabs)/home/account"),
+            () => openInHome(router, "/(tabs)/home/account", "family"),
             children.length === 0,
           )}
           {accountRow("family-profile", "manage", FAMILY.profile, FAMILY.profileHint, () =>
-            openInHome(router, "/(tabs)/home/account/edit"),
+            openInHome(router, "/(tabs)/home/account/edit", "family"),
           )}
         </View>
       </View>
@@ -236,7 +236,7 @@ function Family() {
       topColor={home.color.navy}
       header={
         <HomeHeader
-          title={weekdayName(isoOfDate(new Date()))}
+          title={HEADER_TITLE}
           idPrefix="family"
           titleId="family-header-title"
           initials={initials}
@@ -253,8 +253,12 @@ function Family() {
                   })
               : undefined
           }
-          onAccount={() => open("family-avatar", () => openInHome(router, "/(tabs)/home/account"))}
-          onActivity={() => open("family-bell", () => openInHome(router, "/(tabs)/home/activity"))}
+          onAccount={() =>
+            open("family-avatar", () => openInHome(router, "/(tabs)/home/account", "family"))
+          }
+          onActivity={() =>
+            open("family-bell", () => openInHome(router, "/(tabs)/home/activity", "family"))
+          }
         />
       }
     >

@@ -1,4 +1,3 @@
-import { weekdayName } from "@sm/domain";
 import { home } from "@sm/theme";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useFocusEffect, useRouter, useScrollToTop } from "expo-router";
@@ -43,7 +42,7 @@ import { eventTarget } from "./openEvent";
 import { useFamilyEvents } from "./useFamilyEvents";
 import { useNeedsYou } from "./useNeedsYou";
 import { useOpeners } from "./useOpeners";
-import { HOME, isoOfDate } from "./wording";
+import { HEADER_TITLE, HOME } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   sections: { gap: t.space.sm },
@@ -165,7 +164,7 @@ function Home() {
       topColor={home.color.navy}
       header={
         <HomeHeader
-          title={weekdayName(isoOfDate(new Date()))}
+          title={HEADER_TITLE}
           titleRef={titleRef}
           initials={initialsOf(me.data?.profile)}
           avatarRef={refFor("home-avatar")}

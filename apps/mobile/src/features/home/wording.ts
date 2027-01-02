@@ -15,6 +15,9 @@ import {
 } from "@sm/domain";
 import type { FamilyEvent } from "./familyApi";
 
+/** The top bar's heading on Home and Family until Home receives the club's name (234; card #51). */
+export const HEADER_TITLE = "Sideline360";
+
 export const HOME = {
   nextUp: "Next up",
   changes: "Changes",

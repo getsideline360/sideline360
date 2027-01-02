@@ -3,8 +3,13 @@
  * pushes into the Family tab; Back should then return to where it was opened (that stack and its scroll are kept), not to Family.
  * The key is the child id, or a registration link code for the sign-up page (a 22-character code never equals a uuid).
  * `consumeOrigin` reads and clears the mark, so a later visit to the same page behaves normally.
+ * 234: Account and Activity live in the Home tab; opened from Family's or Chat's header or rows they are marked "family" or "chat"
+ * (keys `ACCOUNT_ORIGIN_KEY`, `ACTIVITY_ORIGIN_KEY`), so Back returns to that tab.
  */
-export type Origin = "activity" | "home";
+export type Origin = "activity" | "home" | "family" | "chat";
+
+export const ACCOUNT_ORIGIN_KEY = "home/account";
+export const ACTIVITY_ORIGIN_KEY = "home/activity";
 
 const marks = new Map<string, Origin>();
 

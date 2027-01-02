@@ -107,9 +107,6 @@ export default function SignIn() {
             <View style={{ marginBottom: onboarding.space.lg }}>
               <BrandEmblem />
             </View>
-            <Text variant="caption" tone="accent" align="center">
-              WELCOME TO
-            </Text>
             <Heading level="display" align="center">
               SIDELINE360
             </Heading>
