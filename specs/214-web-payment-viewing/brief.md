@@ -120,10 +120,13 @@ Card refunds (counsel), Stripe connection on web, payouts, payout settings, repo
 
 - [x] Brief written 2027-01-01.
 - [ ] Implementation
-  - [ ] PR 1: payments list, detail and manual marks
+  - [x] PR 1: payments list, detail and manual marks
 
 ### Changed after approval
+
+- View only for this build: Mark paid and Undo mark stay off the screen. No refund, charge, void or other money-moving control is shown. Totals and amounts are rendered from the API; the client does not add, subtract or compute fees.
 
 ### Deferred
 
 - Items marked later above; tracked in the web portal planning table.
+- Manual cash or cheque marks and undo, until a later change asks for them.

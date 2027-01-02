@@ -137,6 +137,7 @@ export const RULES: Rule[] = [
   ...rules(
     "none",
     "web app and shared API client: no phone flow covers the web app yet",
+    "apps/web/src/finance/**",
     "apps/web/**",
     "apps/web/src/lib/portal-gate.ts",
     "apps/web/src/lib/portal-api.ts",
