@@ -46,14 +46,27 @@ async function latestCode(email: string, previousId: string | null): Promise<str
 }
 
 async function signIn(page: Page, email: string) {
-  const previousId = (await mailFor(email))[0]?.ID ?? null;
   if (!page.url().includes("/sign-in")) {
     await page.goto("/sign-in");
   }
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: /email|code|send/i }).click();
+  const send = page.getByRole("button", { name: /email|code|send/i });
+  const codeField = page.getByLabel(/code/i);
+  const deadline = Date.now() + 75_000;
+  let previousId = (await mailFor(email))[0]?.ID ?? null;
+  while (Date.now() < deadline) {
+    await send.click();
+    try {
+      await codeField.waitFor({ state: "visible", timeout: 3_000 });
+      break;
+    } catch {
+      await new Promise((r) => setTimeout(r, 5_000));
+      previousId = (await mailFor(email))[0]?.ID ?? previousId;
+    }
+  }
+  await expect(codeField).toBeVisible();
   const code = await latestCode(email, previousId);
-  await page.getByLabel(/code/i).fill(code);
+  await codeField.fill(code);
   await page.getByRole("button", { name: /sign in|continue|verify/i }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
 }

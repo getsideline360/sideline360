@@ -13,6 +13,8 @@ export function Drawer({
   sub,
   onClose,
   footer,
+  closeLabel = "Close",
+  className,
   children,
 }: {
   open: boolean;
@@ -21,6 +23,8 @@ export function Drawer({
   sub?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  closeLabel?: string;
+  className?: string;
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLElement>(null);
@@ -54,7 +58,7 @@ export function Drawer({
       <button type="button" className="psd-scrim" aria-label="Close panel" onClick={onClose} />
       <aside
         ref={panelRef}
-        className="dock psd"
+        className={`dock psd${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -73,7 +77,7 @@ export function Drawer({
         <div className="dkb psd-body">{children}</div>
         <footer className="psd-foot dfoot">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Close
+            {closeLabel}
           </button>
           {footer}
         </footer>
