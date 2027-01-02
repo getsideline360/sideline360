@@ -1,14 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { demoPdf } from "../../../e2e/runner/demo-pdf.ts";
 import { Harness, type Persona, type StackEnv } from "../../../e2e/runner/harness.ts";
-import { dobForAge, registerAs } from "../../../e2e/runner/plans-009.ts";
+import { dobForAge } from "../../../e2e/runner/plans-009.ts";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 const SHOTS = "/opt/cursor/artifacts/212/built";
+const COUNTS = "/opt/cursor/artifacts/212/persona-counts.txt";
+const PREFIX = "oakridge-";
 const AGE_AS_OF = "2027-08-01";
 const WAIVERS = [
   { kind: "concussion", title: "Concussion information", childSigns: true, amountCents: null },
@@ -24,7 +26,34 @@ type Fixture = {
   coachEmail: string;
 };
 
+type FixtureIds = {
+  orgIds: string[];
+  seasonIds: string[];
+  divisionIds: string[];
+  teamIds: string[];
+  registrationIds: string[];
+  childIds: string[];
+  adultIds: string[];
+};
+
 let fixture: Fixture | null = null;
+let recorded: FixtureIds = emptyIds();
+
+function emptyIds(): FixtureIds {
+  return {
+    orgIds: [],
+    seasonIds: [],
+    divisionIds: [],
+    teamIds: [],
+    registrationIds: [],
+    childIds: [],
+    adultIds: [],
+  };
+}
+
+function remember(list: string[], id: string) {
+  if (!list.includes(id)) list.push(id);
+}
 
 function hostOf(url: string): string | null {
   try {
@@ -62,9 +91,20 @@ function localStack(): StackEnv {
   };
 }
 
+function assertLocalStack(stack: StackEnv) {
+  if (!isLoopback(API_BASE)) throw new Error("API_BASE must be 127.0.0.1 or localhost");
+  if (!isLoopback(MAILPIT)) throw new Error("MAILPIT must be 127.0.0.1 or localhost");
+  if (!isLoopback(stack.dbUrl)) throw new Error("dbUrl must be 127.0.0.1 or localhost");
+  if (!isLoopback(stack.apiUrl)) throw new Error("apiUrl must be 127.0.0.1 or localhost");
+  if (!isLoopback(stack.mailpitUrl)) throw new Error("mailpitUrl must be 127.0.0.1 or localhost");
+}
+
 async function requireStack() {
   if (!isLoopback(API_BASE)) {
     test.skip(true, "sign-up screenshots run only when API_BASE is 127.0.0.1 or localhost");
+  }
+  if (!isLoopback(MAILPIT)) {
+    test.skip(true, "sign-up screenshots run only when MAILPIT is 127.0.0.1 or localhost");
   }
   let stack: StackEnv;
   try {
@@ -74,7 +114,13 @@ async function requireStack() {
     return;
   }
   if (!isLoopback(stack.dbUrl)) {
-    test.skip(true, "sign-up screenshots run only when the DB host is 127.0.0.1 or localhost");
+    test.skip(true, "sign-up screenshots run only when dbUrl is 127.0.0.1 or localhost");
+  }
+  if (!isLoopback(stack.apiUrl)) {
+    test.skip(true, "sign-up screenshots run only when apiUrl is 127.0.0.1 or localhost");
+  }
+  if (!isLoopback(stack.mailpitUrl)) {
+    test.skip(true, "sign-up screenshots run only when mailpitUrl is 127.0.0.1 or localhost");
   }
   try {
     const health = await fetch(`${API_BASE}/healthz`);
@@ -83,6 +129,270 @@ async function requireStack() {
   } catch {
     test.skip(true, "local API and Mailpit must be running");
   }
+}
+
+function assertUuids(ids: string[]) {
+  for (const id of ids) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      throw new Error("fixture id is not a uuid");
+    }
+  }
+}
+
+async function withHarness<T>(fn: (harness: Harness, stack: StackEnv) => Promise<T>): Promise<T> {
+  const stack = localStack();
+  assertLocalStack(stack);
+  const harness = new Harness(stack, API_BASE, stack.dbUrl);
+  try {
+    return await fn(harness, stack);
+  } finally {
+    await harness.close();
+  }
+}
+
+async function personaCounts(harness: Harness): Promise<string> {
+  const rows = await harness.sql<{
+    total: string;
+    seed: string;
+    fixture: string;
+    other_test: string;
+  }>(
+    `select
+       count(*)::text as total,
+       count(*) filter (where email like '%@example.com')::text as seed,
+       count(*) filter (where email like $1)::text as fixture,
+       count(*) filter (where email like '%@example.test' and email not like $1)::text as other_test
+     from auth.users`,
+    [`${PREFIX}%@example.test`],
+  );
+  const row = rows[0];
+  return `total=${row?.total ?? "0"} seed_example_com=${row?.seed ?? "0"} oakridge=${row?.fixture ?? "0"} other_example_test=${row?.other_test ?? "0"}`;
+}
+
+async function writeCounts(label: string) {
+  await withHarness(async (harness) => {
+    mkdirSync("/opt/cursor/artifacts/212", { recursive: true });
+    const line = `${label} ${await personaCounts(harness)}\n`;
+    writeFileSync(COUNTS, line, { flag: "a" });
+  });
+}
+
+async function idsIn(harness: Harness, sql: string, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  assertUuids(ids);
+  const rows = await harness.sql<{ id: string }>(sql, [ids]);
+  return rows.map((row) => row.id);
+}
+
+async function del(harness: Harness, sql: string, ids: string[]) {
+  if (ids.length === 0) return;
+  assertUuids(ids);
+  // require_entry looks for an audit row in this transaction. Keep triggers on and leave existing audit rows.
+  await harness.sql(
+    `with marker as (
+       insert into audit.entry (actor_kind, actor_display_name, action)
+       values ('system', 'Oakridge fixture cleanup', 'account.abandoned_signups_deleted')
+       returning id
+     )
+     ${sql}`,
+    [ids],
+  );
+}
+
+async function collectPrefixIds(harness: Harness): Promise<FixtureIds> {
+  const orgs = await harness.sql<{ id: string }>(
+    `select distinct organization_id as id from (
+       select m.organization_id
+         from app.membership m
+         join auth.users u on u.id = m.adult_id
+        where u.email like $1
+       union
+       select c.organization_id
+         from app.admin_invite_contact c
+        where c.contact_kind = 'email' and c.contact_value like $1
+     ) clubs`,
+    [`${PREFIX}%@example.test`],
+  );
+  const orgIds = orgs.map((row) => row.id);
+  const seasonIds = await idsIn(
+    harness,
+    "select id from app.season where organization_id = any($1::uuid[])",
+    orgIds,
+  );
+  const divisionIds = await idsIn(
+    harness,
+    "select id from app.division where season_id = any($1::uuid[])",
+    seasonIds,
+  );
+  const teamIds = await idsIn(
+    harness,
+    "select id from app.team where season_id = any($1::uuid[])",
+    seasonIds,
+  );
+  const registrationIds = await idsIn(
+    harness,
+    "select id from app.season_registration where organization_id = any($1::uuid[])",
+    orgIds,
+  );
+  const childRows = await harness.sql<{ id: string }>(
+    `select distinct g.child_id as id
+       from app.guardianship g
+       join auth.users u on u.id = g.adult_id
+      where u.email like $1`,
+    [`${PREFIX}%@example.test`],
+  );
+  const adultRows = await harness.sql<{ id: string }>(
+    "select id from auth.users where email like $1",
+    [`${PREFIX}%@example.test`],
+  );
+  return {
+    orgIds,
+    seasonIds,
+    divisionIds,
+    teamIds,
+    registrationIds,
+    childIds: childRows.map((row) => row.id),
+    adultIds: adultRows.map((row) => row.id),
+  };
+}
+
+async function deleteRecorded(harness: Harness, ids: FixtureIds) {
+  assertLocalStack(localStack());
+  const signed = await idsIn(
+    harness,
+    "select distinct registration_id as id from app.waiver_signature where registration_id = any($1::uuid[])",
+    ids.registrationIds,
+  );
+  const unsignedRegs = ids.registrationIds.filter((id) => !signed.includes(id));
+  await del(
+    harness,
+    "delete from app.fee_mark where registration_id = any($1::uuid[])",
+    unsignedRegs,
+  );
+  await del(
+    harness,
+    "delete from app.card_payment where registration_id = any($1::uuid[])",
+    unsignedRegs,
+  );
+  await del(
+    harness,
+    "delete from app.team_spot where registration_id = any($1::uuid[])",
+    unsignedRegs,
+  );
+  await del(
+    harness,
+    "delete from app.registration_answers where registration_id = any($1::uuid[])",
+    unsignedRegs,
+  );
+  await del(
+    harness,
+    "delete from app.waitlist_entry where registration_id = any($1::uuid[])",
+    unsignedRegs,
+  );
+  await del(
+    harness,
+    "delete from app.emergency_copy where registration_id = any($1::uuid[])",
+    unsignedRegs,
+  );
+  await del(
+    harness,
+    "delete from app.season_registration where id = any($1::uuid[])",
+    unsignedRegs,
+  );
+
+  // Children stay while a guardianship exists, and a guardianship cannot end while the child exists.
+  // Signed registrations stay because waiver signatures are append-only. Leave those rows, and leave audit.
+  const remainingRegs = await idsIn(
+    harness,
+    "select id from app.season_registration where id = any($1::uuid[])",
+    ids.registrationIds,
+  );
+
+  if (remainingRegs.length === 0) {
+    await del(
+      harness,
+      "delete from app.team_assignment where team_id = any($1::uuid[])",
+      ids.teamIds,
+    );
+    await del(harness, "delete from app.team where id = any($1::uuid[])", ids.teamIds);
+    await del(harness, "delete from app.division where id = any($1::uuid[])", ids.divisionIds);
+    await del(
+      harness,
+      "delete from app.season_waiver where season_id = any($1::uuid[])",
+      ids.seasonIds,
+    );
+    await del(
+      harness,
+      "delete from app.season_questions where season_id = any($1::uuid[])",
+      ids.seasonIds,
+    );
+    await del(
+      harness,
+      "delete from app.season_fee where season_id = any($1::uuid[])",
+      ids.seasonIds,
+    );
+    await del(
+      harness,
+      "delete from app.season_waitlist where season_id = any($1::uuid[])",
+      ids.seasonIds,
+    );
+    await del(
+      harness,
+      "delete from app.registration_window where season_id = any($1::uuid[])",
+      ids.seasonIds,
+    );
+    await del(
+      harness,
+      "update app.season set copied_from_season_id = null where copied_from_season_id = any($1::uuid[])",
+      ids.seasonIds,
+    );
+    await del(harness, "delete from app.season where id = any($1::uuid[])", ids.seasonIds);
+  }
+}
+
+async function sweepPrefixClubs() {
+  await withHarness(async (harness) => {
+    assertLocalStack(localStack());
+    if (await reusableFixture(harness)) return;
+    const ids = await collectPrefixIds(harness);
+    await deleteRecorded(harness, ids);
+  });
+}
+
+async function reusableFixture(harness: Harness): Promise<Fixture | null> {
+  const rows = await harness.sql<{
+    org_id: string;
+    season_id: string;
+    admin_email: string;
+    coach_email: string | null;
+  }>(
+    `select o.id as org_id, s.id as season_id, admin.email as admin_email, coach.email as coach_email
+       from app.organization o
+       join app.season s on s.organization_id = o.id
+       join app.membership am on am.organization_id = o.id and am.role = 'org_admin' and am.status = 'active'
+       join auth.users admin on admin.id = am.adult_id
+       left join app.membership cm on cm.organization_id = o.id and cm.role = 'coach' and cm.status = 'active'
+       left join auth.users coach on coach.id = cm.adult_id
+      where o.name = 'Oakridge Youth'
+        and admin.email like $1
+        and exists (select 1 from app.division d where d.season_id = s.id)
+        and exists (
+          select 1 from app.season_registration r
+          join app.child c on c.id = r.child_id
+          where r.season_id = s.id and c.first_name = 'Alex' and c.last_name = 'Rivera'
+        )
+      order by s.created_at desc
+      limit 1`,
+    [`${PREFIX}admin-%@example.test`],
+  );
+  const row = rows[0];
+  if (!row?.coach_email) return null;
+  return {
+    orgId: row.org_id,
+    seasonId: row.season_id,
+    adminEmail: row.admin_email,
+    coachEmail: row.coach_email,
+  };
 }
 
 async function mailFor(email: string): Promise<{ ID: string }[]> {
@@ -254,11 +564,21 @@ async function signWaivers(parent: Persona, code: string, typedName: string) {
 
 async function createFixture(): Promise<Fixture> {
   const stack = localStack();
+  assertLocalStack(stack);
   const harness = new Harness(stack, API_BASE, stack.dbUrl);
   try {
+    const existing = await reusableFixture(harness);
+    if (existing) {
+      fixture = existing;
+      recorded = await collectPrefixIds(harness);
+      return existing;
+    }
+    recorded = emptyIds();
     const orgId = await harness.createOrg(null, "Oakridge Youth");
+    remember(recorded.orgIds, orgId);
     const adminEmail = `oakridge-admin-${randomUUID()}@example.test`;
     const admin = await harness.firstAdmin(orgId, adminEmail, { first: "Jordan", last: "Hale" });
+    remember(recorded.adultIds, admin.userId);
     const season = await harness.createSeason(admin, orgId, {
       name: "Fall 2027",
       sport: "tackle_football",
@@ -266,25 +586,32 @@ async function createFixture(): Promise<Fixture> {
       endDate: "2027-11-14",
       ageAsOf: AGE_AS_OF,
     });
+    remember(recorded.seasonIds, season.id);
     fixture = { orgId, seasonId: season.id, adminEmail, coachEmail: "" };
     const k2 = await harness.addDivision(admin, orgId, season.id, {
       name: "K–2nd",
       rangeFrom: 0,
       rangeTo: 2,
     });
+    remember(recorded.divisionIds, k2.id);
     const mid = await harness.addDivision(admin, orgId, season.id, {
       name: "3rd–4th",
       rangeFrom: 3,
       rangeTo: 4,
     });
+    remember(recorded.divisionIds, mid.id);
     const fifth = await harness.addDivision(admin, orgId, season.id, {
       name: "5th",
       rangeFrom: 5,
       rangeTo: 5,
     });
+    remember(recorded.divisionIds, fifth.id);
     const hawks = await harness.addTeam(admin, orgId, season.id, mid.id, "Oakridge Hawks");
-    await harness.addTeam(admin, orgId, season.id, k2.id, "Oakridge Kites");
-    await harness.addTeam(admin, orgId, season.id, fifth.id, "Oakridge Falcons");
+    remember(recorded.teamIds, hawks.id);
+    const kites = await harness.addTeam(admin, orgId, season.id, k2.id, "Oakridge Kites");
+    remember(recorded.teamIds, kites.id);
+    const falcons = await harness.addTeam(admin, orgId, season.id, fifth.id, "Oakridge Falcons");
+    remember(recorded.teamIds, falcons.id);
 
     const base = `/v1/admin/orgs/${orgId}`;
     const fee = await admin.post(`${base}/seasons/${season.id}/fees/amount`, {
@@ -327,26 +654,39 @@ async function createFixture(): Promise<Fixture> {
         `oakridge-${input.childFirst.toLowerCase()}-${randomUUID()}@example.test`,
         { first: input.parentFirst, last: input.parentLast },
       );
+      remember(recorded.adultIds, parent.userId);
       const child = await harness.createChild(
         parent,
         { first: input.childFirst, last: input.childLast },
         dobForAge(AGE_AS_OF, input.age),
       );
+      remember(recorded.childIds, child.id);
       const details = input.details
         ? await saveFamily(parent, child.id, questions.body.version)
         : undefined;
       const signatures = input.signs
         ? await signWaivers(parent, code as string, `${input.parentFirst} ${input.parentLast}`)
         : undefined;
-      const registrationId = await registerAs(
-        parent,
-        code as string,
-        child.id,
-        input.grade,
-        input.divisionId,
-        details,
-        signatures,
+      const registrationId = randomUUID();
+      const registered = await parent.post<{ registrationId?: string; code?: string }>(
+        "/v1/registrations",
+        {
+          id: registrationId,
+          code,
+          childId: child.id,
+          grade: input.grade,
+          divisionId: input.divisionId,
+          ...(details
+            ? { sharingWordingVersion: "registration.sharing.v3", details }
+            : { sharingWordingVersion: "registration.sharing.v2" }),
+          ...(signatures ? { signatures } : {}),
+        },
       );
+      check(
+        registered.status === 201,
+        `register answered ${registered.status} ${JSON.stringify(registered.body)}`,
+      );
+      remember(recorded.registrationIds, registrationId);
       if (input.teamId) {
         const detail = await admin.get<{ version: number }>(
           `${base}/seasons/${season.id}/registrations/${registrationId}`,
@@ -459,7 +799,8 @@ async function createFixture(): Promise<Fixture> {
 
     const coachEmail = `oakridge-coach-${randomUUID()}@example.test`;
     const coach = await harness.adult(coachEmail, { first: "Pat", last: "Nguyen" });
-    await harness.addCoach(orgId, admin, coach, { teamId: hawks.id });
+    remember(recorded.adultIds, coach.userId);
+    await harness.addCoach(orgId, admin, coach, { teamId: hawks.id, position: "head" });
 
     fixture = { orgId, seasonId: season.id, adminEmail, coachEmail };
     return fixture;
@@ -469,64 +810,38 @@ async function createFixture(): Promise<Fixture> {
 }
 
 async function cleanupFixture() {
-  if (!fixture) return;
-  const stack = localStack();
-  const harness = new Harness(stack, API_BASE, stack.dbUrl);
-  try {
-    const admin = await harness.existing(fixture.adminEmail, { first: "Jordan", last: "Hale" });
-    const base = `/v1/admin/orgs/${fixture.orgId}/seasons/${fixture.seasonId}`;
-    const list = await admin.get<{
-      needsDivision: { id: string }[];
-      divisions: { rows: { id: string }[] }[];
-    }>(`${base}/registrations`);
-    if (list.status === 200) {
-      const ids = [
-        ...list.body.needsDivision.map((row) => row.id),
-        ...list.body.divisions.flatMap((group) => group.rows.map((row) => row.id)),
-      ];
-      for (const id of ids) {
-        const detail = await admin.get<{ version: number }>(`${base}/registrations/${id}`);
-        if (detail.status !== 200) continue;
-        await admin.post(`${base}/registrations/${id}/remove`, {
-          expectedVersion: detail.body.version,
-        });
-      }
-    }
-    const season = await admin.get<{
-      version: number;
-      divisions: { id: string; version: number; teams: { id: string; version: number }[] }[];
-    }>(`${base}`);
-    if (season.status === 200) {
-      for (const division of season.body.divisions) {
-        for (const team of division.teams) {
-          await admin.post(`${base}/teams/${team.id}/delete`, { expectedVersion: team.version });
-        }
-        await admin.post(`${base}/divisions/${division.id}/remove`, {
-          expectedVersion: division.version,
-        });
-      }
-      const latest = await admin.get<{ version: number }>(`${base}`);
-      if (latest.status === 200) {
-        const deleted = await admin.post(`${base}/delete`, {
-          expectedVersion: latest.body.version,
-        });
-        if (deleted.status !== 200 && deleted.status !== 204) {
-          await harness.seasonCommandAs(admin, fixture.orgId, fixture.seasonId, "archive");
-        }
-      }
-    }
-  } finally {
-    fixture = null;
-    await harness.close();
-  }
+  await withHarness(async (harness) => {
+    assertLocalStack(localStack());
+    const ids =
+      recorded.orgIds.length > 0 || recorded.adultIds.length > 0
+        ? recorded
+        : await collectPrefixIds(harness);
+    await deleteRecorded(harness, ids);
+  });
+  fixture = null;
 }
+
+test.beforeAll(async () => {
+  try {
+    localStack();
+  } catch {
+    return;
+  }
+  mkdirSync("/opt/cursor/artifacts/212", { recursive: true });
+  writeFileSync(COUNTS, "");
+  await writeCounts("before");
+  await sweepPrefixClubs();
+  await writeCounts("after-sweep");
+});
 
 test.beforeEach(async () => {
   await requireStack();
 });
 
 test.afterAll(async () => {
-  await cleanupFixture();
+  const complete = await withHarness((harness) => reusableFixture(harness));
+  if (!complete) await cleanupFixture();
+  await writeCounts("after");
 });
 
 test("Oakridge Youth screenshots for the sign-ups screens", async ({ page }) => {
@@ -594,10 +909,11 @@ test("Oakridge Youth screenshots for the sign-ups screens", async ({ page }) => 
 
   await page.goto(`/orgs/${club.orgId}/registrations/${club.seasonId}/signups`);
   await expect(page.getByRole("heading", { name: "Sign-ups" })).toBeVisible();
-  await page.getByRole("button", { name: "Alex Rivera" }).click();
+  await page.locator("button.signupathlete", { hasText: "Alex Rivera" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByText("Loading sign-up")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open private details" })).toBeVisible();
+  await page.getByRole("button", { name: "Open private details" }).scrollIntoViewIfNeeded();
   await shot(page, "drawer-1440");
   await page.setViewportSize({ width: 1024, height: 900 });
   await shot(page, "drawer-1024");
@@ -605,9 +921,10 @@ test("Oakridge Youth screenshots for the sign-ups screens", async ({ page }) => 
   await shot(page, "drawer-768");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "Open private details" }).click();
-  await expect(page.getByText("Address")).toBeVisible();
-  await expect(page.getByText("Health")).toBeVisible();
-  await expect(page.getByText("Insurance")).toBeVisible();
+  await expect(page.getByText("Address", { exact: true })).toBeVisible();
+  await expect(page.getByText("Health", { exact: true })).toBeVisible();
+  await expect(page.getByText("Insurance", { exact: true })).toBeVisible();
+  await page.getByText("Insurance", { exact: true }).scrollIntoViewIfNeeded();
   await shot(page, "private-open-1440");
   await page.getByRole("button", { name: "Close" }).first().click();
 

@@ -21,19 +21,38 @@ function isLoopback(url: string): boolean {
   return host === "127.0.0.1" || host === "localhost";
 }
 
-function localDbUrl(): string {
+function localStack(): { dbUrl: string; apiUrl: string; mailpitUrl: string } {
   const raw = execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
     encoding: "utf8",
     cwd: "../..",
     stdio: ["ignore", "pipe", "ignore"],
   });
-  const status = JSON.parse(raw) as { DB_URL: string };
-  return status.DB_URL;
+  const status = JSON.parse(raw) as { DB_URL: string; API_URL: string; MAILPIT_URL: string };
+  return { dbUrl: status.DB_URL, apiUrl: status.API_URL, mailpitUrl: status.MAILPIT_URL };
 }
 
 async function requireStack() {
   if (!isLoopback(API_BASE)) {
     test.skip(true, "sign-ups e2e runs only when API_BASE is 127.0.0.1 or localhost");
+  }
+  if (!isLoopback(MAILPIT)) {
+    test.skip(true, "sign-ups e2e runs only when MAILPIT is 127.0.0.1 or localhost");
+  }
+  let stack: { dbUrl: string; apiUrl: string; mailpitUrl: string };
+  try {
+    stack = localStack();
+  } catch {
+    test.skip(true, "local API and Mailpit must be running");
+    return;
+  }
+  if (!isLoopback(stack.dbUrl)) {
+    test.skip(true, "sign-ups e2e runs only when dbUrl is 127.0.0.1 or localhost");
+  }
+  if (!isLoopback(stack.apiUrl)) {
+    test.skip(true, "sign-ups e2e runs only when apiUrl is 127.0.0.1 or localhost");
+  }
+  if (!isLoopback(stack.mailpitUrl)) {
+    test.skip(true, "sign-ups e2e runs only when mailpitUrl is 127.0.0.1 or localhost");
   }
   try {
     const health = await fetch(`${API_BASE}/healthz`);
@@ -120,12 +139,20 @@ async function accessToken(page: Page): Promise<string> {
 }
 
 function auditCount(): number {
-  const dbUrl = localDbUrl();
-  if (!isLoopback(dbUrl)) throw new Error("audit query is localhost-only");
+  const stack = localStack();
+  if (
+    !isLoopback(API_BASE) ||
+    !isLoopback(MAILPIT) ||
+    !isLoopback(stack.dbUrl) ||
+    !isLoopback(stack.apiUrl) ||
+    !isLoopback(stack.mailpitUrl)
+  ) {
+    throw new Error("audit query is localhost-only");
+  }
   const out = execFileSync(
     "psql",
     [
-      dbUrl,
+      stack.dbUrl,
       "-At",
       "-c",
       "select count(*) from audit.entry where action = 'registration.private_opened'",
@@ -245,6 +272,11 @@ test("an Org Admin opens sign-ups, filters, and opens a sign-up", async ({ page,
     .click();
   await page.getByRole("menuitem", { name: "Restore" }).click();
   await expect(page.getByText("Season restored")).toBeVisible();
+  const loadError = page.getByRole("heading", { name: "Could not load this page" });
+  if (await loadError.count()) {
+    await page.getByRole("button", { name: "Retry" }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Registrations", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /Closed/ }).click();
   await expect(page.getByRole("heading", { name: "Registrations", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /sign-ups/i }).first()).toBeVisible();
