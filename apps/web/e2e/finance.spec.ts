@@ -1,15 +1,66 @@
+/**
+ * Finance portal e2e.
+ *
+ * Pinned, never deleted, reused by ID:
+ * - the local demo seed club, season, registrations, payments and @example.com accounts
+ * - any harness @example.test persona that already exists when the run starts
+ *
+ * This spec creates fee_mark rows when an Org Admin marks a fee paid. Undo writes
+ * undone_at on that same row. Those mark IDs are recorded in a per-run state file
+ * as soon as they exist, then afterAll deletes only those IDs.
+ *
+ * The spec creates no fixture users or orgs. If a later change does, those IDs
+ * must be recorded the moment they exist and deleted by ID in FK order.
+ *
+ * Cleanup runs only on localhost, through the harness DB connection, with
+ * triggers left on. Audit rows stay. Deletes never use a name, email, LIKE or
+ * regular expression.
+ *
+ * FINANCE_E2E_FAIL_SETUP=1 stops the process after the state file is written, so
+ * a later run can prove stale-file cleanup. Leave it unset for a normal run.
+ */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import type { StackEnv } from "../../../e2e/runner/harness.ts";
+import { Harness, type StackEnv } from "../../../e2e/runner/harness.ts";
 
 const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
 const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "ray.dawson@example.com";
 const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "carla.mendez@example.com";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+const STATE_PREFIX = "finance-e2e-run-";
+const STATE_PATH = join(tmpdir(), `${STATE_PREFIX}${process.pid}.json`);
+const ADMIN_STATE = join(tmpdir(), `portal-finance-admin-${process.pid}.json`);
+
+type RunState = {
+  pid: number;
+  dbUrl: string;
+  pinned: {
+    orgIds: string[];
+    seasonIds: string[];
+    registrationIds: string[];
+    adultIds: string[];
+    feeMarkIds: string[];
+  };
+  created: {
+    feeMarkIds: string[];
+    undoMarkIds: string[];
+    adultIds: string[];
+    orgIds: string[];
+    childIds: string[];
+    registrationIds: string[];
+  };
+};
 
 function hostOf(url: string): string | null {
   try {
@@ -47,6 +98,74 @@ function localStack(): StackEnv {
   };
 }
 
+function requireLocalhost(stack: StackEnv): void {
+  const checks: [string, string][] = [
+    ["API_BASE", API_BASE],
+    ["MAILPIT", MAILPIT],
+    ["dbUrl", stack.dbUrl],
+    ["apiUrl", stack.apiUrl],
+    ["mailpitUrl", stack.mailpitUrl],
+  ];
+  for (const [name, url] of checks) {
+    if (!isLoopback(url)) throw new Error(`${name} is not localhost; refusing cleanup`);
+  }
+}
+
+function isUuid(id: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
+
+function assertUuids(ids: string[], label: string): void {
+  for (const id of ids) {
+    if (!isUuid(id)) throw new Error(`${label} contains a non-uuid`);
+  }
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function emptyState(dbUrl: string): RunState {
+  return {
+    pid: process.pid,
+    dbUrl,
+    pinned: {
+      orgIds: [],
+      seasonIds: [],
+      registrationIds: [],
+      adultIds: [],
+      feeMarkIds: [],
+    },
+    created: {
+      feeMarkIds: [],
+      undoMarkIds: [],
+      adultIds: [],
+      orgIds: [],
+      childIds: [],
+      registrationIds: [],
+    },
+  };
+}
+
+function readState(path: string): RunState {
+  return JSON.parse(readFileSync(path, "utf8")) as RunState;
+}
+
+function writeState(state: RunState): void {
+  writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+}
+
+function addUnique(list: string[], ids: string[]): void {
+  for (const id of ids) {
+    if (!list.includes(id)) list.push(id);
+  }
+}
+
 async function requireStack() {
   if (!isLoopback(API_BASE) || !isLoopback(MAILPIT)) {
     test.skip(true, "finance e2e runs only on localhost");
@@ -67,6 +186,141 @@ async function requireStack() {
     test.skip(!health.ok || !mail.ok, "local API and Mailpit must be running");
   } catch {
     test.skip(true, "local API and Mailpit must be running");
+  }
+}
+
+async function withHarness<T>(fn: (h: Harness, stack: StackEnv) => Promise<T>): Promise<T> {
+  const stack = localStack();
+  requireLocalhost(stack);
+  const harness = new Harness(stack, API_BASE, stack.dbUrl);
+  try {
+    return await fn(harness, stack);
+  } finally {
+    await harness.close();
+  }
+}
+
+async function pinExisting(h: Harness, state: RunState): Promise<void> {
+  const orgs = await h.sql<{ id: string }>("select id from app.organization");
+  const seasons = await h.sql<{ id: string }>("select id from app.season");
+  const registrations = await h.sql<{ id: string }>("select id from app.season_registration");
+  const adults = await h.sql<{ id: string }>("select id from app.adult");
+  const marks = await h.sql<{ id: string }>("select id from app.fee_mark");
+  state.pinned.orgIds = orgs.map((row) => row.id);
+  state.pinned.seasonIds = seasons.map((row) => row.id);
+  state.pinned.registrationIds = registrations.map((row) => row.id);
+  state.pinned.adultIds = adults.map((row) => row.id);
+  state.pinned.feeMarkIds = marks.map((row) => row.id);
+}
+
+async function recordNewMarks(registrationId: string): Promise<string[]> {
+  if (!existsSync(STATE_PATH)) throw new Error("finance e2e state file is missing");
+  const state = readState(STATE_PATH);
+  const created = await withHarness(async (h) => {
+    const rows = await h.sql<{ id: string }>(
+      "select id from app.fee_mark where registration_id = $1",
+      [registrationId],
+    );
+    return rows
+      .map((row) => row.id)
+      .filter(
+        (id) => !state.pinned.feeMarkIds.includes(id) && !state.created.feeMarkIds.includes(id),
+      );
+  });
+  addUnique(state.created.feeMarkIds, created);
+  writeState(state);
+  return created;
+}
+
+async function recordUndo(markIds: string[]): Promise<void> {
+  if (!existsSync(STATE_PATH) || markIds.length === 0) return;
+  const state = readState(STATE_PATH);
+  addUnique(state.created.undoMarkIds, markIds);
+  writeState(state);
+}
+
+async function deleteCreated(h: Harness, state: RunState): Promise<void> {
+  const markIds = [...state.created.feeMarkIds, ...state.created.undoMarkIds].filter(
+    (id, index, all) => all.indexOf(id) === index && !state.pinned.feeMarkIds.includes(id),
+  );
+  const adultIds = state.created.adultIds.filter((id) => !state.pinned.adultIds.includes(id));
+  const orgIds = state.created.orgIds.filter((id) => !state.pinned.orgIds.includes(id));
+  const childIds = state.created.childIds;
+  const registrationIds = state.created.registrationIds.filter(
+    (id) => !state.pinned.registrationIds.includes(id),
+  );
+  assertUuids(
+    [...markIds, ...adultIds, ...orgIds, ...childIds, ...registrationIds],
+    "created finance e2e ids",
+  );
+
+  if (markIds.length > 0) {
+    await h.sql("delete from app.fee_mark where id = any($1::uuid[])", [markIds]);
+  }
+  if (registrationIds.length > 0) {
+    await h.sql("delete from app.card_payment where registration_id = any($1::uuid[])", [
+      registrationIds,
+    ]);
+    await h.sql("delete from app.fee_mark where registration_id = any($1::uuid[])", [
+      registrationIds,
+    ]);
+    await h.sql("delete from app.season_registration where id = any($1::uuid[])", [
+      registrationIds,
+    ]);
+  }
+  if (childIds.length > 0) {
+    await h.sql("delete from app.guardianship where child_id = any($1::uuid[])", [childIds]);
+    await h.sql("delete from app.child where id = any($1::uuid[])", [childIds]);
+  }
+  if (orgIds.length > 0) {
+    await h.sql("delete from app.membership where organization_id = any($1::uuid[])", [orgIds]);
+    await h.sql("delete from app.organization where id = any($1::uuid[])", [orgIds]);
+  }
+  if (adultIds.length > 0) {
+    const harnessAdults = await h.sql<{ id: string }>(
+      "select id from app.adult where id = any($1::uuid[])",
+      [state.pinned.adultIds],
+    );
+    const pinned = new Set(harnessAdults.map((row) => row.id));
+    const deletable = adultIds.filter((id) => !pinned.has(id));
+    if (deletable.length > 0) {
+      await h.sql("delete from app.adult where id = any($1::uuid[])", [deletable]);
+      await h.sql("delete from auth.users where id = any($1::uuid[])", [deletable]);
+    }
+  }
+}
+
+async function cleanupStateFile(path: string): Promise<void> {
+  if (!existsSync(path)) return;
+  const state = readState(path);
+  await withHarness(async (h, stack) => {
+    if (state.dbUrl !== stack.dbUrl) {
+      throw new Error("state file points at a different database");
+    }
+    await deleteCreated(h, state);
+  });
+  unlinkSync(path);
+}
+
+async function cleanupStaleStateFiles(stack: StackEnv): Promise<void> {
+  requireLocalhost(stack);
+  const dir = tmpdir();
+  for (const name of readdirSync(dir)) {
+    if (!name.startsWith(STATE_PREFIX) || !name.endsWith(".json")) continue;
+    const path = join(dir, name);
+    let state: RunState;
+    try {
+      state = readState(path);
+    } catch {
+      continue;
+    }
+    if (state.dbUrl !== stack.dbUrl) continue;
+    if (state.pid === process.pid) {
+      await cleanupStateFile(path);
+      continue;
+    }
+    if (pidAlive(state.pid)) continue;
+    await cleanupStateFile(path);
   }
 }
 
@@ -144,7 +398,24 @@ async function openFinance(page: Page) {
   await expect(page.getByRole("heading", { name: /finances/i })).toBeVisible();
 }
 
-const ADMIN_STATE = join(tmpdir(), "portal-finance-admin.json");
+test.beforeAll(async () => {
+  await requireStack();
+  const stack = localStack();
+  requireLocalhost(stack);
+  await cleanupStaleStateFiles(stack);
+  const state = emptyState(stack.dbUrl);
+  await withHarness(async (h) => {
+    await pinExisting(h, state);
+  });
+  writeState(state);
+  if (process.env.FINANCE_E2E_FAIL_SETUP === "1") {
+    process.exit(1);
+  }
+});
+
+test.afterAll(async () => {
+  await cleanupStateFile(STATE_PATH);
+});
 
 test.beforeEach(async () => {
   await requireStack();
@@ -203,16 +474,6 @@ test.describe("org admin finance", () => {
     const row = page.locator(".finance-table tbody tr").first();
     await expect(row).toBeVisible();
     const player = (await row.locator(".finance-name").textContent())?.trim() ?? "";
-    await row.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByRole("button", { name: "Mark as paid" }).click();
-    await page.getByLabel("Cash").check();
-    const note = `Cash at the field ${Date.now()}`;
-    await page.getByLabel("Note (optional)").fill(note);
-    await page.getByRole("button", { name: "Mark paid" }).click();
-    await expect(page.getByText(note)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Undo mark paid" })).toBeVisible();
-
     const list = (await request
       .get(`${API_BASE}/v1/admin/orgs/${club?.id}/seasons/${seasonId}/payments`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -224,10 +485,22 @@ test.describe("org admin finance", () => {
       (item) => `${item.child.firstName} ${item.child.lastName}` === player,
     );
     expect(marked).toBeTruthy();
+    await row.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Mark as paid" }).click();
+    await page.getByLabel("Cash").check();
+    const note = `Cash at the field ${Date.now()}`;
+    await page.getByLabel("Note (optional)").fill(note);
+    await page.getByRole("button", { name: "Mark paid" }).click();
+    await expect(page.getByRole("button", { name: "Undo mark paid" })).toBeVisible();
+    const createdMarks = marked ? await recordNewMarks(marked.registrationId) : [];
+    expect(createdMarks.length).toBeGreaterThan(0);
+    await expect(page.getByText(note)).toBeVisible();
 
     await page.getByRole("button", { name: "Undo mark paid" }).click();
     await page.getByRole("button", { name: "Undo mark paid" }).last().click();
     await expect(page.getByRole("button", { name: "Mark as paid" })).toBeVisible();
+    await recordUndo(createdMarks);
 
     if (marked && seasonId && club) {
       const detail = await request.get(
@@ -240,6 +513,7 @@ test.describe("org admin finance", () => {
           `${API_BASE}/v1/admin/orgs/${club.id}/seasons/${seasonId}/payments/${marked.registrationId}/undo-mark`,
           { headers: { Authorization: `Bearer ${token}` }, data: {} },
         );
+        await recordUndo(createdMarks);
       }
     }
   });
@@ -322,6 +596,7 @@ test("a Coach opening finance sees no access and no payment data", async ({
   // Missing permission is hidden as 404, not 403 (apps/api/src/db/queries/authz.ts).
   expect(mark.status()).toBe(404);
   expect(undo.status()).toBe(404);
+  if (registrationId) await recordNewMarks(registrationId);
 });
 
 test("an admin of club A who opens club B finance never loads club B payments", async ({
