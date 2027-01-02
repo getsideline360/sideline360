@@ -1,13 +1,16 @@
 "use client";
 
-import type {
-  Division,
-  SeasonDetail,
-  SeasonFees,
-  SeasonQuestions,
-  SeasonWaivers,
+import {
+  type Division,
+  FEE_MAX_CENTS,
+  FEE_MIN_CENTS,
+  type SeasonDetail,
+  type SeasonFees,
+  type SeasonQuestions,
+  type SeasonWaivers,
 } from "@sm/contracts";
 import {
+  CHILD_SIGNS_AT_FIRST,
   DIVISION_BASES,
   type DivisionBasis,
   EQUIPMENT_MAX_CENTS,
@@ -36,6 +39,7 @@ import {
   seasonUpdateBody,
   waiverSetBody,
 } from "@/lib/registration-setup";
+import { uploadWaiverPdf, WAIVER_UPLOAD_ENABLED } from "@/lib/waiver-upload";
 import { Drawer } from "@/ui/Drawer";
 import { AdminPageHead } from "@/ui/PageHead";
 import { EmptyState, ErrorState } from "@/ui/States";
@@ -114,6 +118,14 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
         <ErrorState
           title="Registrations are managed by admins"
           detail="Only Org Admins for this club can open this page."
+        />
+      );
+    }
+    if (mapped.kind === "not-found") {
+      return (
+        <ErrorState
+          title="Registration not found"
+          detail="This season is not in this club, or it is no longer available."
         />
       );
     }
@@ -249,15 +261,43 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
   );
 }
 
+function dollarsFromCents(cents: number): string {
+  const dollars = cents / 100;
+  return cents % 100 === 0
+    ? `$${dollars.toLocaleString("en-US")}`
+    : `$${dollars.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function feeRangeMessage(): string {
+  return `Enter an amount from ${dollarsFromCents(FEE_MIN_CENTS)} to ${dollarsFromCents(FEE_MAX_CENTS)}, or leave the field empty for no fee.`;
+}
+
 function ConflictBanner({ failure, onDismiss }: { failure: SetupFailure; onDismiss: () => void }) {
-  const text =
-    failure.kind === "conflict"
-      ? `Someone else saved this first${failure.changedBy ? ` (${failure.changedBy})` : ""}. The latest values are loaded. Review and save again.`
-      : failure.kind === "validation"
-        ? "Check the fields marked below and try again."
-        : failure.kind === "denied"
-          ? "You cannot change this club."
-          : "The save failed. Try again.";
+  let text: string;
+  switch (failure.kind) {
+    case "conflict":
+      text = `Someone else saved this first${failure.changedBy ? ` (${failure.changedBy})` : ""}. The latest values are loaded. Review and save again.`;
+      break;
+    case "validation":
+      text = "Check the fields marked below and try again.";
+      break;
+    case "denied":
+      text = "You cannot change this club.";
+      break;
+    case "not-found":
+      text = "This season is not in this club, or it is no longer available.";
+      break;
+    case "sign-in":
+      text = "Sign in again to save.";
+      break;
+    case "error":
+      text = "The save failed. Try again.";
+      break;
+    default: {
+      const exhaustive: never = failure;
+      text = exhaustive;
+    }
+  }
   return (
     <div className="regbanner" role="alert">
       <p>{text}</p>
@@ -495,7 +535,7 @@ function StepOne({
         </label>
         {feeInvalid ? (
           <p className="regerror" role="alert">
-            Enter an amount from $1 to $2,000, or leave the field empty for no fee.
+            {feeRangeMessage()}
           </p>
         ) : null}
         {fees.can.setFee ? (
@@ -505,7 +545,11 @@ function StepOne({
             disabled={saveFee.isPending}
             onClick={() => {
               const parsed = feeAmountFromInput(feeText);
-              if (!parsed.ok) {
+              if (
+                !parsed.ok ||
+                (parsed.cents !== null &&
+                  (parsed.cents < FEE_MIN_CENTS || parsed.cents > FEE_MAX_CENTS))
+              ) {
                 setFeeInvalid(true);
                 return;
               }
@@ -587,8 +631,9 @@ function StepTwo({
         <span className="regstepnum">1</span> Waivers
       </h2>
       <p className="regmeta">
-        Families type a name at sign-up. Uploading a PDF from the browser is not available. If a PDF
-        is already assigned, you can change who signs and the equipment amount.
+        {WAIVER_UPLOAD_ENABLED
+          ? "Upload one PDF per kind, then assign it. Families type a name at sign-up."
+          : "Families type a name at sign-up. Uploading a PDF from the browser is not available. If a PDF is already assigned, you can change who signs and the equipment amount."}
       </p>
       <ul className="regwaivers">
         {WAIVER_KINDS.map((kind) => {
@@ -617,12 +662,12 @@ function StepTwo({
                     View
                   </button>
                 ) : null}
-                {canEdit && current ? (
+                {canEdit && (WAIVER_UPLOAD_ENABLED || current) ? (
                   <button type="button" className="btn btn-ghost" onClick={() => onAssign(kind)}>
-                    Edit
+                    {WAIVER_UPLOAD_ENABLED ? (current ? "Replace" : "Upload") : "Edit"}
                   </button>
                 ) : null}
-                {canEdit && !current ? (
+                {canEdit && !current && !WAIVER_UPLOAD_ENABLED ? (
                   <span className="regsub">PDF upload unavailable</span>
                 ) : null}
                 {canEdit && current ? (
@@ -819,14 +864,22 @@ function WaiverDrawer({
   onSaved: () => Promise<void>;
   onFail: (error: unknown) => void;
 }) {
-  const [childSigns, setChildSigns] = useState(current?.childSigns ?? false);
+  const [file, setFile] = useState<File | null>(null);
+  const [childSigns, setChildSigns] = useState(
+    current?.childSigns ?? (kind ? CHILD_SIGNS_AT_FIRST.has(kind) : false),
+  );
   const [amount, setAmount] = useState(feeInputFromCents(current?.amountCents ?? null));
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const canAssign = Boolean(current) || WAIVER_UPLOAD_ENABLED;
 
   const save = useMutation({
     mutationFn: async () => {
       if (!kind) throw new Error("kind");
-      const fileId = current?.fileId ?? null;
+      let fileId = current?.fileId ?? null;
+      if (file) {
+        const uploaded = await uploadWaiverPdf(orgId, file.name, await file.arrayBuffer());
+        fileId = uploaded.fileId;
+      }
       if (!fileId) throw new Error("file");
       let amountCents: number | null = null;
       if (kind === "equipment") {
@@ -858,7 +911,9 @@ function WaiverDrawer({
     onError: (error) => {
       if (error instanceof Error && error.message === "file") {
         setFieldError(
-          "This kind has no PDF assigned. Uploading a PDF from the browser is not available.",
+          WAIVER_UPLOAD_ENABLED
+            ? "Choose a PDF to upload."
+            : "This kind has no PDF assigned. Uploading a PDF from the browser is not available.",
         );
         return;
       }
@@ -876,13 +931,15 @@ function WaiverDrawer({
       kicker="Waivers"
       title={kind ? PAPER[kind] : "Waiver"}
       sub={
-        current
-          ? `Assigned PDF: ${current.name}. Uploading a replacement from the browser is not available.`
-          : "Uploading a PDF from the browser is not available."
+        WAIVER_UPLOAD_ENABLED
+          ? "Upload a PDF, then assign it to this kind."
+          : current
+            ? `Assigned PDF: ${current.name}. Uploading a replacement from the browser is not available.`
+            : "Uploading a PDF from the browser is not available."
       }
       onClose={onClose}
       footer={
-        current ? (
+        canAssign ? (
           <button
             type="button"
             className="btn btn-blue"
@@ -897,7 +954,17 @@ function WaiverDrawer({
         ) : null
       }
     >
-      {current ? (
+      {WAIVER_UPLOAD_ENABLED ? (
+        <label className="regfield">
+          PDF
+          <input
+            className="input"
+            type="file"
+            accept="application/pdf"
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          />
+        </label>
+      ) : current ? (
         <p className="regmeta">
           The assigned PDF stays the same. You can change the settings below.
         </p>
@@ -911,7 +978,7 @@ function WaiverDrawer({
         <input
           type="checkbox"
           checked={childSigns}
-          disabled={!current}
+          disabled={!canAssign}
           onChange={(event) => setChildSigns(event.target.checked)}
         />
         Child signs this waiver
@@ -922,7 +989,7 @@ function WaiverDrawer({
           <input
             className="input"
             value={amount}
-            disabled={!current}
+            disabled={!canAssign}
             onChange={(event) => setAmount(event.target.value)}
           />
         </label>

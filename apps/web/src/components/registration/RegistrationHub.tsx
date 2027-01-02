@@ -79,7 +79,9 @@ export function RegistrationHub({
     details.some((item) => item.isPending) ||
     currentDetails.some((item) => item.isPending);
   const loadError = archived.error ?? details.find((item) => item.error)?.error ?? null;
-  const denied = loadError ? mapSetupFailure(loadError).kind === "denied" : false;
+  const loadFailure = loadError ? mapSetupFailure(loadError) : null;
+  const denied = loadFailure?.kind === "denied";
+  const missing = loadFailure?.kind === "not-found";
 
   const counts = {
     active: seasons.filter(
@@ -96,6 +98,15 @@ export function RegistrationHub({
       <ErrorState
         title="Registrations are managed by admins"
         detail="Only Org Admins for this club can open this page."
+      />
+    );
+  }
+
+  if (missing) {
+    return (
+      <ErrorState
+        title="Registration not found"
+        detail="This season is not in this club, or it is no longer available."
       />
     );
   }
@@ -208,8 +219,8 @@ export function RegistrationHub({
                 <th>Registration</th>
                 <th>Status</th>
                 <th>Divisions</th>
-                <th>Sign-ups</th>
-                <th>Fee</th>
+                <th className="regnowrap">Sign-ups</th>
+                <th className="regnowrap">Fee</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -231,16 +242,16 @@ export function RegistrationHub({
                         {shortDate(row.card.endDate)}
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={`regstatus ${status.key}`}>{status.label}</span>
                     </td>
-                    <td>{row.card.divisionCount}</td>
-                    <td>
+                    <td data-label="Divisions">{row.card.divisionCount}</td>
+                    <td className="regnowrap" data-label="Sign-ups">
                       {row.detail?.registration
                         ? `${row.detail.registration.registeredCount} sign-ups`
                         : "—"}
                     </td>
-                    <td>
+                    <td className="regnowrap" data-label="Fee">
                       <FeeCell orgId={orgId} seasonId={row.card.id} />
                     </td>
                     <td className="regactions">

@@ -166,4 +166,8 @@ describe("API error mapping", () => {
     expect(mapSetupFailure(new ApiError(404, "not_found"))).toEqual({ kind: "denied" });
     expect(mapSetupFailure(new ApiError(403, "not_admin"))).toEqual({ kind: "denied" });
   });
+
+  it("maps 410 gone as not found", () => {
+    expect(mapSetupFailure(new ApiError(410, "gone"))).toEqual({ kind: "not-found" });
+  });
 });
