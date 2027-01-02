@@ -60,8 +60,8 @@ export function ChatClubHeader({
             }
           : undefined
       }
-      onAccount={() => openInHome(router, "/(tabs)/home/account")}
-      onActivity={() => openInHome(router, "/(tabs)/home/activity")}
+      onAccount={() => openInHome(router, "/(tabs)/home/account", "chat")}
+      onActivity={() => openInHome(router, "/(tabs)/home/activity", "chat")}
     />
   );
 }

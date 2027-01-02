@@ -10,7 +10,11 @@ export const BACK_ACTIONS = new Set(["GO_BACK", "POP"]);
 /** Where Back goes, and its header button, per origin. Home's says "Back", as everywhere (016). */
 const BACK_TO: Record<
   Origin,
-  { href: "/(tabs)/home/activity" | "/(tabs)/home"; label: string; testID: string }
+  {
+    href: "/(tabs)/home/activity" | "/(tabs)/home" | "/(tabs)/kids" | "/(tabs)/chat";
+    label: string;
+    testID: string;
+  }
 > = {
   activity: {
     href: "/(tabs)/home/activity",
@@ -18,6 +22,9 @@ const BACK_TO: Record<
     testID: "back-to-activity",
   },
   home: { href: "/(tabs)/home", label: "Back", testID: "back-to-home-origin" },
+  // 234: a Home-tab page (Account, Activity) opened from Family or Chat. Their first pages are where it was opened, so switching tabs is enough.
+  family: { href: "/(tabs)/kids", label: "Back", testID: "back-to-home" },
+  chat: { href: "/(tabs)/chat", label: "Back", testID: "back-to-home" },
 };
 
 /**

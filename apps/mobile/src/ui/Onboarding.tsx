@@ -1,7 +1,7 @@
 import { onboarding } from "@sm/theme";
 import { StatusBar } from "expo-status-bar";
 import type { ComponentProps, ReactNode } from "react";
-import { Image, Platform, TextInput, View } from "react-native";
+import { Image, Platform, TextInput, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -320,6 +320,13 @@ export function LegalLinks({
   onOpen: (doc: LegalDocId) => void;
 }) {
   const t = useTheme();
+  // 234: each link keeps its 44 pt target, with its words in the middle of it (they sat at its top, above the words beside them), and
+  // gives the extra height back, so a wrapped line sits a text line under the one before.
+  const middle = { minHeight: t.size.minTapTarget, justifyContent: "center" as const };
+  // Larger text: the line grows with the text size, so less is given back, and nothing once a line is as tall as the target.
+  const { fontScale } = useWindowDimensions();
+  const line = t.type.caption.lineHeight * Math.min(fontScale, MAX_FONT_SCALE);
+  const tight = { marginVertical: Math.min(0, (line - t.size.minTapTarget) / 2) };
   return (
     <View
       style={{
@@ -334,29 +341,37 @@ export function LegalLinks({
           {prefix}
         </Text>
       ) : null}
-      <Tappable
-        label="Terms of Service"
-        role="link"
-        testID="legal-terms"
-        onPress={() => onOpen("terms")}
-      >
-        <Text variant="caption" tone="accent" underline>
-          Terms of Service
-        </Text>
-      </Tappable>
+      <View style={tight}>
+        <Tappable
+          label="Terms of Service"
+          role="link"
+          testID="legal-terms"
+          onPress={() => onOpen("terms")}
+        >
+          <View style={middle}>
+            <Text variant="caption" tone="accent" underline>
+              Terms of Service
+            </Text>
+          </View>
+        </Tappable>
+      </View>
       <Text variant="caption" tone="muted">
         {" and "}
       </Text>
-      <Tappable
-        label="Privacy Policy"
-        role="link"
-        testID="legal-privacy"
-        onPress={() => onOpen("privacy")}
-      >
-        <Text variant="caption" tone="accent" underline>
-          Privacy Policy
-        </Text>
-      </Tappable>
+      <View style={tight}>
+        <Tappable
+          label="Privacy Policy"
+          role="link"
+          testID="legal-privacy"
+          onPress={() => onOpen("privacy")}
+        >
+          <View style={middle}>
+            <Text variant="caption" tone="accent" underline>
+              Privacy Policy
+            </Text>
+          </View>
+        </Tappable>
+      </View>
       {suffix ? (
         <Text variant="caption" tone="muted">
           {suffix}

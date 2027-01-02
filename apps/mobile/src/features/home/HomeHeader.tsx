@@ -71,7 +71,7 @@ export function initialsOf(p: { firstName: string; lastName: string } | null | u
 }
 
 /**
- * Home's navy header (060), also on Chat's first page (118b) and Family (119b): the emblem, the heading (today's weekday, until Home receives the club's name), the Admin
+ * Home's navy header (060), also on Chat's first page (118b) and Family (119b): the emblem, the heading ("Sideline360", until Home receives the club's name), the Admin
  * chip for admins, a bell (spoken "Activity") and the adult's initials (spoken "Account"). Neither shows a count.
  */
 export function HomeHeader({
