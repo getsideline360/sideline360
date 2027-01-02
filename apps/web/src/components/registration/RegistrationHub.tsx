@@ -14,6 +14,7 @@ import { AdminPageHead } from "@/ui/PageHead";
 import { EmptyState, ErrorState } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { registrationStatus, shortDate, sportLabel } from "./labels";
+import { NotFoundCard } from "./NotFoundCard";
 
 type HubTab = "active" | "closed" | "archived";
 
@@ -103,12 +104,7 @@ export function RegistrationHub({
   }
 
   if (missing) {
-    return (
-      <ErrorState
-        title="Registration not found"
-        detail="This season is not in this club, or it is no longer available."
-      />
-    );
+    return <NotFoundCard />;
   }
 
   return (
@@ -150,6 +146,7 @@ export function RegistrationHub({
         </div>
         <label className="regsearch">
           <span className="sr-only">Search registrations</span>
+          <Icon name="search" size={16} />
           <input
             className="input"
             value={search}
@@ -194,13 +191,21 @@ export function RegistrationHub({
             detail={
               search
                 ? "Check the spelling, or clear the search."
-                : "Create a season to start registration setup."
+                : tab === "closed"
+                  ? "Registrations move here after their close date or when an admin closes them."
+                  : "Create a season to start registration setup."
             }
           />
           {search ? (
             <p className="regemptyact">
               <button type="button" className="btn btn-ghost" onClick={() => setSearch("")}>
                 Clear search
+              </button>
+            </p>
+          ) : tab === "closed" ? (
+            <p className="regemptyact">
+              <button type="button" className="btn btn-ghost" onClick={() => setTab("active")}>
+                Show active
               </button>
             </p>
           ) : canManage && tab === "active" ? (
@@ -229,7 +234,7 @@ export function RegistrationHub({
                 const status = registrationStatus(row.detail?.registration ?? null);
                 return (
                   <tr key={row.card.id}>
-                    <td>
+                    <td className="regnamecell">
                       <button
                         type="button"
                         className="regname"
@@ -237,21 +242,29 @@ export function RegistrationHub({
                       >
                         {row.card.name}
                       </button>
-                      <div className="regmeta">
+                      <div className="regmeta regnowrap">
                         {sportLabel(row.card.sport)} · {shortDate(row.card.startDate)} –{" "}
                         {shortDate(row.card.endDate)}
                       </div>
                     </td>
-                    <td data-label="Status">
+                    <td className="regstatuscell" data-label="Status">
                       <span className={`regstatus ${status.key}`}>{status.label}</span>
                     </td>
-                    <td data-label="Divisions">{row.card.divisionCount}</td>
-                    <td className="regnowrap" data-label="Sign-ups">
-                      {row.detail?.registration
-                        ? `${row.detail.registration.registeredCount} sign-ups`
-                        : "—"}
+                    <td className="regdivcell" data-label="Divisions">
+                      {row.card.divisionCount}
                     </td>
-                    <td className="regnowrap" data-label="Fee">
+                    <td className="regnowrap regcountcell" data-label="Sign-ups">
+                      <span className="regfiginline">
+                        {row.detail?.registration
+                          ? `${row.detail.registration.registeredCount} sign-ups`
+                          : "—"}
+                      </span>
+                      <span className="regfigstack">
+                        <strong>{row.detail?.registration?.registeredCount ?? "—"}</strong>
+                        <span>sign-ups</span>
+                      </span>
+                    </td>
+                    <td className="regnowrap regfeecell" data-label="Fee">
                       <FeeCell orgId={orgId} seasonId={row.card.id} />
                     </td>
                     <td className="regactions">
@@ -331,9 +344,20 @@ function FeeCell({ orgId, seasonId }: { orgId: string; seasonId: string }) {
     queryFn: () => registrationApi.fees(orgId, seasonId),
   });
   if (fees.isPending) return <span className="regmeta">…</span>;
-  if (!fees.data?.fee) return <span className="regmeta">No fee</span>;
-  const cents = fees.data.fee.amountCents;
-  return <span>{cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`}</span>;
+  const label = !fees.data?.fee
+    ? "No fee"
+    : fees.data.fee.amountCents % 100 === 0
+      ? `$${fees.data.fee.amountCents / 100}`
+      : `$${(fees.data.fee.amountCents / 100).toFixed(2)}`;
+  return (
+    <>
+      <span className="regfiginline">{label}</span>
+      <span className="regfigstack">
+        <strong>{label}</strong>
+        <span>fee</span>
+      </span>
+    </>
+  );
 }
 
 function DetailDrawer({

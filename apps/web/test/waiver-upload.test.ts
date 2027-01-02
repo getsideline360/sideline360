@@ -13,12 +13,24 @@ describe("waiver upload flag", () => {
     uploadWaiver.mockReset();
   });
 
-  it("keeps browser PDF upload disabled", async () => {
+  it("follows WAIVER_UPLOAD_ENABLED and uses only the existing upload route", async () => {
     const { WAIVER_UPLOAD_ENABLED, uploadWaiverPdf } = await import("../src/lib/waiver-upload");
+    const orgId = "11111111-1111-4111-8111-111111111111";
+    const bytes = new ArrayBuffer(8);
+
+    if (WAIVER_UPLOAD_ENABLED) {
+      uploadWaiver.mockResolvedValue({ fileId: "22222222-2222-4222-8222-222222222222" });
+      await expect(uploadWaiverPdf(orgId, "concussion.pdf", bytes)).resolves.toEqual({
+        fileId: "22222222-2222-4222-8222-222222222222",
+      });
+      expect(uploadWaiver).toHaveBeenCalledWith(orgId, "concussion.pdf", bytes);
+      return;
+    }
+
     expect(WAIVER_UPLOAD_ENABLED).toBe(false);
-    await expect(
-      uploadWaiverPdf("11111111-1111-4111-8111-111111111111", "concussion.pdf", new ArrayBuffer(8)),
-    ).rejects.toThrow("waiver-upload-disabled");
+    await expect(uploadWaiverPdf(orgId, "concussion.pdf", bytes)).rejects.toThrow(
+      "waiver-upload-disabled",
+    );
     expect(uploadWaiver).not.toHaveBeenCalled();
   });
 });
