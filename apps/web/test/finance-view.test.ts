@@ -108,10 +108,14 @@ describe("finance filter and search", () => {
 });
 
 describe("finance error mapping", () => {
-  it("maps 404, conflict and network", () => {
-    expect(mapFinanceFailure(new ApiError(404, "not_found"))).toBe("missing");
+  it("maps 403 and 404 separately", () => {
+    expect(mapFinanceFailure(new ApiError(403, "not_admin"))).toBe("denied");
+    expect(mapFinanceFailure(new ApiError(404, "not_found"), "detail")).toBe("missing");
+    expect(mapFinanceFailure(new ApiError(404, "not_found"), "list")).toBe("denied");
     expect(mapFinanceFailure(new ApiError(409, "edit_conflict"))).toBe("conflict");
     expect(mapFinanceFailure(new NetworkError())).toBe("network");
+    expect(failureCopy("denied").title).not.toMatch(/not found/i);
+    expect(failureCopy("missing").title).toMatch(/not found/i);
     expect(failureCopy("network").title).toMatch(/finances/i);
   });
 });
@@ -123,7 +127,7 @@ describe("finance history mapping", () => {
     );
   });
 
-  it("reads method, date and amount from the newest history item", () => {
+  it("reads method, date and amount from the original payment", () => {
     const facts = latestPaymentFacts({
       registrationId: paid.registrationId,
       seasonName: "Fall 2027",
@@ -139,30 +143,77 @@ describe("finance history mapping", () => {
     expect(facts.method).toBe("Card");
     expect(facts.amountLabel).toBe(displayCents(15000));
   });
+
+  it("keeps the original method on a refunded payment", () => {
+    const facts = latestPaymentFacts({
+      registrationId: refunded.registrationId,
+      seasonName: "Fall 2027",
+      child: refunded.child,
+      divisionName: refunded.divisionName,
+      registrationStatus: "withdrawn",
+      feeCents: 15000,
+      status: "refunded",
+      paidTwice: false,
+      history: [
+        { kind: "refund", amountCents: 15000, on: "2027-07-20" },
+        { kind: "card", amountCents: 15000, on: "2027-06-03" },
+      ],
+      can: { markPaid: false, undoMark: false },
+    });
+    expect(facts.method).toBe("Card");
+    expect(facts.method).not.toBe("Refund");
+  });
+
+  it("does not treat an undone mark as the payment method", () => {
+    const facts = latestPaymentFacts({
+      registrationId: unpaid.registrationId,
+      seasonName: "Fall 2027",
+      child: unpaid.child,
+      divisionName: unpaid.divisionName,
+      registrationStatus: "active",
+      feeCents: 15000,
+      status: "unpaid",
+      paidTwice: false,
+      history: [
+        {
+          kind: "mark",
+          method: "cash",
+          note: "Cash at the field",
+          by: "Sarah Jenkins",
+          on: "2027-01-01",
+          undone: { by: "Sarah Jenkins", on: "2027-01-01" },
+        },
+      ],
+      can: { markPaid: true, undoMark: false },
+    });
+    expect(facts.method).toBeNull();
+  });
 });
 
 describe("finance client guardrails", () => {
   const dir = join(import.meta.dirname, "../src/finance");
   const files = readdirSync(dir).filter((name) => name.endsWith(".ts") || name.endsWith(".tsx"));
 
-  it("does not call fetch or money-moving payment routes", () => {
+  it("does not call fetch or refund routes", () => {
     for (const name of files) {
       const text = readFileSync(join(dir, name), "utf8");
       expect(text, name).not.toMatch(/\bfetch\s*\(/);
-      expect(text, name).not.toMatch(/\/mark/);
-      expect(text, name).not.toMatch(/undo-mark/);
       expect(text, name).not.toMatch(/\/refund/);
     }
   });
 
-  it("renders no refund, charge, void, mark or undo controls", () => {
+  it("calls only the existing mark and undo-mark endpoints for writes", () => {
+    const api = readFileSync(join(dir, "finance-api.ts"), "utf8");
+    expect(api).toMatch(/\/mark/);
+    expect(api).toMatch(/undo-mark/);
+    expect(api).not.toMatch(/headers:\s*\{/);
+  });
+
+  it("renders no refund, charge or void controls", () => {
     const ui = ["FinancePage.tsx", "PaymentDrawer.tsx"]
       .map((name) => readFileSync(join(dir, name), "utf8"))
       .join("\n");
     expect(ui).not.toMatch(/Issue Refund/i);
-    expect(ui).not.toMatch(/Mark paid/i);
-    expect(ui).not.toMatch(/Mark as paid/i);
-    expect(ui).not.toMatch(/Undo mark/i);
     expect(ui).not.toMatch(/\bCharge\b/);
     expect(ui).not.toMatch(/\bVoid\b/);
     expect(ui).not.toMatch(/Download receipt/i);

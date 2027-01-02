@@ -188,24 +188,21 @@ export function paymentStatusLabel(status: RegistrationPayment["status"]): strin
   return feeStatusLabel(status);
 }
 
-/** Display fields from the newest history item. Amounts are formatted, never summed. */
+/** Display fields from the original payment, not a later refund. Amounts are formatted, never summed. */
 export function latestPaymentFacts(payment: RegistrationPayment): {
   method: string | null;
   dateLabel: string | null;
   amountLabel: string | null;
 } {
-  const item = payment.history[0];
+  const item = payment.history.find(
+    (entry): entry is Extract<PaymentHistoryItem, { kind: "card" | "mark" }> =>
+      entry.kind === "card" || (entry.kind === "mark" && entry.undone === null),
+  );
   if (!item) return { method: null, dateLabel: null, amountLabel: null };
   switch (item.kind) {
     case "card":
       return {
         method: "Card",
-        dateLabel: formatShortDate(item.on),
-        amountLabel: displayCents(item.amountCents),
-      };
-    case "refund":
-      return {
-        method: "Refund",
         dateLabel: formatShortDate(item.on),
         amountLabel: displayCents(item.amountCents),
       };
@@ -224,15 +221,25 @@ export function latestPaymentFacts(payment: RegistrationPayment): {
 
 export type FinanceFailure = "denied" | "missing" | "conflict" | "network" | "error";
 
-export function mapFinanceFailure(error: unknown): FinanceFailure {
+export function mapFinanceFailure(
+  error: unknown,
+  scope: "list" | "detail" = "detail",
+): FinanceFailure {
   if (error instanceof NetworkError) return "network";
-  if (isApiError(error, "not_found") || (isApiError(error) && error.status === 404))
-    return "missing";
   if (isApiError(error) && error.status === 403) return "denied";
+  if (isApiError(error, "not_found") || (isApiError(error) && error.status === 404)) {
+    return scope === "list" ? "denied" : "missing";
+  }
   if (isApiError(error, "edit_conflict") || (isApiError(error) && error.status === 409)) {
     return "conflict";
   }
   return "error";
+}
+
+export function actionErrorCopy(error: unknown): string {
+  if (isApiError(error)) return `API ${error.status} ${error.code}`;
+  if (error instanceof NetworkError) return "Check your connection and try again.";
+  return "The request failed. Try again.";
 }
 
 export function failureCopy(kind: FinanceFailure): { title: string; detail: string } {

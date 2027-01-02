@@ -3,10 +3,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Icon } from "@/ui/icons";
-import { EmptyState, ErrorState, StateFrame } from "@/ui/States";
-import { fetchRegistrationPayment, fetchSeasonPayments } from "./finance-api";
+import { FinanceState, FinanceTableSkeleton } from "./FinanceStates";
+import {
+  fetchRegistrationPayment,
+  fetchSeasonPayments,
+  markPayment,
+  undoMarkPayment,
+} from "./finance-api";
 import { PaymentDrawer } from "./PaymentDrawer";
 import {
+  actionErrorCopy,
   failureCopy,
   filterRows,
   mapFinanceFailure,
@@ -30,21 +36,26 @@ export function FinancePage({
   orgId,
   seasonId,
   seasonName,
+  orgAdmin,
 }: {
   orgId: string;
   seasonId: string | null;
   seasonName: string | null;
+  orgAdmin: boolean;
 }) {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const scope = `${orgId}:${seasonId ?? ""}`;
   const [seenScope, setSeenScope] = useState(scope);
   if (scope !== seenScope) {
     setSeenScope(scope);
     setPage(1);
     setOpenId(null);
+    setActionError(null);
   }
 
   const list = useQuery({
@@ -72,13 +83,47 @@ export function FinancePage({
     initials: playerInitials(row.child),
   }));
 
+  async function refreshAfterWrite() {
+    await Promise.all([list.refetch(), detail.refetch()]);
+  }
+
+  async function onMark(method: "cash" | "cheque", note: string | null) {
+    if (!seasonId || !openId || busy) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await markPayment(orgId, seasonId, openId, { method, note });
+      await refreshAfterWrite();
+    } catch (error) {
+      setActionError(actionErrorCopy(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onUndo() {
+    if (!seasonId || !openId || busy) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await undoMarkPayment(orgId, seasonId, openId);
+      await refreshAfterWrite();
+    } catch (error) {
+      setActionError(actionErrorCopy(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!seasonId) {
     return (
       <div className="finance">
         <p className="finance-sub">Season payments for this club. Admin only.</p>
-        <StateFrame>
-          <EmptyState title="No season selected" detail="Choose a season to see payments." />
-        </StateFrame>
+        <FinanceState
+          icon="search"
+          title="No season selected"
+          detail="Choose a season to see payments."
+        />
       </div>
     );
   }
@@ -87,25 +132,33 @@ export function FinancePage({
     return (
       <div className="finance">
         <p className="finance-sub">Season payments for this club. Admin only.</p>
-        <div className="card finance-skel" role="status" aria-live="polite">
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
+        <FinanceTableSkeleton />
       </div>
     );
   }
 
   if (list.error || !list.data) {
-    const copy = failureCopy(mapFinanceFailure(list.error));
+    const kind = mapFinanceFailure(list.error, "list");
+    const copy = failureCopy(kind);
     return (
       <div className="finance">
         <p className="finance-sub">Season payments for this club. Admin only.</p>
-        <StateFrame>
-          <ErrorState title={copy.title} detail={copy.detail} onRetry={() => void list.refetch()} />
-        </StateFrame>
+        <FinanceState
+          icon={kind === "denied" ? "lock" : "info"}
+          title={copy.title}
+          detail={copy.detail}
+          action={
+            kind === "denied" ? (
+              <a className="btn btn-ghost" href={`/orgs/${orgId}/overview`}>
+                Go to your overview
+              </a>
+            ) : (
+              <button type="button" className="btn btn-blue" onClick={() => void list.refetch()}>
+                Try again
+              </button>
+            )
+          }
+        />
       </div>
     );
   }
@@ -114,7 +167,9 @@ export function FinancePage({
   const seasonLabel = seasonName ?? list.data.season.name;
   const emptySeason = list.data.rows.length === 0;
   const emptyFilter = !emptySeason && filtered.length === 0;
-  const detailFailure = detail.error ? failureCopy(mapFinanceFailure(detail.error)) : null;
+  const detailKind = detail.error ? mapFinanceFailure(detail.error, "detail") : null;
+  const detailFailure = detailKind ? failureCopy(detailKind) : null;
+  const searchTerm = query.trim();
 
   return (
     <div className="finance">
@@ -173,28 +228,34 @@ export function FinancePage({
           </fieldset>
         </div>
         {emptySeason ? (
-          <EmptyState
+          <FinanceState
+            icon="search"
             title={`No transactions for ${seasonLabel} yet`}
             detail="Payments appear here after the first registration."
           />
         ) : null}
         {emptyFilter ? (
-          <div className="finance-empty">
-            <EmptyState
-              title="No transactions match this filter."
-              detail="Check the spelling or clear the filters."
-            />
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                setQuery("");
-                setStatus("all");
-              }}
-            >
-              Clear filters
-            </button>
-          </div>
+          <FinanceState
+            icon="search"
+            title={
+              searchTerm
+                ? `No transactions match "${searchTerm}"`
+                : "No transactions match this filter."
+            }
+            detail="Check the spelling or clear the filters."
+            action={
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setQuery("");
+                  setStatus("all");
+                }}
+              >
+                Clear filters
+              </button>
+            }
+          />
         ) : null}
         {!emptySeason && !emptyFilter ? (
           <>
@@ -204,9 +265,7 @@ export function FinancePage({
                   <th>Player</th>
                   <th>Status</th>
                   <th>Date</th>
-                  <th>
-                    <span className="sr-only">Open</span>
-                  </th>
+                  <th>Open</th>
                 </tr>
               </thead>
               <tbody>
@@ -214,10 +273,14 @@ export function FinancePage({
                   <tr
                     key={row.registrationId}
                     tabIndex={0}
-                    onClick={() => setOpenId(row.registrationId)}
+                    onClick={() => {
+                      setActionError(null);
+                      setOpenId(row.registrationId);
+                    }}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
+                        setActionError(null);
                         setOpenId(row.registrationId);
                       }
                     }}
@@ -275,12 +338,28 @@ export function FinancePage({
       </section>
       <PaymentDrawer
         open={openId !== null}
+        orgId={orgId}
+        orgAdmin={orgAdmin}
         payment={detail.data}
         loading={Boolean(openId) && detail.isPending}
+        errorKind={
+          detailKind === "denied" || detailKind === "missing"
+            ? detailKind
+            : detailKind
+              ? "error"
+              : null
+        }
         errorTitle={detailFailure?.title ?? null}
         errorDetail={detailFailure?.detail ?? null}
+        actionError={actionError}
+        busy={busy}
         onRetry={() => void detail.refetch()}
-        onClose={() => setOpenId(null)}
+        onClose={() => {
+          setOpenId(null);
+          setActionError(null);
+        }}
+        onMark={(method, note) => void onMark(method, note)}
+        onUndo={() => void onUndo()}
       />
     </div>
   );

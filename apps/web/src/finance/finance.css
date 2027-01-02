@@ -29,9 +29,9 @@
 }
 
 .finance-tab.on {
-  background: var(--color-brand-surface);
-  color: var(--color-on-brand-surface);
-  border-color: var(--color-brand-surface);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 .finance-summary {
@@ -257,17 +257,87 @@
   text-align: center;
 }
 
-.finance-skel {
+.finance-state {
   display: grid;
+  justify-items: center;
   gap: 8px;
-  padding: 16px;
 }
 
-.finance-skel span {
-  display: block;
-  height: 16px;
-  border-radius: 8px;
+.finance-state h2 {
+  margin: 0;
+}
+
+.finance-state p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.finance-stateicon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.finance-stateicon.warn {
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+.finance-skel {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.finance-skelrow {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 72px 88px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.finance-skelavatar,
+.finance-skelline,
+.finance-skelpill,
+.finance-skeldate {
+  display: block;
+  background: var(--color-bg);
+}
+
+.finance-skelavatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+}
+
+.finance-skelline {
+  height: 14px;
+  border-radius: 8px;
+}
+
+.finance-skelpill,
+.finance-skeldate {
+  height: 12px;
+  border-radius: 999px;
+}
+
+body:has(.finance) .psd .psd-eye.k {
+  color: var(--color-primary);
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .drawer-block {
@@ -294,6 +364,51 @@
   color: var(--color-text-secondary);
 }
 
+.drawer-row .val {
+  font-weight: 700;
+  text-align: right;
+}
+
+.finance-confirm {
+  padding: 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.finance-methods {
+  display: flex;
+  gap: 16px;
+  border: 0;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.finance-methods label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.finance-note {
+  display: grid;
+  gap: 6px;
+}
+
+.finance-note {
+  margin-bottom: 12px;
+}
+
+.finance-confirmactions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.finance-actionerror {
+  margin: 0 0 12px;
+  color: var(--color-danger);
+}
+
 .drawer-note {
   margin: 0 0 12px;
   padding: 10px 12px;
@@ -312,9 +427,7 @@
   }
 
   .finance-table th:nth-child(3),
-  .finance-table td:nth-child(3),
-  .finance-table th:nth-child(4),
-  .finance-table td:nth-child(4) {
+  .finance-table td:nth-child(3) {
     display: none;
   }
 }

@@ -80,7 +80,7 @@ async function mailFor(email: string): Promise<{ ID: string }[]> {
 }
 
 async function latestCode(email: string, previousId: string | null): Promise<string> {
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + 25_000;
   while (Date.now() < deadline) {
     const mine = await mailFor(email);
     const newest = mine[0]?.ID ?? null;
@@ -105,7 +105,15 @@ async function signIn(page: Page, email: string) {
   }
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: /email|code|send/i }).click();
-  const code = await latestCode(email, previousId);
+  let code: string;
+  try {
+    code = await latestCode(email, previousId);
+  } catch {
+    await new Promise((r) => setTimeout(r, 65_000));
+    const retryPrevious = (await mailFor(email))[0]?.ID ?? null;
+    await page.getByRole("button", { name: /email|code|send/i }).click();
+    code = await latestCode(email, retryPrevious);
+  }
   await page.getByLabel(/code/i).fill(code);
   await page.getByRole("button", { name: /sign in|continue|verify/i }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
@@ -167,11 +175,73 @@ test.describe("org admin finance", () => {
     await row.click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByRole("heading", { name: /payment history/i })).toBeVisible();
-    await expect(
-      page.getByRole("button", {
-        name: /issue refund|charge|void|mark paid|mark as paid|undo mark/i,
-      }),
-    ).toHaveCount(0);
+  });
+
+  test("an Org Admin marks an unpaid fee by cash with a note, then undoes the mark", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/");
+    await openFinance(page);
+    const token = await accessToken(page);
+    const orgs = (await request
+      .get(`${API_BASE}/v1/admin/orgs`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((r) => r.json())) as { orgs: { id: string; permissions: string[] }[] };
+    const club = orgs.orgs.find((org) => org.permissions.includes("staff.manage"));
+    expect(club).toBeTruthy();
+    const org = (await request
+      .get(`${API_BASE}/v1/admin/orgs/${club?.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((r) => r.json())) as { seasons: { items: { id: string }[] } };
+    const seasonId = org.seasons.items[0]?.id;
+    expect(seasonId).toBeTruthy();
+
+    await page.getByRole("button", { name: "Unpaid" }).click();
+    const row = page.locator(".finance-table tbody tr").first();
+    await expect(row).toBeVisible();
+    const player = (await row.locator(".finance-name").textContent())?.trim() ?? "";
+    await row.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Mark as paid" }).click();
+    await page.getByLabel("Cash").check();
+    const note = `Cash at the field ${Date.now()}`;
+    await page.getByLabel("Note (optional)").fill(note);
+    await page.getByRole("button", { name: "Mark paid" }).click();
+    await expect(page.getByText(note)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo mark paid" })).toBeVisible();
+
+    const list = (await request
+      .get(`${API_BASE}/v1/admin/orgs/${club?.id}/seasons/${seasonId}/payments`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((r) => r.json())) as {
+      rows: { registrationId: string; child: { firstName: string; lastName: string } }[];
+    };
+    const marked = list.rows.find(
+      (item) => `${item.child.firstName} ${item.child.lastName}` === player,
+    );
+    expect(marked).toBeTruthy();
+
+    await page.getByRole("button", { name: "Undo mark paid" }).click();
+    await page.getByRole("button", { name: "Undo mark paid" }).last().click();
+    await expect(page.getByRole("button", { name: "Mark as paid" })).toBeVisible();
+
+    if (marked && seasonId && club) {
+      const detail = await request.get(
+        `${API_BASE}/v1/admin/orgs/${club.id}/seasons/${seasonId}/payments/${marked.registrationId}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const body = (await detail.json()) as { status: string | null; can: { undoMark: boolean } };
+      if (body.can.undoMark) {
+        await request.post(
+          `${API_BASE}/v1/admin/orgs/${club.id}/seasons/${seasonId}/payments/${marked.registrationId}/undo-mark`,
+          { headers: { Authorization: `Bearer ${token}` }, data: {} },
+        );
+      }
+    }
   });
 
   test("finance screens show no refund or charge controls", async ({ page }) => {
@@ -179,7 +249,7 @@ test.describe("org admin finance", () => {
     await openFinance(page);
     await expect(
       page.getByRole("button", {
-        name: /issue refund|charge|void|mark paid|mark as paid|undo mark/i,
+        name: /issue refund|charge|void/i,
       }),
     ).toHaveCount(0);
     const row = page.locator(".finance-table tbody tr").first();
@@ -188,14 +258,18 @@ test.describe("org admin finance", () => {
       await expect(page.getByRole("dialog")).toBeVisible();
       await expect(
         page.getByRole("button", {
-          name: /issue refund|charge|void|mark paid|mark as paid|undo mark/i,
+          name: /issue refund|charge|void/i,
         }),
       ).toHaveCount(0);
     }
   });
 });
 
-test("a Coach opening finance sees no access and no payment data", async ({ page }) => {
+test("a Coach opening finance sees no access and no payment data", async ({
+  page,
+  browser,
+  request,
+}) => {
   const paymentCalls: string[] = [];
   page.on("request", (req) => {
     if (req.url().includes("/payments")) paymentCalls.push(req.url());
@@ -205,7 +279,49 @@ test("a Coach opening finance sees no access and no payment data", async ({ page
   await page.goto("/orgs/00000000-0000-4000-8000-000000000001/finance");
   await expect(page).toHaveURL(/\/denied|\/sign-in/);
   await expect(page.getByText(/paid|unpaid|refunded/i)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /mark as paid|undo mark paid/i })).toHaveCount(0);
   expect(paymentCalls).toEqual([]);
+
+  const coachToken = await accessToken(page);
+  const adminPage = await browser.newPage({ storageState: ADMIN_STATE });
+  await adminPage.goto("/");
+  const adminToken = await accessToken(adminPage);
+  const orgs = (await request
+    .get(`${API_BASE}/v1/admin/orgs`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    .then((r) => r.json())) as { orgs: { id: string; permissions: string[] }[] };
+  const club = orgs.orgs.find((org) => org.permissions.includes("staff.manage"));
+  expect(club).toBeTruthy();
+  const org = (await request
+    .get(`${API_BASE}/v1/admin/orgs/${club?.id}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    .then((r) => r.json())) as { seasons: { items: { id: string }[] } };
+  const seasonId = org.seasons.items[0]?.id;
+  const payments = (await request
+    .get(`${API_BASE}/v1/admin/orgs/${club?.id}/seasons/${seasonId}/payments`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    .then((r) => r.json())) as { rows: { registrationId: string }[] };
+  const registrationId = payments.rows[0]?.registrationId;
+  expect(registrationId).toBeTruthy();
+  await adminPage.close();
+
+  const mark = await request.post(
+    `${API_BASE}/v1/admin/orgs/${club?.id}/seasons/${seasonId}/payments/${registrationId}/mark`,
+    {
+      headers: { Authorization: `Bearer ${coachToken}` },
+      data: { method: "cash", note: null },
+    },
+  );
+  const undo = await request.post(
+    `${API_BASE}/v1/admin/orgs/${club?.id}/seasons/${seasonId}/payments/${registrationId}/undo-mark`,
+    { headers: { Authorization: `Bearer ${coachToken}` }, data: {} },
+  );
+  // Missing permission is hidden as 404, not 403 (apps/api/src/db/queries/authz.ts).
+  expect(mark.status()).toBe(404);
+  expect(undo.status()).toBe(404);
 });
 
 test("an admin of club A who opens club B finance never loads club B payments", async ({
@@ -250,6 +366,24 @@ test("an admin of club A who opens club B finance never loads club B payments", 
   await page.goto(`/orgs/${clubB?.id}/finance`);
   await expect(page).toHaveURL(/\/denied/);
   await expect(page.getByText(clubB?.name ?? "missing-club")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /mark as paid|undo mark paid/i })).toHaveCount(0);
   expect(clubBCalls.filter((url) => url.includes("/payments"))).toEqual([]);
+
+  const targetSeason = "00000000-0000-4000-8000-000000000002";
+  const targetReg = "00000000-0000-4000-8000-000000000003";
+  const mark = await request.post(
+    `${API_BASE}/v1/admin/orgs/${clubB?.id}/seasons/${targetSeason}/payments/${targetReg}/mark`,
+    {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: { method: "cash", note: null },
+    },
+  );
+  const undo = await request.post(
+    `${API_BASE}/v1/admin/orgs/${clubB?.id}/seasons/${targetSeason}/payments/${targetReg}/undo-mark`,
+    { headers: { Authorization: `Bearer ${adminToken}` }, data: {} },
+  );
+  // Missing permission is hidden as 404, not 403 (apps/api/src/db/queries/authz.ts).
+  expect(mark.status()).toBe(404);
+  expect(undo.status()).toBe(404);
   await page.close();
 });
