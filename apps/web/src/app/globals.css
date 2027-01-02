@@ -1099,17 +1099,20 @@ a {
 }
 
 .regtabs {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--color-bg);
 }
 
 .regtab {
-  min-height: 36px;
-  border: 1px solid var(--color-border-control);
+  min-height: 32px;
+  border: 0;
   border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text-primary);
+  background: transparent;
+  color: var(--color-text-secondary);
   padding: 0 14px;
   font: inherit;
   font-size: var(--type-body-sm-font-size);
@@ -1120,11 +1123,25 @@ a {
 .regtab.on {
   background: var(--color-brand-surface);
   color: var(--color-on-brand-surface);
-  border-color: var(--color-brand-surface);
 }
 
 .regsearch {
+  position: relative;
+  display: flex;
+  align-items: center;
   min-width: min(280px, 100%);
+}
+
+.regsearch svg {
+  position: absolute;
+  left: 12px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.regsearch .input {
+  width: 100%;
+  padding-left: 36px;
 }
 
 .regcard,
@@ -1234,8 +1251,14 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--type-caption-font-size);
-  font-weight: 700;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
 }
 
 .regstatus::before {
@@ -1246,12 +1269,75 @@ a {
   background: var(--color-text-muted);
 }
 
+.regstatus.live {
+  background: var(--color-success-subtle);
+  color: var(--color-success);
+}
+
 .regstatus.live::before {
+  background: var(--color-success);
+}
+
+.regstatus.draft {
+  background: var(--color-primary-subtle);
+  color: var(--color-text-primary);
+}
+
+.regstatus.draft::before {
   background: var(--color-primary);
 }
 
 .regstatus.closed::before {
   background: var(--color-text-muted);
+}
+
+.regfigstack {
+  display: none;
+}
+
+.regswitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--type-body-sm-font-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.regswitch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.regswitchtrack {
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--color-toggle-off);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+}
+
+.regswitch.on .regswitchtrack {
+  background: var(--color-toggle-on);
+  justify-content: flex-end;
+}
+
+.regswitchthumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-toggle-off-thumb);
+}
+
+.regswitch.on .regswitchthumb {
+  background: var(--color-toggle-on-thumb);
 }
 
 .regactions {
@@ -1471,43 +1557,99 @@ a {
   font-weight: 600;
 }
 
+@media (max-width: 1024px) {
+  .regmeta.regnowrap {
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 768px) {
+  .regsearch {
+    width: 100%;
+  }
+
   .regtable thead {
     display: none;
   }
 
   .regtable,
-  .regtable tbody,
-  .regtable tr,
-  .regtable td {
+  .regtable tbody {
     display: block;
     width: 100%;
   }
 
   .regtable tr {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--color-border-subtle);
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    grid-template-areas:
+      "name name status"
+      "count fee actions";
+    gap: 8px 12px;
+    margin: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 14px;
+    background: var(--color-surface);
   }
 
   .regtable td {
-    padding: 4px 0;
+    display: block;
+    width: auto;
+    padding: 0;
     border: 0;
   }
 
-  .regtable td[data-label]::before {
-    content: attr(data-label);
-    display: block;
+  .regnamecell {
+    grid-area: name;
+  }
+
+  .regstatuscell {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .regtable td.regdivcell {
+    display: none;
+  }
+
+  .regnamecell .regmeta {
+    white-space: nowrap;
+  }
+
+  .regcountcell {
+    grid-area: count;
+  }
+
+  .regfeecell {
+    grid-area: fee;
+  }
+
+  .regfiginline {
+    display: none;
+  }
+
+  .regfigstack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .regfigstack strong {
+    font-size: 20px;
+    line-height: 24px;
+  }
+
+  .regfigstack span {
     color: var(--color-text-muted);
     font-size: var(--type-caption-font-size);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
   }
 
   .regtable td.regactions {
+    grid-area: actions;
     display: flex;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: flex-end;
+    align-self: end;
     gap: 8px;
   }
 

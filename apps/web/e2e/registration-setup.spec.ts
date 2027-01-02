@@ -1,7 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { Harness, type StackEnv } from "../../../e2e/runner/harness.ts";
+
+const WAIVER_UPLOAD_ENABLED = readFileSync(
+  new URL("../src/lib/waiver-upload.ts", import.meta.url),
+  "utf8",
+).includes("export const WAIVER_UPLOAD_ENABLED = true");
 
 const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
 const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "marcus.reyes@example.com";
@@ -9,7 +15,33 @@ const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "carla.mendez@exampl
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url.replace(/^postgres(ql)?:/, "http:")).hostname;
+  } catch {
+    return null;
+  }
+}
+
+function isLoopback(url: string): boolean {
+  const host = hostOf(url);
+  return host === "127.0.0.1" || host === "localhost";
+}
+
 async function requireStack() {
+  if (!isLoopback(API_BASE)) {
+    test.skip(true, "registration setup e2e runs only when API_BASE is 127.0.0.1 or localhost");
+  }
+  let stack: StackEnv;
+  try {
+    stack = localStack();
+  } catch {
+    test.skip(true, "local API and Mailpit must be running");
+    return;
+  }
+  if (!isLoopback(stack.dbUrl)) {
+    test.skip(true, "registration setup e2e runs only when the DB host is 127.0.0.1 or localhost");
+  }
   try {
     const health = await fetch(`${API_BASE}/healthz`);
     const mail = await fetch(`${MAILPIT}/api/v1/messages?limit=1`);
@@ -116,23 +148,37 @@ function localStack(): StackEnv {
   };
 }
 
+type ClubBFixture = {
+  seasonId: string;
+  adminEmail: string;
+};
+
+let clubBFixture: ClubBFixture | null = null;
+let clubBOrgId: string | null = null;
+
 async function clubBSeasonId(clubBId: string): Promise<string> {
   const stack = localStack();
   const harness = new Harness(stack, API_BASE, stack.dbUrl);
   try {
-    const existing = await harness.sql<{ id: string }>(
-      "select id from app.season where organization_id = $1 order by start_date desc limit 1",
+    const admins = await harness.sql<{ email: string }>(
+      `select u.email
+         from app.membership m
+         join auth.users u on u.id = m.adult_id
+        where m.organization_id = $1 and m.status = 'active' and m.role = 'org_admin'`,
       [clubBId],
     );
-    if (existing[0]?.id) return existing[0].id;
-    const admin = await harness.firstAdmin(clubBId, "blair.nguyen@example.test", {
-      first: "Blair",
-      last: "Nguyen",
-    });
+    const leftover = admins.find((row) => row.email.toLowerCase().endsWith("@example.test"));
+    if (admins.length > 0 && !leftover) {
+      throw new Error("club B already has a non-test admin");
+    }
+    const adminEmail = leftover?.email ?? `club-b-${randomUUID()}@example.test`;
+    const admin = leftover
+      ? await harness.existing(adminEmail, { first: "Blair", last: "Nguyen" })
+      : await harness.firstAdmin(clubBId, adminEmail, { first: "Blair", last: "Nguyen" });
     const seasonId = randomUUID();
     const created = await admin.post(`/v1/admin/orgs/${clubBId}/seasons`, {
       id: seasonId,
-      name: "Club B season",
+      name: `Club B season ${seasonId.slice(0, 8)}`,
       sport: "tackle_football",
       startDate: "2027-08-03",
       endDate: "2027-11-14",
@@ -143,8 +189,27 @@ async function clubBSeasonId(clubBId: string): Promise<string> {
     if (created.status !== 201 && created.status !== 200) {
       throw new Error(`club B season create answered ${created.status}`);
     }
+    clubBOrgId = clubBId;
+    clubBFixture = { seasonId, adminEmail };
     return seasonId;
   } finally {
+    await harness.close();
+  }
+}
+
+async function cleanupClubB(): Promise<void> {
+  if (!clubBFixture || !clubBOrgId) return;
+  const stack = localStack();
+  const harness = new Harness(stack, API_BASE, stack.dbUrl);
+  try {
+    const admin = await harness.existing(clubBFixture.adminEmail, {
+      first: "Blair",
+      last: "Nguyen",
+    });
+    await harness.seasonCommandAs(admin, clubBOrgId, clubBFixture.seasonId, "delete");
+  } finally {
+    clubBFixture = null;
+    clubBOrgId = null;
     await harness.close();
   }
 }
@@ -172,8 +237,8 @@ test("an Org Admin sets up a season, division cap, fee and questions", async ({ 
 
   await page.getByRole("button", { name: "Add Division" }).click();
   await page.getByLabel("Division name").fill("Varsity");
-  await page.getByLabel("From").fill("5");
-  await page.getByLabel("To").fill("6");
+  await page.getByLabel("From", { exact: true }).fill("5");
+  await page.getByLabel("To", { exact: true }).fill("6");
   await page.getByLabel("Place cap").fill("18");
   await page.getByRole("button", { name: "Save division" }).click();
   await expect(page.getByRole("cell", { name: "Varsity" })).toBeVisible();
@@ -191,12 +256,21 @@ test("an Org Admin sets up a season, division cap, fee and questions", async ({ 
 
   await page.getByRole("button", { name: "Next: Waivers" }).click();
   await expect(page.getByRole("heading", { name: "Waivers", exact: true })).toBeVisible();
-  await expect(page.getByText("PDF upload unavailable").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Upload" })).toHaveCount(0);
+  if (WAIVER_UPLOAD_ENABLED) {
+    await expect(page.getByRole("button", { name: "Upload" }).first()).toBeVisible();
+    await expect(page.getByText("PDF upload unavailable")).toHaveCount(0);
+  } else {
+    await expect(page.getByText("PDF upload unavailable").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Upload" })).toHaveCount(0);
+  }
 
   await page.getByRole("link", { name: "Seasons & Divisions" }).click();
   await expect(page.getByRole("heading", { name: "Not available yet" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Registrations" })).toHaveCount(0);
+});
+
+test.afterAll(async () => {
+  await cleanupClubB();
 });
 
 test("an admin of club A cannot open club B registration routes", async ({ page, request }) => {

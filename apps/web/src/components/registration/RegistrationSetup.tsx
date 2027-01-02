@@ -54,6 +54,7 @@ import {
   registrationStatus,
   sportLabel,
 } from "./labels";
+import { NotFoundCard } from "./NotFoundCard";
 
 export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId: string }) {
   const toast = useToast();
@@ -122,12 +123,7 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
       );
     }
     if (mapped.kind === "not-found") {
-      return (
-        <ErrorState
-          title="Registration not found"
-          detail="This season is not in this club, or it is no longer available."
-        />
-      );
+      return <NotFoundCard />;
     }
     return (
       <ErrorState
@@ -258,6 +254,35 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
         onFail={onFail}
       />
     </div>
+  );
+}
+
+function QuestionSwitch({
+  checked,
+  disabled,
+  labelledBy,
+  onToggle,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  labelledBy: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`regswitch${checked ? " on" : ""}`}
+      role="switch"
+      aria-checked={checked}
+      aria-labelledby={labelledBy}
+      disabled={disabled}
+      onClick={onToggle}
+    >
+      <span className="regswitchtrack" aria-hidden="true">
+        <span className="regswitchthumb" />
+      </span>
+      <span>{checked ? "On" : "Off"}</span>
+    </button>
   );
 }
 
@@ -572,25 +597,26 @@ function StepOne({
           ))}
         </ul>
         <ul className="regswitches">
-          {SWITCHED_ITEMS.map((item) => (
-            <li key={item}>
-              <span>{QUESTION_LABELS[item]}</span>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={on.has(item)}
+          {SWITCHED_ITEMS.map((item) => {
+            const checked = on.has(item);
+            const labelId = `question-${item}`;
+            return (
+              <li key={item}>
+                <span id={labelId}>{QUESTION_LABELS[item]}</span>
+                <QuestionSwitch
+                  checked={checked}
                   disabled={!canEdit}
-                  onChange={(event) => {
+                  labelledBy={labelId}
+                  onToggle={() => {
                     const next = new Set(on);
-                    if (event.target.checked) next.add(item);
-                    else next.delete(item);
+                    if (checked) next.delete(item);
+                    else next.add(item);
                     setOn(next);
                   }}
                 />
-                {on.has(item) ? "On" : "Off"}
-              </label>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
         {canEdit ? (
           <button
