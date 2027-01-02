@@ -4,11 +4,6 @@
  * Cleanup deletes ONLY the IDs this run recorded (or IDs saved from a previous
  * run of this same script). There is no prefix, LIKE, or email-pattern delete.
  *
- * Pinned leftover from the earlier screenshot run on this VM:
- *   a1b77fed-2220-42b9-b34d-e299be9d6eb0
- * That user has no adult row and no club membership. It is deleted only by that
- * recorded ID, after the localhost guard.
- *
  * If a later run cannot delete a recorded row with triggers on, pin that ID
  * here, reuse it, and do not add a pattern sweep.
  *
@@ -18,14 +13,15 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Harness, StackEnv } from "../../../e2e/runner/harness.ts";
 
 export const API_BASE = "http://127.0.0.1:8787";
 export const MAILPIT = "http://127.0.0.1:54324";
 export const IDS_PATH = "/tmp/overview-fixture-ids.json";
 
-/** Leftover auth user from the earlier screenshot run. Delete by this ID only. */
-export const PINNED_AUTH_USER_IDS = ["a1b77fed-2220-42b9-b34d-e299be9d6eb0"] as const;
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 export type RecordedIds = {
   orgIds: string[];
@@ -67,7 +63,7 @@ function isLoopback(url: string): boolean {
 export function localStack(): StackEnv {
   const raw = execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
     encoding: "utf8",
-    cwd: "/agent/repos/sideline360",
+    cwd: REPO_ROOT,
     stdio: ["ignore", "pipe", "ignore"],
   });
   const status = JSON.parse(raw) as {
@@ -282,7 +278,7 @@ export async function deleteRecordedIds(
 ): Promise<void> {
   assertLocalOnly(stack);
   const orgIds = ids.orgIds;
-  const adultIds = [...new Set([...ids.adultIds, ...PINNED_AUTH_USER_IDS])];
+  const adultIds = ids.adultIds;
   const childIds = ids.childIds;
 
   if (orgIds.length > 0) {
