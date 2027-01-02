@@ -51,6 +51,18 @@ describe("schedule view mapping", () => {
     expect(rowTitle(row({ id: "b", kind: "game", date: "2027-09-05" }))).toBe(
       "Oakridge Navy vs. Westlake",
     );
+    expect(
+      rowTitle(
+        row({
+          id: "c",
+          kind: "game",
+          date: "2027-09-05",
+          homeAway: "away",
+          opponent: "Eastview",
+          team: { ...team, name: "JV White" },
+        }),
+      ),
+    ).toBe("JV White at Eastview");
   });
 
   it("puts location and kickoff on the detail line", () => {

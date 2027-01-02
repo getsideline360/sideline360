@@ -107,31 +107,34 @@ export function SchedulesPage({ portal }: { portal: PortalChrome }) {
       />
 
       <div className="schedtoolbar">
-        <div className="schedtabs" role="tablist" aria-label="Event type">
-          <Tab
-            current={kind}
-            id="all"
-            icon="calendar"
-            label="All Events"
-            count={counts.all}
-            onPick={setKind}
-          />
-          <Tab
-            current={kind}
-            id="game"
-            icon="trophy"
-            label="Games"
-            count={counts.games}
-            onPick={setKind}
-          />
-          <Tab
-            current={kind}
-            id="practice"
-            icon="whistle"
-            label="Practices"
-            count={counts.practices}
-            onPick={setKind}
-          />
+        <div className="schedtabrow">
+          <div className="schedtabs" role="tablist" aria-label="Event type">
+            <Tab
+              current={kind}
+              id="all"
+              icon="calendar"
+              label="All Events"
+              count={counts.all}
+              onPick={setKind}
+            />
+            <Tab
+              current={kind}
+              id="game"
+              icon="trophy"
+              label="Games"
+              count={counts.games}
+              onPick={setKind}
+            />
+            <Tab
+              current={kind}
+              id="practice"
+              icon="whistle"
+              label="Practices"
+              count={counts.practices}
+              onPick={setKind}
+            />
+          </div>
+          <p className="schedgroupnote">All games and practices · grouped by date</p>
         </div>
         <div className="schedfilterrow">
           <div className="schedfilters">
@@ -264,11 +267,19 @@ export function SchedulesPage({ portal }: { portal: PortalChrome }) {
                   <button
                     key={row.id}
                     type="button"
-                    className={`card schedrow${selected?.id === row.id ? " on" : ""}`}
+                    className={`card schedrow${selected?.id === row.id ? " on" : ""}${group.preSeason ? " preseason" : ""}`}
+                    data-event-id={row.id}
                     onClick={() => setSelected(row)}
                   >
-                    <span className={`schedbar ${tone}`} aria-hidden="true" />
-                    <DateTile month={tick.month} day={tick.day} tone={tone} />
+                    <span
+                      className={`schedbar ${group.preSeason ? "preseason" : tone}`}
+                      aria-hidden="true"
+                    />
+                    <DateTile
+                      month={tick.month}
+                      day={tick.day}
+                      tone={group.preSeason ? "preseason" : tone}
+                    />
                     <span className="schedcopy">
                       <h2>
                         {rowTitle(row)}

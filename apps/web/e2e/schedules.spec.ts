@@ -245,7 +245,9 @@ test("an Org Admin can filter, add, edit, and cancel a practice", async ({ page 
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".schedrow").filter({ hasText: location }).first()).toBeVisible();
 
-    await page.locator(".schedrow").filter({ hasText: location }).first().click();
+    const recordedId = recorded[0];
+    if (!recordedId) throw new Error("delete test needs a recorded event ID");
+    await page.locator(`.schedrow[data-event-id="${recordedId}"]`).click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: /^delete$/i })

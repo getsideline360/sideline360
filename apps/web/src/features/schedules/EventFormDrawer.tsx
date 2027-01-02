@@ -5,6 +5,7 @@ import type { EventDetail, EventKind, HomeAway, SeasonSchedule, Weekday } from "
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Drawer } from "@/ui/Drawer";
+import { Icon } from "@/ui/icons";
 import { useToast } from "@/ui/Toast";
 import { addEvents, changeEvent, fetchEventForm, previewPractices } from "./api";
 import { useScheduleDrawerChrome } from "./drawerChrome";
@@ -454,10 +455,13 @@ export function EventFormDrawer({
           ) : null}
 
           {mode === "add" && kind === "practice" ? (
-            <div>
+            <div className="schedrepeatcard">
               <div className="schedrepeat">
                 <div>
-                  <div className="schedrepeattitle">Repeat Weekly</div>
+                  <div className="schedrepeattitle">
+                    <Icon name="calendar" size={14} />
+                    Repeat Weekly
+                  </div>
                   <p>For weekly practices · repeats on the same day each week</p>
                 </div>
                 <button
@@ -472,7 +476,7 @@ export function EventFormDrawer({
                 </button>
               </div>
               {repeat ? (
-                <>
+                <div className="schedrepeatfields">
                   <label>
                     Until
                     <input
@@ -482,12 +486,14 @@ export function EventFormDrawer({
                       onChange={(event) => setUntilDate(event.target.value)}
                     />
                   </label>
-                  <div className="scheddays">
+                  <fieldset className="scheddays">
+                    <legend className="sr-only">Repeat days</legend>
                     {DAYS.map((day) => (
                       <button
                         key={day.id}
                         type="button"
                         className={weekdays.includes(day.id) ? "on" : ""}
+                        aria-pressed={weekdays.includes(day.id)}
                         onClick={() =>
                           setWeekdays((current) =>
                             current.includes(day.id)
@@ -499,7 +505,7 @@ export function EventFormDrawer({
                         {day.label}
                       </button>
                     ))}
-                  </div>
+                  </fieldset>
                   {preview.data ? (
                     <p>
                       {previewSentence(
@@ -510,7 +516,7 @@ export function EventFormDrawer({
                       )}
                     </p>
                   ) : null}
-                </>
+                </div>
               ) : null}
             </div>
           ) : null}

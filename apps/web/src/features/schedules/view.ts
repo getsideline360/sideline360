@@ -29,8 +29,11 @@ export function monthTick(date: string): { month: string; day: string } {
   return { month: MONTHS[Number(month) - 1] ?? "", day: String(Number(day)) };
 }
 
-export function rowTitle(row: Pick<SeasonScheduleRow, "kind" | "opponent" | "team">): string {
+export function rowTitle(
+  row: Pick<SeasonScheduleRow, "kind" | "opponent" | "team" | "homeAway">,
+): string {
   if (row.kind === "practice") return `${row.team.name} · Practice`;
+  if (row.homeAway === "away") return `${row.team.name} at ${row.opponent ?? "TBD"}`;
   return `${row.team.name} vs. ${row.opponent ?? "TBD"}`;
 }
 
@@ -103,19 +106,24 @@ export function groupByDate(
     }
     groups.push({
       date: item.date,
-      heading: groupHeading(item.date, [item]),
+      heading: groupHeading(item.date, [item], Boolean(seasonStart && item.date < seasonStart)),
       preSeason: Boolean(seasonStart && item.date < seasonStart),
       items: [item],
     });
   }
   for (const group of groups) {
-    group.heading = groupHeading(group.date, group.items);
+    group.heading = groupHeading(group.date, group.items, group.preSeason);
   }
   return groups;
 }
 
-function groupHeading(date: string, items: readonly SeasonScheduleRow[]): string {
+function groupHeading(
+  date: string,
+  items: readonly SeasonScheduleRow[],
+  preSeason: boolean,
+): string {
   const day = dayLabel(date);
+  if (preSeason) return `${day} · Pre-Season`;
   if (items.every((item) => item.kind === "practice")) return `${day} · Practices`;
   if (items.every((item) => item.kind === "game")) return `${day} · Game Day`;
   return day;
@@ -185,10 +193,13 @@ export function failureMessage(kind: ScheduleFailure, error: unknown): string {
 }
 
 export function eventDrawerTitle(detail: {
-  event: { kind: EventKind; opponent: string | null };
+  event: { kind: EventKind; opponent: string | null; homeAway: HomeAway | null };
   team: { name: string };
 }): string {
   if (detail.event.kind === "practice") return `${detail.team.name} · Practice`;
+  if (detail.event.homeAway === "away") {
+    return `${detail.team.name} at ${detail.event.opponent ?? "TBD"}`;
+  }
   return `${detail.team.name} vs. ${detail.event.opponent ?? "TBD"}`;
 }
 

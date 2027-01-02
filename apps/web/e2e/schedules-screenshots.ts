@@ -108,7 +108,7 @@ async function setMode(page: Page, mode: "light" | "dark") {
 
 async function waitForEventDrawer(page: Page) {
   await page.getByRole("dialog").waitFor();
-  await page.getByText("Schedule & timing").waitFor();
+  await page.getByRole("heading", { name: "Event Details" }).waitFor();
 }
 
 async function closeDrawer(page: Page) {
@@ -120,9 +120,15 @@ async function closeDrawer(page: Page) {
   await page.locator(".psd-foot").getByRole("button", { name: "Close" }).click();
 }
 
+async function revealRepeatDays(page: Page) {
+  const days = page.locator(".scheddays");
+  if (await days.count()) await days.scrollIntoViewIfNeeded();
+}
+
 async function captureWidths(page: Page, prefix: string, widths: number[]) {
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
+    if (prefix.includes("repeat")) await revealRepeatDays(page);
     await shot(page, `${prefix}-${width}-light`);
   }
 }
@@ -130,6 +136,7 @@ async function captureWidths(page: Page, prefix: string, widths: number[]) {
 async function captureDark(page: Page, prefix: string) {
   for (const width of [1440, 1024, 768]) {
     await page.setViewportSize({ width, height: 900 });
+    if (prefix.includes("repeat")) await revealRepeatDays(page);
     await shot(page, `${prefix}-${width}-dark`);
   }
 }
@@ -197,6 +204,13 @@ async function main() {
     await page.getByRole("dialog", { name: /cancel this event/i }).waitFor();
     await captureWidths(page, "cancel-confirm", [1440, 1024, 768]);
     await page.getByRole("button", { name: "Keep it" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^delete$/i })
+      .click();
+    await page.getByRole("dialog", { name: /delete this event/i }).waitFor();
+    await captureWidths(page, "delete-confirm", [1440, 1024, 768]);
+    await page.getByRole("button", { name: "Keep it" }).click();
     await closeDrawer(page);
 
     await page.getByLabel("Team").selectOption(pin.emptyTeamId);
@@ -262,6 +276,14 @@ async function main() {
       .click();
     await page.getByRole("dialog", { name: /cancel this event/i }).waitFor();
     await captureDark(page, "cancel-confirm");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("button", { name: "Keep it" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^delete$/i })
+      .click();
+    await page.getByRole("dialog", { name: /delete this event/i }).waitFor();
+    await captureDark(page, "delete-confirm");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("button", { name: "Keep it" }).click();
     await closeDrawer(page);

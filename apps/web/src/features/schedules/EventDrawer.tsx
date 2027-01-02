@@ -6,6 +6,7 @@ import { dayLabel, timeLabel } from "@sm/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Drawer } from "@/ui/Drawer";
+import { DateTile, Icon } from "@/ui/icons";
 import { Modal } from "@/ui/Modal";
 import { useToast } from "@/ui/Toast";
 import { cancelEvent, deleteEvent, fetchEventAnswers, fetchEventDetail } from "./api";
@@ -19,6 +20,8 @@ import {
   failureMessage,
   historyLine,
   mapScheduleFailure,
+  monthTick,
+  rowTone,
 } from "./view";
 
 const REASONS: CancelReason[] = ["weather", "lightning", "heat", "field_closed", "other"];
@@ -102,6 +105,8 @@ export function EventDrawer({
 
   const data = detail.data;
   const failure = detail.error ? mapScheduleFailure(detail.error) : null;
+  const tick = data ? monthTick(data.event.date) : null;
+  const tone = data ? rowTone(data.event) : "practice";
 
   return (
     <>
@@ -113,19 +118,20 @@ export function EventDrawer({
         }
         title={data ? eventDrawerTitle(data) : "Event"}
         sub={
-          data ? (
-            <>
-              <span
-                className={`kindpill ${data.event.kind === "practice" ? "practice" : data.event.homeAway === "away" ? "away" : "home"}`}
-              >
+          data && tick ? (
+            <div className="scheddrawersub">
+              <DateTile month={tick.month} day={tick.day} tone={tone} />
+              <span className="scheddrawermeta">
+                {dayLabel(data.event.date)} · {timeLabel(data.event.startTime)} · {data.team.name}
+              </span>
+              <span className={`kindpill ${tone}`}>
                 {data.event.kind === "practice"
                   ? "Practice"
                   : data.event.homeAway === "away"
                     ? "Away"
                     : "Home"}
-              </span>{" "}
-              {dayLabel(data.event.date)} · {timeLabel(data.event.startTime)} · {data.team.name}
-            </>
+              </span>
+            </div>
           ) : null
         }
         onClose={onClose}
@@ -144,23 +150,21 @@ export function EventDrawer({
             <div className="schedeventactions">
               <div className="schedactions">
                 {data.can.edit ? (
-                  <button type="button" className="btn btn-ghost" onClick={() => onEdit(data)}>
+                  <button type="button" className="schedtextbtn" onClick={() => onEdit(data)}>
+                    <Icon name="edit" size={14} />
                     Edit
                   </button>
                 ) : null}
                 {data.can.edit ? (
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => onReschedule(data)}
-                  >
+                  <button type="button" className="schedtextbtn" onClick={() => onReschedule(data)}>
+                    <Icon name="calendar" size={14} />
                     Reschedule
                   </button>
                 ) : null}
                 {data.can.delete ? (
                   <button
                     type="button"
-                    className="btn btn-ghost"
+                    className="schedtextbtn"
                     onClick={() => {
                       setActionError(null);
                       setDeleteOpen(true);
@@ -179,6 +183,9 @@ export function EventDrawer({
                     setCancelOpen(true);
                   }}
                 >
+                  <span className="schedcancelmark" aria-hidden="true">
+                    ×
+                  </span>
                   Cancel Event
                 </button>
               ) : null}
@@ -219,40 +226,42 @@ export function EventDrawer({
           </div>
         }
       >
-        <p>Families on this team will be told.</p>
-        {data?.withinDay ? <p>Urgent: it’s within 24 hours.</p> : null}
-        {data?.audience ? (
-          <p>
-            This notice goes to the families of {data.audience.playerCount} players and{" "}
-            {data.audience.coachCount} coaches.
-          </p>
-        ) : null}
-        <label className="lbl">
-          Reason
-          <select
-            className="input"
-            value={reason}
-            onChange={(event) => setReason(event.target.value as CancelReason)}
-          >
-            {REASONS.map((item) => (
-              <option key={item} value={item}>
-                {cancelReasonLabel(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {reason === "other" ? (
+        <div className="schedconfirm">
+          <p>Families on this team will be told.</p>
+          {data?.withinDay ? <p>Urgent: it’s within 24 hours.</p> : null}
+          {data?.audience ? (
+            <p>
+              This notice goes to the families of {data.audience.playerCount} players and{" "}
+              {data.audience.coachCount} coaches.
+            </p>
+          ) : null}
           <label className="lbl">
-            Other reason
-            <input
+            Reason
+            <select
               className="input"
-              value={reasonText}
-              maxLength={60}
-              onChange={(event) => setReasonText(event.target.value)}
-            />
+              value={reason}
+              onChange={(event) => setReason(event.target.value as CancelReason)}
+            >
+              {REASONS.map((item) => (
+                <option key={item} value={item}>
+                  {cancelReasonLabel(item)}
+                </option>
+              ))}
+            </select>
           </label>
-        ) : null}
-        {actionError ? <p role="alert">{actionError}</p> : null}
+          {reason === "other" ? (
+            <label className="lbl">
+              Other reason
+              <input
+                className="input"
+                value={reasonText}
+                maxLength={60}
+                onChange={(event) => setReasonText(event.target.value)}
+              />
+            </label>
+          ) : null}
+          {actionError ? <p role="alert">{actionError}</p> : null}
+        </div>
       </Modal>
 
       <Modal
@@ -276,14 +285,16 @@ export function EventDrawer({
           </div>
         }
       >
-        <p>
-          {data?.event.cancelled
-            ? "It’s already cancelled, so no one will be told."
-            : "Use this for an event added by mistake. Families will be told it’s off the schedule."}
-        </p>
-        {isApiError(remove.error) ? (
-          <p role="alert">{failureMessage(mapScheduleFailure(remove.error), remove.error)}</p>
-        ) : null}
+        <div className="schedconfirm">
+          <p>
+            {data?.event.cancelled
+              ? "It’s already cancelled, so no one will be told."
+              : "Use this for an event added by mistake. Families will be told it’s off the schedule."}
+          </p>
+          {isApiError(remove.error) ? (
+            <p role="alert">{failureMessage(mapScheduleFailure(remove.error), remove.error)}</p>
+          ) : null}
+        </div>
       </Modal>
     </>
   );
@@ -317,27 +328,27 @@ function EventDetails({
         ) : null}
       </div>
       <section className="schedcard">
-        <h3>Schedule & timing</h3>
-        <div className="schedpairs">
-          <Pair label="Date" value={dayLabel(event.date)} />
-          <Pair label="Start time" value={timeLabel(event.startTime)} />
-          <Pair
-            label="Coach assigned arrival time"
-            value={event.arriveTime ? timeLabel(event.arriveTime) : "None"}
-          />
-          <Pair label="Duration / end time" value={durationLine(event.startTime, event.endTime)} />
-        </div>
-      </section>
-      <section className="schedcard">
-        <h3>Team & venue</h3>
+        <h3>Event Details</h3>
         <div className="schedpairs">
           <Pair label="Team" value={detail.team.name} />
-          <Pair label="Division" value={detail.division.name} />
           {event.kind === "game" ? <Pair label="Opponent" value={event.opponent ?? "TBD"} /> : null}
           {event.homeAway ? (
             <Pair label="Home / Away" value={event.homeAway === "home" ? "Home" : "Away"} />
           ) : null}
+          <Pair
+            label={event.kind === "game" ? "Kickoff" : "Start"}
+            value={`${dayLabel(event.date)} · ${timeLabel(event.startTime)}`}
+          />
           <Pair label="Location" value={event.location} />
+          <Pair label="Division" value={detail.division.name} />
+          <Pair label="Duration" value={durationLine(event.startTime, event.endTime)} />
+        </div>
+      </section>
+      <section className="schedcard">
+        <h3>Coach Assigned Arrival Time</h3>
+        <div className="schedarrive">
+          <strong>{event.arriveTime ? timeLabel(event.arriveTime) : "None"}</strong>
+          <span>Players arrive</span>
         </div>
       </section>
       <section className="schedcard">
