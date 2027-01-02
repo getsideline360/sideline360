@@ -113,7 +113,6 @@ export const DETAILS = {
   nowHidden: "The address is now hidden under a court order.",
   fix: "Check the answers marked below.",
   save: "Save",
-  continue: "Continue",
 } as const;
 
 export const QUESTION_LABELS: Record<SwitchedItem, string> = {

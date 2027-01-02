@@ -1,4 +1,4 @@
-/** 037: what the sign-up flow tests share. The three steps are one route, so every test starts on step 1. */
+/** 037, 120a: what the sign-up tests share. The list and its pages are one route, so every test starts on the list. */
 import { expect } from "@jest/globals";
 import SignUp from "@/app/(tabs)/kids/sign-up/index";
 import { setDoubleTapGuard } from "@/features/registration/useDoubleTapGuard";
@@ -28,7 +28,29 @@ export const linkApi = (link: Record<string, unknown> = {}) =>
 export const open = (api: RegistrationApi = linkApi(), extra = {}) =>
   renderApp(<SignUp />, { api, params: { c: CODE }, ...extra });
 
-export const start = (r: Flow, childId: string = REG.leo) => press(r, `signup-register-${childId}`);
+export const row = (r: Flow, key: Row) => press(r, `signup-row-${key}`);
+export type Row = "program" | "contacts" | "details" | "papers" | "pay";
+
+/** The Program page (from the list when not already on it), with the child chosen. */
+export async function start(r: Flow, childId: string = REG.leo): Promise<void> {
+  if (!r.queryByTestId("signup-program")) await row(r, "program");
+  if (r.queryByTestId(`signup-register-${childId}`)) await press(r, `signup-register-${childId}`);
+}
+
+/** From the list: Program done for a child whose grade preselects a division, ending on the list. */
+export async function toList(r: Flow, childId: string = REG.leo, grade = "3"): Promise<void> {
+  await start(r, childId);
+  await pickGrade(r, grade);
+  await press(r, "register-continue");
+}
+
+/** "Done" on Contacts and on Athlete details, with nothing to change. */
+export async function doneDetails(r: Flow): Promise<void> {
+  await row(r, "contacts");
+  await press(r, "contacts-continue");
+  await row(r, "details");
+  await press(r, "details-continue");
+}
 
 /** One of the three shown, or through "Other grade…". */
 export async function pickGrade(r: Flow, grade: string): Promise<void> {
@@ -37,12 +59,11 @@ export async function pickGrade(r: Flow, grade: string): Promise<void> {
   await press(r, `register-sheet-grade-${grade}`);
 }
 
-/** From step 1 to the check (step 4) for a child whose grade preselects a division and whose details are complete. */
+/** From the list to the last page, for a child whose details are complete and a season with no papers. */
 export async function toCheck(r: Flow, childId: string = REG.leo, grade = "3"): Promise<void> {
-  await start(r, childId);
-  await pickGrade(r, grade);
-  await press(r, "register-continue");
-  await press(r, "details-continue");
+  await toList(r, childId, grade);
+  await doneDetails(r);
+  await press(r, "signup-next");
 }
 
 export const isSelected = (r: Flow, testID: string): boolean => {
@@ -52,14 +73,31 @@ export const isSelected = (r: Flow, testID: string): boolean => {
 export const isDisabled = (r: Flow, testID: string): boolean =>
   r.byTestId(testID).props.accessibilityState?.disabled === true;
 
-export function expectStep(r: Flow, step: 1 | 2 | 3 | 4): void {
-  expect([
-    r.queryByTestId("signup-season-heading") !== null,
-    r.queryByTestId("signup-step-2") !== null,
-    r.queryByTestId("signup-step-3") !== null,
-    r.queryByTestId("signup-step-4") !== null,
-  ]).toEqual([step === 1, step === 2, step === 3, step === 4]);
+const VIEWS = {
+  list: "signup-list",
+  program: "signup-program",
+  contacts: "signup-contacts",
+  details: "signup-step-3",
+  papers: "signup-step-sign",
+  pay: "signup-step-4",
+  join: "signup-join",
+} as const;
+
+/** Exactly this page is shown. */
+export function expectView(r: Flow, view: keyof typeof VIEWS): void {
+  expect(Object.entries(VIEWS).filter(([, id]) => r.queryByTestId(id) !== null)).toEqual([
+    [view, VIEWS[view]],
+  ]);
 }
+
+export const rowState = (r: Flow, key: Row): string =>
+  ["done", "todo", "missing", "locked"].find(
+    (s) => r.queryByTestId(`signup-row-${key}-${s}`) !== null,
+  ) ?? "absent";
+
+/** Exit, which takes the origin's id when sign-up was opened from Home. */
+export const exit = (r: Flow) =>
+  press(r, r.queryByTestId("signup-close") ? "signup-close" : "back-to-home-origin");
 
 export type Sent = { id: string; childId: string; grade: string; divisionId: string | null };
 

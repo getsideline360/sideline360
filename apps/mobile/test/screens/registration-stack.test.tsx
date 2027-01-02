@@ -89,6 +89,7 @@ describe("[stack 4] the link page, Add a child and back", () => {
   it("['/kids', link] + push kids/add + Back (kids/add ends with router.back) -> ['/kids', link]; the new child is listed on return", async () => {
     const api = registrationApi(regSeasonWorld(), { link: openLinkPage({ children: [] }) });
     const r = await renderApp(<SignUp />, { api, params: { c: CODE } });
+    await press(r, "signup-row-program");
     await press(r, "signup-add-child");
     const stack = applyNav([KIDS, LINK], calls(r));
     expect(stack).toEqual([KIDS, LINK, `${KIDS}/add`]);

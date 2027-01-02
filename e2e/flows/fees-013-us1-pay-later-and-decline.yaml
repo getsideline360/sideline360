@@ -17,10 +17,17 @@ tags: [fees, registration]
     visible:
       id: signup-season-heading
     timeout: 20000
+# 120a: the list; the button under it opens Program
+- tapOn:
+    id: signup-next
+- extendedWaitUntil:
+    visible:
+      id: signup-program
+    timeout: 15000
 - scrollUntilVisible:
     centerElement: true
     element:
-      id: signup-children-heading
+      id: signup-register-${SOFIA_ID}
 - tapOn:
     id: signup-register-${SOFIA_ID}
 - extendedWaitUntil:
@@ -29,9 +36,32 @@ tags: [fees, registration]
     timeout: 15000
 - tapOn:
     id: register-grade-5
+# 120a: Done on Program returns to the list; Contacts and Athlete details each have their page (the details are on file), then the last row
 - tapOn:
     id: register-continue
-# 047: the Details step; the child's details are on file (seed), so only Continue
+- extendedWaitUntil:
+    visible:
+      id: signup-list
+    timeout: 15000
+- tapOn:
+    id: signup-next
+- extendedWaitUntil:
+    visible:
+      id: signup-contacts
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 40
+    element:
+      id: contacts-continue
+- tapOn:
+    id: contacts-continue
+- extendedWaitUntil:
+    visible:
+      id: signup-list
+    timeout: 15000
+- tapOn:
+    id: signup-next
 - extendedWaitUntil:
     visible:
       id: signup-step-3
@@ -43,6 +73,12 @@ tags: [fees, registration]
       id: details-continue
 - tapOn:
     id: details-continue
+- extendedWaitUntil:
+    visible:
+      id: signup-list
+    timeout: 15000
+- tapOn:
+    id: signup-next
 - extendedWaitUntil:
     visible:
       id: signup-step-4

@@ -4,7 +4,18 @@ import { File, Paths } from "expo-file-system";
 import { fill, press, textOf } from "../_support";
 import { expectAccessible } from "../a11y";
 import { leoChild, openLinkPage, REG, sofiaChild } from "../fake-api/registrations";
-import { type Flow, isDisabled, linkApi, open, toCheck } from "../sign-up-support";
+import {
+  doneDetails,
+  expectView,
+  type Flow,
+  isDisabled,
+  linkApi,
+  open,
+  row,
+  rowState,
+  toCheck,
+  toList,
+} from "../sign-up-support";
 import { intercept, paper, refusal, servePapers } from "../waivers-support";
 
 const CONCUSSION = paper("concussion", 1, { childSigns: true });
@@ -32,14 +43,35 @@ async function sign(r: Flow, kind: string, child?: string) {
   if (child) await fill(r, `sign-${kind}-child-name`, child);
   await press(r, `sign-${kind}-button`);
 }
+/** From the list to the Papers page, the details already done. */
+async function toPapers(r: Flow, childId: string = REG.leo) {
+  await toList(r, childId);
+  await doneDetails(r);
+  await row(r, "papers");
+}
 async function signAll(r: Flow) {
   await sign(r, "concussion", "Leo");
   await press(r, "sign-photo-decline");
   await press(r, "sign-continue");
+  await press(r, "signup-next");
+}
+/** "Done" with a paper unsigned stays and says which. */
+async function expectUnsigned(r: Flow) {
+  await press(r, "sign-continue");
+  expectView(r, "papers");
+  expect(r.queryByTestId("page-missing")).not.toBeNull();
+}
+/** A refusal over the papers lands on the list; the row is marked and the last one locks. */
+async function backToPapers(r: Flow) {
+  expectView(r, "list");
+  expect(rowState(r, "papers")).toBe("missing");
+  expect(rowState(r, "pay")).toBe("locked");
+  await row(r, "papers");
+  expect(r.queryByTestId("sign-notice")).not.toBeNull();
 }
 
 describe("[049 A2] Read and sign", () => {
-  it("is skipped when the season has no papers, and nothing is sent for them", async () => {
+  it("has no row when the season has no papers, and nothing is sent for them", async () => {
     const api = linkApi();
     const r = await open(api);
     await toCheck(r);
@@ -52,7 +84,7 @@ describe("[049 A2] Read and sign", () => {
   it("blocks signing until the PDF was opened and a full name typed", async () => {
     const { api, opened } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await fill(r, "sign-concussion-name", "Priya Ortega");
     await fill(r, "sign-concussion-child-name", "Leo");
     expect(isDisabled(r, "sign-concussion-button")).toBe(true);
@@ -60,14 +92,14 @@ describe("[049 A2] Read and sign", () => {
     expect(opened).toEqual([CONCUSSION.fileId]);
     await press(r, "pdf-close");
     expect(isDisabled(r, "sign-concussion-button")).toBe(false);
-    expect(isDisabled(r, "sign-continue")).toBe(true);
+    await expectUnsigned(r);
   });
 
   it("does not count an opening the server refused", async () => {
     const api = linkApi({ waivers: PAPERS });
     servePapers(api, () => refusal(429, "rate_limited"));
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await press(r, "sign-concussion-open");
     expect(r.queryByTestId("pdf-error")).not.toBeNull();
     await press(r, "pdf-close");
@@ -79,7 +111,7 @@ describe("[049 A2] Read and sign", () => {
   it("does not count a PDF that could not be shown", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     (globalThis as { pdfFails?: boolean }).pdfFails = true;
     try {
       await press(r, "sign-concussion-open");
@@ -100,7 +132,7 @@ describe("[049 A2] Read and sign", () => {
       fileId === next.fileId ? undefined : refusal(409, "edit_conflict", { waivers: "changed" }),
     );
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     relink(api, [next, ...PAPERS.slice(1)]);
     await press(r, "sign-concussion-open");
     expect(r.queryByTestId("pdf-viewer")).toBeNull();
@@ -113,7 +145,7 @@ describe("[049 A2] Read and sign", () => {
   it("sends typed names, a child too young, and a no to photos", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await press(r, "sign-concussion-open");
     await press(r, "pdf-close");
     await fill(r, "sign-concussion-name", "Priya Ortega");
@@ -125,9 +157,10 @@ describe("[049 A2] Read and sign", () => {
     expect(r.queryByTestId("sign-photo-child-name")).toBeNull();
     await press(r, "sign-photo-decline");
     await press(r, "sign-photo-change");
-    expect(isDisabled(r, "sign-continue")).toBe(true);
+    await expectUnsigned(r);
     await press(r, "sign-photo-decline");
     await press(r, "sign-continue");
+    await press(r, "signup-next");
     await press(r, "register-submit");
     expect(sent(api)[0]?.signatures?.papers).toEqual([
       expect.objectContaining({
@@ -148,7 +181,7 @@ describe("[049 A4] what changed is signed again", () => {
   it("keeps the other signatures, and gives the changed send a new id", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await signAll(r);
     const replaced = { ...CONCUSSION, fileId: paper("concussion", 9).fileId };
     relink(api, [replaced, PHOTO]);
@@ -158,8 +191,7 @@ describe("[049 A4] what changed is signed again", () => {
       fields: { waivers: "changed" },
     });
     await press(r, "register-submit");
-    expect(r.queryByTestId("signup-step-sign")).not.toBeNull();
-    expect(r.queryByTestId("sign-notice")).not.toBeNull();
+    await backToPapers(r);
     expect(r.queryByTestId("sign-photo-done")).not.toBeNull();
     expect(r.queryByTestId("sign-concussion-done")).toBeNull();
     // The new PDF has not been opened.
@@ -168,6 +200,7 @@ describe("[049 A4] what changed is signed again", () => {
     await press(r, "pdf-close");
     await press(r, "sign-concussion-button");
     await press(r, "sign-continue");
+    await press(r, "signup-next");
     await press(r, "register-submit");
     expect(sent(api).at(-1)?.signatures?.papers[0]).toMatchObject({ fileId: replaced.fileId });
   });
@@ -175,7 +208,7 @@ describe("[049 A4] what changed is signed again", () => {
   it("asks for a paper to be opened again when the opening no longer counts", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await signAll(r);
     api.fail("POST", "/v1/registrations", {
       status: 409,
@@ -183,6 +216,7 @@ describe("[049 A4] what changed is signed again", () => {
       fields: { concussion: "not_opened" },
     });
     await press(r, "register-submit");
+    await backToPapers(r);
     expect(r.queryByTestId("sign-concussion-unread")).not.toBeNull();
     expect(isDisabled(r, "sign-concussion-button")).toBe(true);
     expect(r.queryByTestId("sign-photo-done")).not.toBeNull();
@@ -191,7 +225,7 @@ describe("[049 A4] what changed is signed again", () => {
   it("goes back to the papers when a name is refused", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await signAll(r);
     api.fail("POST", "/v1/registrations", {
       status: 422,
@@ -199,14 +233,14 @@ describe("[049 A4] what changed is signed again", () => {
       fields: { typedName: "invalid" },
     });
     await press(r, "register-submit");
-    expect(r.queryByTestId("sign-notice")).not.toBeNull();
-    expect(isDisabled(r, "sign-continue")).toBe(true);
+    await backToPapers(r);
+    await expectUnsigned(r);
   });
 
   it("drops the step when the club asks for nothing any more", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await signAll(r);
     relink(api, []);
     api.fail("POST", "/v1/registrations", {
@@ -232,13 +266,13 @@ describe("[049 A4] what changed is signed again", () => {
       fields: { waivers: "changed" },
     });
     await press(r, "register-submit");
-    expect(r.queryByTestId("signup-step-sign")).not.toBeNull();
+    await backToPapers(r);
   });
 
   it("retries an unchanged send with the same id, and a changed signature with a new one", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await signAll(r);
     api.fail("POST", "/v1/registrations", "network", 2);
     const bodies: { id: string }[] = [];
@@ -250,9 +284,11 @@ describe("[049 A4] what changed is signed again", () => {
     await press(r, "register-submit");
     await press(r, "register-submit");
     await press(r, "signup-back");
+    await row(r, "papers");
     await press(r, "sign-photo-change");
     await sign(r, "photo");
     await press(r, "sign-continue");
+    await press(r, "signup-next");
     await press(r, "register-submit");
     expect(bodies[1]?.id).toBe(bodies[0]?.id);
     expect(bodies[2]?.id).not.toBe(bodies[0]?.id);
@@ -261,10 +297,10 @@ describe("[049 A4] what changed is signed again", () => {
   it("keeps signatures per child", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await sign(r, "concussion", "Leo");
-    for (let i = 0; i < 3; i++) await press(r, "signup-back");
-    await toCheck(r, REG.sofia);
+    await press(r, "signup-back");
+    await toPapers(r, REG.sofia);
     expect(r.queryByTestId("sign-concussion-done")).toBeNull();
     expect(textOf(r.byTestId("sign-concussion"))).not.toContain("Priya Ortega");
   });
@@ -272,14 +308,14 @@ describe("[049 A4] what changed is signed again", () => {
   it("has labelled controls that are large enough", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await expectAccessible(r);
   });
 
   it("removes the cached PDF when the viewer closes", async () => {
     const { api } = setup();
     const r = await open(api);
-    await toCheck(r);
+    await toPapers(r);
     await press(r, "sign-concussion-open");
     const file = new File(Paths.cache, "waiver-concussion.pdf");
     expect(file.exists).toBe(true);

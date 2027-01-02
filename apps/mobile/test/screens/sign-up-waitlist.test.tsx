@@ -16,11 +16,14 @@ import {
 } from "../fake-api/registrations";
 import { withWaitlist } from "../fake-api/waitlist";
 import {
-  expectStep,
+  doneDetails,
+  expectView,
   isDisabled,
   isSelected,
   open,
   pickGrade,
+  row,
+  rowState,
   start,
   toCheck,
   watchRegistrations,
@@ -65,6 +68,14 @@ const toDivisions = async (a = api(), childId: string = REG.leo, grade = "3") =>
   await pickGrade(r, grade);
   return r;
 };
+/** A refusal lands on the list with Program marked and the last row locked; the page says why. */
+const expectRefused = async (r: Awaited<ReturnType<typeof open>>) => {
+  expectView(r, "list");
+  expect(rowState(r, "program")).toBe("missing");
+  expect(rowState(r, "pay")).toBe("locked");
+  await row(r, "program");
+  expect(r.queryByTestId("division-notice")).not.toBeNull();
+};
 const toJoin = async (a = api()) => {
   const r = await toDivisions(a);
   await press(r, option(MIDDLE.id));
@@ -78,7 +89,9 @@ describe("[050 A2] the divisions", () => {
     expect(isSelected(r, option(MIDDLE.id))).toBe(false);
     expect(isDisabled(r, option(MIDDLE.id))).toBe(false);
     expect(r.queryByTestId(NONE)).toBeNull();
-    expect(isDisabled(r, "register-continue")).toBe(true);
+    await press(r, "register-continue");
+    expectView(r, "program");
+    expect(r.queryByTestId("page-missing")).not.toBeNull();
   });
 
   it("with the waitlist off a full division can't be picked (A8)", async () => {
@@ -113,7 +126,7 @@ describe("[050] 'let the club choose' with an offer", () => {
 });
 
 describe("[050 A3] joining", () => {
-  it("a full division opens the join page, not the details step, and joins with the words shown", async () => {
+  it("a full division opens the join page from Program, and joins with the words shown", async () => {
     const a = api();
     const r = await toJoin(a);
     expect(r.queryByTestId("signup-join")).not.toBeNull();
@@ -161,15 +174,14 @@ describe("[050 A3] joining", () => {
   });
 
   it.each(["division_open", "waitlist_off", "already_waiting"])(
-    "%s: back to the divisions, read again, with a notice",
+    "%s: back to the list, read again, with Program marked",
     async (code) => {
       const a = api();
       a.waitlist.refuse("POST", /waitlist$/, 409, code);
       const r = await toJoin(a);
       const reads = a.reg.requests.length;
       await press(r, "waitlist-join");
-      expectStep(r, 2);
-      expect(r.queryByTestId("division-notice")).not.toBeNull();
+      await expectRefused(r);
       expect(a.reg.requests.length).toBeGreaterThan(reads);
     },
   );
@@ -180,8 +192,7 @@ describe("[050 A3] joining", () => {
     const r = await toJoin(a);
     const reads = a.reg.requests.length;
     await press(r, "waitlist-join");
-    expectStep(r, 2);
-    expect(r.queryByTestId("division-notice")).not.toBeNull();
+    await expectRefused(r);
     expect(a.reg.requests.length).toBeGreaterThan(reads);
     await press(r, "register-continue");
     await press(r, "waitlist-join");
@@ -189,22 +200,22 @@ describe("[050 A3] joining", () => {
     expect(ids[0]).not.toBe(ids[1]);
   });
 
-  it("Back and 'pick another' go a step back; Close asks before the answers are lost", async () => {
+  it("Back and 'pick another' return to Program; Exit from the list asks", async () => {
     const r = await toJoin();
     await press(r, "waitlist-other");
-    expectStep(r, 2);
+    expectView(r, "program");
     await press(r, "register-continue");
     await r.nav.requestBack();
     await r.settle();
-    expectStep(r, 2);
-    await press(r, "register-continue");
+    expectView(r, "program");
+    await press(r, "signup-back");
     await press(r, "signup-close");
     expect(r.queryByTestId("discard-dialog")).not.toBeNull();
   });
 });
 
 describe("[050 A4] the last place goes meanwhile", () => {
-  it("SM064: back to the divisions with the page read again, and nothing typed is lost", async () => {
+  it("SM064: back to the list with Program marked, and what was answered stays", async () => {
     const a = api({ divisions: divisions(OPEN) });
     a.waitlist.refuse("POST", /\/v1\/registrations$/, 409, "division_full");
     const sent = watchRegistrations(a);
@@ -212,12 +223,13 @@ describe("[050 A4] the last place goes meanwhile", () => {
     await toCheck(r);
     a.reg.link = { ...a.reg.link, divisions: divisions() };
     await press(r, "register-submit");
-    expectStep(r, 2);
-    expect(r.queryByTestId("division-notice")).not.toBeNull();
+    expect(rowState(r, "contacts")).toBe("done");
+    expect(rowState(r, "details")).toBe("done");
+    await expectRefused(r);
     expect(isSelected(r, option(MIDDLE.id))).toBe(true);
     expect(sent.sent).toHaveLength(1);
     await press(r, "register-continue");
-    expect(r.queryByTestId("signup-join")).not.toBeNull();
+    expectView(r, "join");
   });
 });
 
@@ -228,12 +240,14 @@ describe("[050 A6] a child with a place in line or an offer", () => {
       divisions: divisions(OPEN, FULL),
     });
     const r = await open(a);
+    await row(r, "program");
     expect(r.queryByTestId(`signup-waiting-${REG.leo}`)).not.toBeNull();
     await start(r);
     await pickGrade(r, "3");
     expect(isSelected(r, option(FIFTH.id))).toBe(true);
     await press(r, "register-continue");
-    await press(r, "details-continue");
+    await doneDetails(r);
+    await press(r, "signup-next");
     expect(r.queryByTestId("register-leaves-line")).toBeNull();
   });
 
@@ -258,6 +272,7 @@ describe("[050 A6] a child with a place in line or an offer", () => {
     };
     const r = await open(api(closed));
     expect(r.queryByTestId("signup-closed-note")).not.toBeNull();
+    await row(r, "program");
     expect(r.queryByTestId(`signup-register-${REG.sofia}`)).not.toBeNull();
     await start(r);
     await pickGrade(r, "3");
@@ -275,6 +290,7 @@ describe("[050 A6] a child with a place in line or an offer", () => {
         children: [leoChild({ waitlist: offer }), sofiaChild()],
       }),
     );
+    await row(r, "program");
     expect(r.queryByTestId(`signup-register-${REG.leo}`)).not.toBeNull();
     expect(r.queryByTestId(`signup-register-${REG.sofia}`)).toBeNull();
   });
