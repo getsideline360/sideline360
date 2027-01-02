@@ -182,6 +182,43 @@ export function filterNotices<T extends { unread: boolean }>(
   return filter === "unread" ? items.filter((item) => item.unread) : [...items];
 }
 
+/** The notices API has no unread total. Count loaded rows, and say so while more pages remain. */
+export function unreadFilterLabel(loadedUnread: number, complete: boolean): string {
+  return complete ? `Unread · ${loadedUnread}` : `${loadedUnread} unread loaded`;
+}
+
+export const MARK_ALL_READ_CONCURRENCY = 5;
+export const MARK_ALL_PARTIAL_FAILURE = "Some notifications couldn't be marked read. Try again.";
+
+export async function markNoticesReadLimited(
+  ids: readonly string[],
+  mark: (id: string) => Promise<void>,
+  concurrency = MARK_ALL_READ_CONCURRENCY,
+): Promise<{ succeeded: number; failed: number }> {
+  let succeeded = 0;
+  let failed = 0;
+  let next = 0;
+
+  async function worker() {
+    while (next < ids.length) {
+      const index = next;
+      next += 1;
+      const id = ids[index];
+      if (!id) continue;
+      try {
+        await mark(id);
+        succeeded += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+  }
+
+  const workers = Math.min(Math.max(concurrency, 1), Math.max(ids.length, 1));
+  await Promise.all(Array.from({ length: ids.length === 0 ? 0 : workers }, () => worker()));
+  return { succeeded, failed };
+}
+
 export function noticeRows(
   items: readonly NoticeItem[],
   orgId: string,

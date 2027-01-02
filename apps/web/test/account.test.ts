@@ -8,13 +8,16 @@ import {
   fieldErrorsFromApi,
   filterNotices,
   formatPhoneForDisplay,
+  MARK_ALL_PARTIAL_FAILURE,
   mapAccountFailure,
+  markNoticesReadLimited,
   normalizePhoneInput,
   noticeHref,
   noticeRows,
   profileViewFromMe,
   SUPPORT_EMAIL,
   SUPPORT_MAILTO,
+  unreadFilterLabel,
   validateProfileDraft,
 } from "../src/lib/account";
 
@@ -123,6 +126,41 @@ describe("account error mapping", () => {
     expect(
       fieldErrorsFromApi(new ApiError(400, "bad_request", { phone: "Enter a valid phone." })),
     ).toEqual({ phone: "Enter a valid phone." });
+  });
+});
+
+describe("mark all read", () => {
+  it("keeps at most five reads in flight", async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const ids = Array.from({ length: 12 }, (_, index) => `notice-${index}`);
+    const result = await markNoticesReadLimited(ids, async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      inFlight -= 1;
+    });
+    expect(result).toEqual({ succeeded: 12, failed: 0 });
+    expect(maxInFlight).toBeLessThanOrEqual(5);
+    expect(maxInFlight).toBeGreaterThan(1);
+  });
+
+  it("reports a partial failure and still finishes the other reads", async () => {
+    const marked: string[] = [];
+    const result = await markNoticesReadLimited(["a", "b", "c"], async (id) => {
+      if (id === "b") throw new Error("read failed");
+      marked.push(id);
+    });
+    expect(result).toEqual({ succeeded: 2, failed: 1 });
+    expect(marked).toEqual(["a", "c"]);
+    expect(MARK_ALL_PARTIAL_FAILURE).toBe("Some notifications couldn't be marked read. Try again.");
+  });
+});
+
+describe("unread filter label", () => {
+  it("says the count is loaded while later pages remain", () => {
+    expect(unreadFilterLabel(3, false)).toBe("3 unread loaded");
+    expect(unreadFilterLabel(3, true)).toBe("Unread · 3");
   });
 });
 

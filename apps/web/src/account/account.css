@@ -88,6 +88,21 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  margin-bottom: 8px;
+}
+
+.acct-helphead h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.acct-helphead p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 .acct-helpicon {
@@ -137,40 +152,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px 16px;
-}
-
-.acct-inforows {
-  display: flex;
-  flex-direction: column;
-}
-
-.acct-inforow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 44px;
-  padding: 10px 0;
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.acct-inforow span {
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.acct-inforow b {
-  color: var(--color-text-primary);
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  font-weight: 700;
-  text-align: right;
-}
-
-.acct-inforow b.acct-pill {
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .acct-field {
@@ -231,14 +212,17 @@
 .acct-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .acct-notices {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-width: 0;
+  padding: 8px 0;
+}
+
+.acct-notices .portalstate {
+  padding: 16px 20px;
 }
 
 .acct-row {
@@ -247,18 +231,23 @@
   gap: 12px;
   width: 100%;
   min-height: 68px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface);
+  padding: 14px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-radius: 0;
+  background: transparent;
   color: inherit;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
 
+.acct-list .acct-row:last-child {
+  border-bottom: 0;
+}
+
 .acct-row.unread {
-  background: var(--color-surface);
+  background: transparent;
 }
 
 .acct-rowicon {
@@ -306,17 +295,21 @@
   text-transform: uppercase;
 }
 
+.acct-notices .acct-pinlbl {
+  padding: 8px 20px 4px;
+}
+
 .acct-helpq {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 .acct-qa {
-  padding: 14px 16px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface);
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-subtle);
+  border-radius: 0;
+  background: transparent;
   color: var(--color-text-secondary);
 }
 
@@ -366,12 +359,14 @@
   align-items: center;
   gap: 8px;
   margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-subtle);
   color: var(--color-text-secondary);
   font-size: var(--type-body-sm-font-size);
 }
 
 .acct-more {
-  margin-top: 12px;
+  padding: 12px 20px 8px;
 }
 
 .sidefoot {
@@ -416,13 +411,15 @@
     padding: 16px;
   }
 
-  .acct-inforow {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
+  .acct-notices {
+    padding: 4px 0;
   }
 
-  .acct-inforow b {
-    text-align: left;
+  .acct-row,
+  .acct-more,
+  .acct-notices .acct-pinlbl,
+  .acct-notices .portalstate {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 }

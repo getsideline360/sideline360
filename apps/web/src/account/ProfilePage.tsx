@@ -196,11 +196,11 @@ export function ProfilePage({
               </div>
             </div>
           ) : (
-            <div className="acct-inforows">
-              <InfoRow label="Full Name" value={view.fullName} />
-              <InfoRow label="Email" value={view.email} />
-              <InfoRow label="Mobile Phone" value={view.phoneDisplay} />
-              <div className="acct-inforow">
+            <div className="acct-fields">
+              <ReadField label="Full Name" value={view.fullName} />
+              <ReadField label="Email" value={view.email} />
+              <ReadField label="Mobile Phone" value={view.phoneDisplay} />
+              <div className="acct-field">
                 <span>Role</span>
                 <b className="acct-pill">{view.roleLabel}</b>
               </div>
@@ -215,15 +215,6 @@ export function ProfilePage({
 function ReadField({ label, value }: { label: string; value: string }) {
   return (
     <div className="acct-field">
-      <span>{label}</span>
-      <b>{value}</b>
-    </div>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="acct-inforow">
       <span>{label}</span>
       <b>{value}</b>
     </div>

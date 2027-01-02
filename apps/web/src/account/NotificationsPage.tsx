@@ -6,10 +6,13 @@ import { useMemo, useState } from "react";
 import { AccountState } from "@/account/ProfilePage";
 import {
   filterNotices,
+  MARK_ALL_PARTIAL_FAILURE,
   mapAccountFailure,
+  markNoticesReadLimited,
   type NoticeRow,
   noticeIcon,
   noticeRows,
+  unreadFilterLabel,
 } from "@/lib/account";
 import { noticeSentence } from "@/lib/notice-sentence";
 import { fetchNotice, fetchNotices, markNoticeRead } from "@/lib/portal-api";
@@ -24,6 +27,7 @@ export function NotificationsPage({ orgId, orgName }: { orgId: string; orgName: 
   const [pageCursor, setPageCursor] = useState<string | null | undefined>(undefined);
   const [extra, setExtra] = useState<NoticeRow[]>([]);
   const [moreError, setMoreError] = useState(false);
+  const [markAllError, setMarkAllError] = useState(false);
   const notices = useQuery({
     queryKey: ["notices", "page"],
     queryFn: () => fetchNotices(),
@@ -43,6 +47,13 @@ export function NotificationsPage({ orgId, orgName }: { orgId: string; orgName: 
   const visible = filterNotices(rows, filter);
   const unreadCount = [...pinned, ...rows].filter((item) => item.unread).length;
   const nextCursor = pageCursor === undefined ? (notices.data?.nextCursor ?? null) : pageCursor;
+  const unreadComplete = nextCursor === null;
+
+  const refreshNotices = async () => {
+    setExtra([]);
+    setPageCursor(undefined);
+    await queryClient.invalidateQueries({ queryKey: ["notices"] });
+  };
 
   const markAll = useMutation({
     mutationFn: async () => {
@@ -57,12 +68,15 @@ export function NotificationsPage({ orgId, orgName }: { orgId: string; orgName: 
         }
         cursor = page.nextCursor;
       }
-      await Promise.all([...ids].map((id) => markNoticeRead(id)));
+      return markNoticesReadLimited([...ids], markNoticeRead);
     },
-    onSuccess: async () => {
-      setExtra([]);
-      setPageCursor(undefined);
-      await queryClient.invalidateQueries({ queryKey: ["notices"] });
+    onSuccess: async (result) => {
+      setMarkAllError(result.failed > 0);
+      await refreshNotices();
+    },
+    onError: async () => {
+      setMarkAllError(true);
+      await refreshNotices();
     },
   });
 
@@ -121,11 +135,14 @@ export function NotificationsPage({ orgId, orgName }: { orgId: string; orgName: 
         title="Notifications"
         sub="Every notice for this account, with the screen it opens."
         actions={
-          unreadCount > 0 ? (
+          unreadCount > 0 || nextCursor ? (
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => markAll.mutate()}
+              onClick={() => {
+                setMarkAllError(false);
+                markAll.mutate();
+              }}
               disabled={markAll.isPending}
             >
               Mark all read
@@ -148,10 +165,15 @@ export function NotificationsPage({ orgId, orgName }: { orgId: string; orgName: 
             className={filter === "unread" ? "on" : ""}
             onClick={() => setFilter("unread")}
           >
-            Unread · {unreadCount}
+            {unreadFilterLabel(unreadCount, unreadComplete)}
           </button>
         </fieldset>
       </div>
+      {markAllError ? (
+        <p className="acct-error" role="alert">
+          {MARK_ALL_PARTIAL_FAILURE}
+        </p>
+      ) : null}
       {empty ? (
         <div className="card stubcard">
           <div className="portalstate">
@@ -159,7 +181,7 @@ export function NotificationsPage({ orgId, orgName }: { orgId: string; orgName: 
           </div>
         </div>
       ) : (
-        <section className="acct-notices">
+        <section className="acct-card acct-notices">
           {visiblePinned.length > 0 ? (
             <>
               <p className="acct-pinlbl">Pinned</p>
@@ -171,11 +193,15 @@ export function NotificationsPage({ orgId, orgName }: { orgId: string; orgName: 
             </>
           ) : null}
           {visible.length === 0 && visiblePinned.length === 0 ? (
-            <div className="card stubcard">
+            nextCursor ? (
+              <div className="portalstate">
+                <h2>No unread notices on the loaded pages</h2>
+              </div>
+            ) : (
               <div className="portalstate">
                 <h2>You’re all caught up</h2>
               </div>
-            </div>
+            )
           ) : (
             <div className="acct-list">
               {visible.map((row) => (
@@ -183,7 +209,7 @@ export function NotificationsPage({ orgId, orgName }: { orgId: string; orgName: 
               ))}
             </div>
           )}
-          {nextCursor && filter === "all" ? (
+          {nextCursor ? (
             <div className="acct-more">
               <button
                 type="button"

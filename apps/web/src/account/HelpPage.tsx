@@ -23,25 +23,25 @@ export function HelpPage({ orgName, profileName }: { orgName: string; profileNam
             <p>Answers for club admins</p>
           </div>
         </div>
+        <div className="acct-helpq">
+          <details className="acct-qa" data-help-copy="waiting">
+            <summary>
+              <span className="acct-qaicon" aria-hidden="true">
+                <Icon name="info" size={14} />
+              </span>
+              <span className="acct-qacopy">
+                <b>Waiting on product copy</b>
+              </span>
+              <Icon name="chevronDown" size={16} />
+            </summary>
+            <p>Questions and answers will appear here once they are approved.</p>
+          </details>
+        </div>
+        <p className="acct-contact">
+          <Icon name="mail" size={14} />
+          <a href={SUPPORT_MAILTO}>{SUPPORT_EMAIL}</a>
+        </p>
       </section>
-      <div className="acct-helpq">
-        <details className="acct-qa" data-help-copy="waiting">
-          <summary>
-            <span className="acct-qaicon" aria-hidden="true">
-              <Icon name="info" size={14} />
-            </span>
-            <span className="acct-qacopy">
-              <b>Waiting on product copy</b>
-            </span>
-            <Icon name="chevronDown" size={16} />
-          </summary>
-          <p>Questions and answers will appear here once they are approved.</p>
-        </details>
-      </div>
-      <p className="acct-contact">
-        <Icon name="mail" size={14} />
-        <a href={SUPPORT_MAILTO}>{SUPPORT_EMAIL}</a>
-      </p>
     </div>
   );
 }
