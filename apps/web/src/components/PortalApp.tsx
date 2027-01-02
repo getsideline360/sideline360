@@ -3,9 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { HelpPage } from "@/account/HelpPage";
+import { NotificationsPage } from "@/account/NotificationsPage";
+import { ProfilePage } from "@/account/ProfilePage";
 import { ClubChooser } from "@/components/ClubChooser";
 import { PermissionDenied } from "@/components/PermissionDenied";
 import { Shell } from "@/components/Shell";
+import type { AccountPage } from "@/lib/account";
 import { isDevSessionActive } from "@/lib/dev-session";
 import { MODE_COOKIE, modeFromUserChoice } from "@/lib/mode";
 import { noticeSentence } from "@/lib/notice-sentence";
@@ -42,7 +46,15 @@ function noticeWhen(iso: string): string {
   return date.toLocaleDateString();
 }
 
-export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
+export function PortalApp({
+  orgId,
+  tab,
+  accountPage,
+}: {
+  orgId?: string;
+  tab?: string;
+  accountPage?: AccountPage;
+}) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<"light" | "dark">("light");
@@ -85,7 +97,7 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
   const notices = useQuery({
     queryKey: ["notices"],
     enabled: Boolean(allowedOrgId) && detail.isSuccess && detailAllowsPortal,
-    queryFn: fetchNotices,
+    queryFn: () => fetchNotices(),
     retry: false,
   });
 
@@ -106,10 +118,10 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
   }, [access, orgId, router]);
 
   useEffect(() => {
-    if (tab && !isPortalTab(tab) && allowedOrgId) {
+    if (!accountPage && tab && !isPortalTab(tab) && allowedOrgId) {
       router.replace(`/orgs/${allowedOrgId}/overview`);
     }
-  }, [tab, allowedOrgId, router]);
+  }, [tab, allowedOrgId, router, accountPage]);
 
   const seasons = detail.data?.seasons.items ?? [];
   useEffect(() => {
@@ -244,6 +256,7 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
     orgName: detail.data.name,
     leagueName: detail.data.league?.name ?? null,
     tab: tab && isPortalTab(tab) ? tab : "overview",
+    navActive: accountPage ? null : tab && isPortalTab(tab) ? tab : "overview",
     seasons,
     seasonId,
     seasonName: seasons.find((season) => season.id === seasonId)?.name ?? null,
@@ -273,7 +286,23 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
     unreadCount: noticeItems.filter((item) => item.unread).length,
   };
 
-  return <Shell mode={mode} portal={portal} tab={portal.tab} />;
+  if (!accountPage) {
+    return <Shell mode={mode} portal={portal} tab={portal.tab} />;
+  }
+
+  return (
+    <Shell mode={mode} portal={portal} tab={portal.tab}>
+      {accountPage === "profile" ? (
+        <ProfilePage orgName={portal.orgName} roleLabel="Org Admin" />
+      ) : null}
+      {accountPage === "notifications" ? (
+        <NotificationsPage orgId={portal.orgId} orgName={portal.orgName} />
+      ) : null}
+      {accountPage === "help" ? (
+        <HelpPage orgName={portal.orgName} profileName={portal.profileName} />
+      ) : null}
+    </Shell>
+  );
 }
 
 function PortalLoading({ label }: { label: string }) {
