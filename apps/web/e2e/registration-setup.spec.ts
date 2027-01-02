@@ -619,6 +619,10 @@ test("the registrations hub fits at 1024 with long season data", async ({ page }
   await page.getByRole("link", { name: "Registrations" }).click();
   await expect(page.getByRole("heading", { name: "Registrations" })).toBeVisible();
   await expect(page.getByText("Tackle football").first()).toBeVisible();
+  const seededRow = page.locator(".regtable tbody tr").filter({ hasText: "Fall 2027" });
+  await expect(seededRow.getByRole("link", { name: "Manage" })).toBeVisible();
+  await expect(seededRow).toContainText("$");
+  await expect(seededRow).toContainText(/\b\d{2,}\b/);
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;
     const manage = [...document.querySelectorAll("a")].find((el) => el.textContent === "Manage");
