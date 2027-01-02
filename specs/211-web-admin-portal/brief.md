@@ -164,6 +164,7 @@ None.
 - [x] Brief for card #111. Card #111 approved by the product owner 2027-01-01; brief approved and merged by the product owner (web owner) 2027-01-01 (PR #112).
 - [ ] Implementation
   - [x] PR 1: portal shell and access gate (PR #114)
+  - [x] Shared shell polish: profile, registration-page badge, and service status card
   - [ ] PR 2: registration setup screens
   - [ ] PR 3: contact email and open/close (after 185)
   - [ ] PR 4: cap handling and denial tests (after 139)

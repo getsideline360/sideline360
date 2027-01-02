@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  liveSyncActive,
   portalNavCounts,
   portalProfileName,
   portalProfileRole,
-  registrationsNavCount,
+  registrationPageCount,
+  registrationPageIsActive,
+  registrationPageLabel,
+  serviceStatusFromHealth,
 } from "../src/lib/portal-shell";
 
 describe("portal profile", () => {
@@ -34,20 +36,55 @@ describe("portal profile", () => {
   });
 });
 
-describe("portal nav counts", () => {
-  it("shows a registrations count only when season detail includes one", () => {
-    expect(registrationsNavCount({ registration: { registeredCount: 12 } })).toBe(12);
-    expect(registrationsNavCount({ registration: null })).toBeNull();
-    expect(registrationsNavCount(undefined)).toBeNull();
-    expect(portalNavCounts(12)).toEqual({ registrations: 12 });
+describe("registration page count", () => {
+  it("counts draft and live pages on current and upcoming seasons, including a missing registration", () => {
+    expect(registrationPageIsActive(null)).toBe(true);
+    expect(registrationPageIsActive({ state: "not_opened" })).toBe(true);
+    expect(registrationPageIsActive({ state: "open" })).toBe(true);
+    expect(registrationPageIsActive({ state: "closed" })).toBe(false);
+
+    expect(
+      registrationPageCount(
+        [
+          { id: "a", status: "current" },
+          { id: "b", status: "upcoming" },
+          { id: "c", status: "ended" },
+        ],
+        [
+          { registration: { state: "open" } },
+          { registration: null },
+          { registration: { state: "open" } },
+        ],
+      ),
+    ).toBe(2);
+  });
+
+  it("hides the badge at zero and while season details are still loading", () => {
+    expect(
+      registrationPageCount(
+        [{ id: "a", status: "current" }],
+        [{ registration: { state: "closed" } }],
+      ),
+    ).toBe(0);
+    expect(registrationPageCount([{ id: "a", status: "upcoming" }], [undefined])).toBeNull();
+    expect(portalNavCounts(0)).toEqual({});
     expect(portalNavCounts(null)).toEqual({});
+    expect(portalNavCounts(4)).toEqual({ registrations: 4 });
+    expect(registrationPageLabel(1)).toBe("1 registration page");
+    expect(registrationPageLabel(4)).toBe("4 registration pages");
   });
 });
 
-describe("live sync", () => {
-  it("is active only when health reports the API reachable", () => {
-    expect(liveSyncActive(true)).toBe(true);
-    expect(liveSyncActive(false)).toBe(false);
-    expect(liveSyncActive(null)).toBe(false);
+describe("service status", () => {
+  it("reports checking, online, and unavailable from the health request", () => {
+    expect(serviceStatusFromHealth({ pending: true, fetching: true, reachable: undefined })).toBe(
+      "checking",
+    );
+    expect(serviceStatusFromHealth({ pending: false, fetching: false, reachable: true })).toBe(
+      "online",
+    );
+    expect(serviceStatusFromHealth({ pending: false, fetching: false, reachable: false })).toBe(
+      "unavailable",
+    );
   });
 });

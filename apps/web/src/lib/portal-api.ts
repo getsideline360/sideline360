@@ -32,11 +32,16 @@ export async function fetchSeasonDetail(orgId: string, seasonId: string): Promis
   );
 }
 
+const HEALTH_TIMEOUT_MS = 8_000;
+
 /** Unauthenticated `/healthz`. True only when the API reports ok. */
 export async function fetchApiReachable(): Promise<boolean> {
   const { apiBaseUrl } = getPublicConfig();
   try {
-    const response = await fetch(`${apiBaseUrl}/healthz`, { cache: "no-store" });
+    const response = await fetch(`${apiBaseUrl}/healthz`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    });
     if (!response.ok) return false;
     return HealthResponse.safeParse(await response.json()).success;
   } catch {

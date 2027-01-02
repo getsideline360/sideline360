@@ -1,6 +1,8 @@
-import type { MeResponse } from "@sm/contracts";
+import type { MeResponse, SeasonCard, SeasonDetail } from "@sm/contracts";
 import { PORTAL_PERMISSION } from "./portal-gate";
 import type { PortalTabSlug } from "./portal-tabs";
+
+export type ServiceStatus = "checking" | "online" | "unavailable";
 
 /** Display name from `/v1/me`. Falls back to email when the profile is missing. */
 export function portalProfileName(me: Pick<MeResponse, "email" | "profile">): string {
@@ -17,21 +19,54 @@ export function portalProfileRole(permissions: readonly string[]): string | null
   return permissions.includes(PORTAL_PERMISSION) ? "Org Admin" : null;
 }
 
-/** Registrations badge: season detail `registeredCount` when the API sent it. */
-export function registrationsNavCount(
-  detail: { registration: { registeredCount: number } | null } | null | undefined,
+/**
+ * A registration page the hub Active tab would list: draft or live, not closed.
+ * Null registration is a draft.
+ */
+export function registrationPageIsActive(
+  registration: Pick<NonNullable<SeasonDetail["registration"]>, "state"> | null | undefined,
+): boolean {
+  if (registration === undefined) return false;
+  if (!registration || registration.state === "not_opened") return true;
+  return registration.state === "open";
+}
+
+/**
+ * Count registration pages on the loaded current and upcoming seasons.
+ * Ended seasons wait for the hub. Returns null until every counted season has loaded.
+ */
+export function registrationPageCount(
+  seasons: readonly Pick<SeasonCard, "id" | "status">[],
+  details: ReadonlyArray<
+    { registration: Pick<NonNullable<SeasonDetail["registration"]>, "state"> | null } | undefined
+  >,
 ): number | null {
-  const count = detail?.registration?.registeredCount;
-  return typeof count === "number" ? count : null;
+  const counted = seasons
+    .map((season, index) => ({ season, detail: details[index] }))
+    .filter(({ season }) => season.status === "current" || season.status === "upcoming");
+  if (counted.length === 0) return 0;
+  if (counted.some(({ detail }) => detail === undefined)) return null;
+  return counted.filter(({ detail }) => registrationPageIsActive(detail?.registration ?? null))
+    .length;
+}
+
+export function registrationPageLabel(count: number): string {
+  return count === 1 ? "1 registration page" : `${count} registration pages`;
 }
 
 export function portalNavCounts(
   registrations: number | null,
 ): Partial<Record<PortalTabSlug, number>> {
-  return registrations === null ? {} : { registrations };
+  return registrations !== null && registrations > 0 ? { registrations } : {};
 }
 
-/** Live Sync is shown only when `/healthz` reports the API and database are up. */
-export function liveSyncActive(reachable: boolean | null | undefined): boolean {
-  return reachable === true;
+/** Map `/healthz` into the sidebar card. The check only proves the API and database answer. */
+export function serviceStatusFromHealth(input: {
+  pending: boolean;
+  fetching: boolean;
+  reachable: boolean | undefined;
+}): ServiceStatus {
+  if (input.reachable === true) return "online";
+  if (input.pending || input.fetching) return "checking";
+  return "unavailable";
 }

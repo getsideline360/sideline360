@@ -393,11 +393,21 @@ a {
 
 .orgname,
 .scopename,
-.droptitle,
-.profname {
+.droptitle {
   font-size: var(--type-label-font-size);
   line-height: var(--type-label-line-height);
   font-weight: var(--type-label-font-weight);
+}
+
+.profname {
+  display: block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
 }
 
 .profmeta {
@@ -410,8 +420,7 @@ a {
 .profrole {
   font-size: var(--type-caption-font-size);
   line-height: var(--type-caption-line-height);
-  color: var(--color-on-brand-surface);
-  opacity: 0.8;
+  color: #a9bbd6;
 }
 
 @media (max-width: 1024px) {
@@ -434,8 +443,7 @@ a {
   opacity: 0.8;
 }
 
-.crest,
-.avatar {
+.crest {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
@@ -455,7 +463,17 @@ a {
 }
 
 .avatar {
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--portal-crest);
+  color: var(--color-brand-surface);
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  flex: none;
 }
 
 .scopecard {
@@ -494,6 +512,10 @@ a {
   align-items: center;
   gap: var(--space-xs);
   cursor: pointer;
+}
+
+.profbtn {
+  gap: 10px;
 }
 
 .portal .seasonwide .seasonbtn {
@@ -981,26 +1003,28 @@ a {
 
 .navcount {
   margin-left: auto;
-  min-width: 20px;
-  height: 20px;
+  min-width: 22px;
+  min-height: 22px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--color-bg);
+  background: #eef2f7;
   color: var(--color-text-secondary);
   font-size: var(--type-caption-font-size);
-  line-height: 20px;
+  line-height: 22px;
   font-weight: 700;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.side .ni.on .navcount,
-.navpanel .ni.on .navcount {
-  background: var(--color-surface);
+[data-theme="dark"] .navcount {
+  background: var(--color-surface-raised);
 }
 
-.synccard,
-.syncnote {
+.sidefoot {
   margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .synccard {
@@ -1009,7 +1033,7 @@ a {
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
 }
 
@@ -1021,19 +1045,36 @@ a {
   flex: none;
 }
 
+.syncdot.checking {
+  background: var(--color-text-muted);
+}
+
+.syncdot.warn {
+  background: var(--color-warning);
+}
+
 .syncname {
   display: block;
-  font-size: var(--type-label-font-size);
-  line-height: var(--type-label-line-height);
-  font-weight: var(--type-label-font-weight);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 700;
   color: var(--color-text-primary);
 }
 
-.syncdetail,
-.syncnote {
+.syncdetail {
   display: block;
   margin-bottom: 0;
   font-size: var(--type-caption-font-size);
   line-height: var(--type-caption-line-height);
   color: var(--color-text-muted);
+}
+
+.syncretry {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  font-size: var(--type-caption-font-size);
+  cursor: pointer;
 }

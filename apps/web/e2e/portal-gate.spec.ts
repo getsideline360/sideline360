@@ -87,6 +87,13 @@ test("an Org Admin lands in the portal shell", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Overview" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /overview/i })).toBeVisible();
+  await expect(page.locator(".profname")).toHaveText("Dana Whitfield");
+  await expect(page.locator(".profrole")).toHaveText("Org Admin");
+  await expect(page.locator(".synccard")).toContainText("Online");
+  await expect(page.locator(".synccard")).toContainText("Service available");
+  await expect(
+    page.getByRole("link", { name: /Registrations, \d+ registration pages?/ }),
+  ).toBeVisible();
 });
 
 test("a Coach is denied and sees no roster data", async ({ page }) => {

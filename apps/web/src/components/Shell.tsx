@@ -4,7 +4,21 @@ import { Icon } from "@/ui/icons";
 import { AdminPageHead } from "@/ui/PageHead";
 import { AppFrame, type PortalChrome } from "./AppFrame";
 
-export function Shell({ mode, portal, tab }: { mode: Mode; portal: PortalChrome; tab: string }) {
+export function Shell({
+  mode,
+  portal,
+  tab,
+  setupSeasonId,
+  accountPage,
+}: {
+  mode: Mode;
+  portal: PortalChrome;
+  tab: string;
+  setupSeasonId?: string | undefined;
+  accountPage?: string | undefined;
+}) {
+  void setupSeasonId;
+  void accountPage;
   const current = portalTab(tab);
   return (
     <AppFrame mode={mode} signedIn portal={{ ...portal, tab: current.slug }}>

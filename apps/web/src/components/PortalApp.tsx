@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ClubChooser } from "@/components/ClubChooser";
@@ -20,11 +20,11 @@ import {
 } from "@/lib/portal-api";
 import { mapPortalFailure, portalAccess } from "@/lib/portal-gate";
 import {
-  liveSyncActive,
   portalNavCounts,
   portalProfileName,
   portalProfileRole,
-  registrationsNavCount,
+  registrationPageCount,
+  serviceStatusFromHealth,
 } from "@/lib/portal-shell";
 import { isPortalTab } from "@/lib/portal-tabs";
 import { getBrowserAccessToken } from "@/lib/supabase/browser";
@@ -51,7 +51,17 @@ function noticeWhen(iso: string): string {
   return date.toLocaleDateString();
 }
 
-export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
+export function PortalApp({
+  orgId,
+  tab,
+  setupSeasonId,
+  accountPage,
+}: {
+  orgId?: string;
+  tab?: string;
+  setupSeasonId?: string | undefined;
+  accountPage?: string | undefined;
+}) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<"light" | "dark">("light");
@@ -254,14 +264,19 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
 
   const seasonsState: PortalChrome["seasonsState"] = seasons.length === 0 ? "empty" : "ready";
 
+  const resolvedTab = tab && isPortalTab(tab) ? tab : "overview";
+
   return (
     <PortalShell
       mode={mode}
+      setupSeasonId={setupSeasonId}
+      accountPage={accountPage}
       portalBase={{
         orgId: access.org.id,
         orgName: detail.data.name,
         leagueName: detail.data.league?.name ?? null,
-        tab: tab && isPortalTab(tab) ? tab : "overview",
+        tab: resolvedTab,
+        navActive: accountPage ? null : resolvedTab,
         seasons,
         seasonId,
         seasonName: seasons.find((season) => season.id === seasonId)?.name ?? null,
@@ -290,7 +305,14 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
           });
         },
         unreadCount: noticeItems.filter((item) => item.unread).length,
-        apiReachable: liveSyncActive(health.data),
+        serviceStatus: serviceStatusFromHealth({
+          pending: health.isPending,
+          fetching: health.isFetching,
+          reachable: health.data,
+        }),
+        onRetryHealth: () => {
+          void health.refetch();
+        },
       }}
     />
   );
@@ -299,23 +321,41 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
 function PortalShell({
   mode,
   portalBase,
+  setupSeasonId,
+  accountPage,
 }: {
   mode: "light" | "dark";
   portalBase: Omit<PortalChrome, "navCounts">;
+  setupSeasonId?: string | undefined;
+  accountPage?: string | undefined;
 }) {
-  const season = useQuery({
-    queryKey: ["admin-season", portalBase.orgId, portalBase.seasonId],
-    enabled: Boolean(portalBase.seasonId),
-    queryFn: () => fetchSeasonDetail(portalBase.orgId, portalBase.seasonId as string),
-    retry: false,
+  const details = useQueries({
+    queries: portalBase.seasons.map((season) => ({
+      queryKey: ["season", portalBase.orgId, season.id],
+      queryFn: () => fetchSeasonDetail(portalBase.orgId, season.id),
+      retry: false,
+    })),
   });
 
   const portal: PortalChrome = {
     ...portalBase,
-    navCounts: portalNavCounts(registrationsNavCount(season.data)),
+    navCounts: portalNavCounts(
+      registrationPageCount(
+        portalBase.seasons,
+        details.map((detail) => detail.data),
+      ),
+    ),
   };
 
-  return <Shell mode={mode} portal={portal} tab={portal.tab} />;
+  return (
+    <Shell
+      mode={mode}
+      portal={portal}
+      tab={portal.tab}
+      setupSeasonId={setupSeasonId}
+      accountPage={accountPage}
+    />
+  );
 }
 
 function PortalLoading({ label }: { label: string }) {

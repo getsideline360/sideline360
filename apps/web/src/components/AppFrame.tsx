@@ -5,6 +5,7 @@ import { SPORT_LABELS } from "@sm/domain";
 import type { Mode } from "@sm/theme";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { registrationPageLabel, type ServiceStatus } from "@/lib/portal-shell";
 import { orgInitials, PORTAL_TABS, type PortalTabSlug } from "@/lib/portal-tabs";
 import { trapTab } from "@/ui/focus";
 import { Icon } from "@/ui/icons";
@@ -24,6 +25,7 @@ export type PortalChrome = {
   orgName: string;
   leagueName: string | null;
   tab: PortalTabSlug;
+  navActive?: PortalTabSlug | null;
   seasons: SeasonCard[];
   seasonId: string | null;
   seasonName: string | null;
@@ -39,7 +41,8 @@ export type PortalChrome = {
   onMarkAllRead: () => void;
   unreadCount: number;
   navCounts?: Partial<Record<PortalTabSlug, number>>;
-  apiReachable?: boolean;
+  serviceStatus?: ServiceStatus;
+  onRetryHealth?: () => void;
 };
 
 const KIT_NAV = [{ href: "/", label: "Home", icon: "home" }] as const;
@@ -210,14 +213,14 @@ export function AppFrame({
                 <div className="navlbl">League administration</div>
                 <PortalNav
                   orgId={portal.orgId}
-                  tab={portal.tab}
+                  tab={portal.navActive === undefined ? portal.tab : portal.navActive}
                   counts={portal.navCounts}
                   onNavigate={closeNav}
                 />
-                <LiveSync apiReachable={portal.apiReachable === true} />
                 <div className="drawermode">
                   <ModeToggle mode={mode} />
                 </div>
+                <SideFoot portal={portal} />
               </>
             ) : (
               <>
@@ -242,8 +245,12 @@ export function AppFrame({
               <>
                 <ScopeCard />
                 <div className="navlbl">League administration</div>
-                <PortalNav orgId={portal.orgId} tab={portal.tab} counts={portal.navCounts} />
-                <LiveSync apiReachable={portal.apiReachable === true} />
+                <PortalNav
+                  orgId={portal.orgId}
+                  tab={portal.navActive === undefined ? portal.tab : portal.navActive}
+                  counts={portal.navCounts}
+                />
+                <SideFoot portal={portal} />
               </>
             ) : (
               <>
@@ -287,7 +294,7 @@ function PortalNav({
   onNavigate,
 }: {
   orgId: string;
-  tab: PortalTabSlug;
+  tab: PortalTabSlug | null;
   counts?: Partial<Record<PortalTabSlug, number>> | undefined;
   onNavigate?: (() => void) | undefined;
 }) {
@@ -301,11 +308,16 @@ function PortalNav({
             className={`ni${item.slug === tab ? " on" : ""}`}
             href={`/orgs/${orgId}/${item.slug}`}
             aria-current={item.slug === tab ? "page" : undefined}
+            {...(item.slug === "registrations" && typeof count === "number" && count > 0
+              ? { "aria-label": `${item.label}, ${registrationPageLabel(count)}` }
+              : {})}
             {...(onNavigate ? { onClick: onNavigate } : {})}
           >
             <Icon name={item.icon} size={16} />
             {item.label}
-            {typeof count === "number" ? <span className="navcount">{count}</span> : null}
+            {typeof count === "number" && count > 0 ? (
+              <span className="navcount">{count}</span>
+            ) : null}
           </Link>
         );
       })}
@@ -313,19 +325,61 @@ function PortalNav({
   );
 }
 
-function LiveSync({ apiReachable }: { apiReachable: boolean }) {
-  if (!apiReachable) {
-    return <p className="syncnote">Web & Mobile share one account</p>;
-  }
+function SideFoot({ portal }: { portal: PortalChrome }) {
   return (
-    <div className="synccard">
-      <span className="syncdot" aria-hidden="true" />
-      <span>
-        <span className="syncname">Live Sync Active</span>
-        <span className="syncdetail">Web & Mobile synced</span>
-      </span>
+    <div className="sidefoot">
+      <ServiceCard status={portal.serviceStatus ?? "checking"} onRetry={portal.onRetryHealth} />
     </div>
   );
+}
+
+function ServiceCard({
+  status,
+  onRetry,
+}: {
+  status: ServiceStatus;
+  onRetry?: (() => void) | undefined;
+}) {
+  switch (status) {
+    case "checking":
+      return (
+        <div className="synccard" role="status">
+          <span className="syncdot checking" aria-hidden="true" />
+          <span>
+            <span className="syncname">Checking connection…</span>
+          </span>
+        </div>
+      );
+    case "online":
+      return (
+        <div className="synccard" role="status">
+          <span className="syncdot" aria-hidden="true" />
+          <span>
+            <span className="syncname">Online</span>
+            <span className="syncdetail">Service available</span>
+          </span>
+        </div>
+      );
+    case "unavailable":
+      return (
+        <div className="synccard" role="status">
+          <span className="syncdot warn" aria-hidden="true" />
+          <span>
+            <span className="syncname">Unavailable</span>
+            <span className="syncdetail">Can't reach the service</span>
+          </span>
+          {onRetry ? (
+            <button type="button" className="syncretry" onClick={onRetry}>
+              Retry
+            </button>
+          ) : null}
+        </div>
+      );
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
+  }
 }
 
 function noticeIcon(kind: string): string {
@@ -598,7 +652,9 @@ function ProfileControl({
           {orgInitials(portal.profileName)}
         </span>
         <span className="profmeta">
-          <span className="profname">{portal.profileName}</span>
+          <span className="profname" title={portal.profileName}>
+            {portal.profileName}
+          </span>
           {portal.profileRole ? <span className="profrole">{portal.profileRole}</span> : null}
         </span>
         <Icon name="chevronDown" size={14} />
