@@ -43,14 +43,15 @@ import { uploadWaiverPdf, WAIVER_UPLOAD_ENABLED } from "@/lib/waiver-upload";
 import { Drawer } from "@/ui/Drawer";
 import { AdminPageHead } from "@/ui/PageHead";
 import { EmptyState, ErrorState } from "@/ui/States";
-import { Stepper, WizardActions } from "@/ui/Stepper";
 import { useToast } from "@/ui/Toast";
 import {
   ALWAYS_ASKED,
   basisLabel,
   divisionRange,
   PAPER,
+  QUESTION_DETAILS,
   QUESTION_LABELS,
+  REQUIRED_WAIVERS,
   registrationStatus,
   sportLabel,
 } from "./labels";
@@ -123,7 +124,7 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
       );
     }
     if (mapped.kind === "not-found") {
-      return <NotFoundCard />;
+      return <NotFoundCard orgId={orgId} />;
     }
     return (
       <ErrorState
@@ -151,8 +152,10 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
     <div className="regsetup">
       <p className="regback">
         <Link className="regbacklink" href={`/orgs/${orgId}/registrations`}>
-          Registrations hub
+          ‹ Registrations hub
         </Link>
+        <span className="regbacksep">›</span>
+        <span>{detail.name}</span>
       </p>
       <AdminPageHead
         kicker={`${detail.name} registration setup · step ${step} of 2`}
@@ -165,7 +168,23 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
               : "Draft · sign-ups not opened yet"
         }
       />
-      <Stepper steps={["Season & Divisions", "Waivers"]} step={step} />
+      <div className="regsteprow">
+        <ol className="regsteps">
+          <li>
+            <button type="button" className={step === 1 ? "on" : ""} onClick={() => setStep(1)}>
+              <span className="regstepnum">{step > 1 ? "✓" : "1"}</span>
+              Season & Divisions
+            </button>
+          </li>
+          <li>
+            <button type="button" className={step === 2 ? "on" : ""} onClick={() => setStep(2)}>
+              <span className="regstepnum">2</span>
+              Waivers
+            </button>
+          </li>
+        </ol>
+        <span className={`regstatus ${status.key}`}>{status.label}</span>
+      </div>
 
       {banner ? <ConflictBanner failure={banner} onDismiss={() => setBanner(null)} /> : null}
 
@@ -218,11 +237,23 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
         />
       )}
 
-      {step === 2 ? (
-        <WizardActions back="Back to Season & Divisions" next="" onBack={() => setStep(1)} />
-      ) : (
-        <WizardActions next="Next: Waivers" onNext={() => setStep(2)} />
-      )}
+      <div className="regpagefoot">
+        {step === 2 ? (
+          <button type="button" className="btn btn-ghost" onClick={() => setStep(1)}>
+            Back to Season & Divisions
+          </button>
+        ) : (
+          <span />
+        )}
+        <span className="regmeta">Last saved {formatSaved(detail.updatedAt)}</span>
+        {step === 1 ? (
+          <button type="button" className="btn btn-blue" onClick={() => setStep(2)}>
+            Next: Waivers
+          </button>
+        ) : (
+          <span />
+        )}
+      </div>
 
       <DivisionDrawer
         key={editDivision?.id ?? "new-division"}
@@ -284,6 +315,17 @@ function QuestionSwitch({
       <span>{checked ? "On" : "Off"}</span>
     </button>
   );
+}
+
+function formatSaved(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 function dollarsFromCents(cents: number): string {
@@ -472,14 +514,17 @@ function StepOne({
           </label>
         </div>
         {canEdit ? (
-          <button
-            type="button"
-            className="btn btn-blue"
-            disabled={saveSeason.isPending}
-            onClick={() => saveSeason.mutate()}
-          >
-            Save season
-          </button>
+          <div className="regsecfoot">
+            <span className="regmeta">Last saved {formatSaved(detail.updatedAt)}</span>
+            <button
+              type="button"
+              className="btn btn-blue"
+              disabled={saveSeason.isPending}
+              onClick={() => saveSeason.mutate()}
+            >
+              Save season
+            </button>
+          </div>
         ) : null}
       </section>
 
@@ -519,7 +564,7 @@ function StepOne({
                     {division.can.edit ? (
                       <button
                         type="button"
-                        className="btn btn-ghost"
+                        className="regtextlink"
                         onClick={() => onEditDivision(division)}
                       >
                         Edit
@@ -528,7 +573,7 @@ function StepOne({
                     {division.can.remove ? (
                       <button
                         type="button"
-                        className="btn btn-ghost"
+                        className="regtextlink"
                         onClick={() => removeDivision.mutate(division)}
                       >
                         Remove
@@ -564,25 +609,30 @@ function StepOne({
           </p>
         ) : null}
         {fees.can.setFee ? (
-          <button
-            type="button"
-            className="btn btn-blue"
-            disabled={saveFee.isPending}
-            onClick={() => {
-              const parsed = feeAmountFromInput(feeText);
-              if (
-                !parsed.ok ||
-                (parsed.cents !== null &&
-                  (parsed.cents < FEE_MIN_CENTS || parsed.cents > FEE_MAX_CENTS))
-              ) {
-                setFeeInvalid(true);
-                return;
-              }
-              saveFee.mutate(parsed.cents);
-            }}
-          >
-            Save fee
-          </button>
+          <div className="regsecfoot">
+            <span className="regmeta">
+              Last saved {formatSaved(fees.fee?.updatedAt ?? detail.updatedAt)}
+            </span>
+            <button
+              type="button"
+              className="btn btn-blue"
+              disabled={saveFee.isPending}
+              onClick={() => {
+                const parsed = feeAmountFromInput(feeText);
+                if (
+                  !parsed.ok ||
+                  (parsed.cents !== null &&
+                    (parsed.cents < FEE_MIN_CENTS || parsed.cents > FEE_MAX_CENTS))
+                ) {
+                  setFeeInvalid(true);
+                  return;
+                }
+                saveFee.mutate(parsed.cents);
+              }}
+            >
+              Save fee
+            </button>
+          </div>
         ) : null}
       </section>
 
@@ -593,7 +643,10 @@ function StepOne({
         <p className="regmeta">Always asked</p>
         <ul className="reglocked">
           {ALWAYS_ASKED.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item.title}>
+              <strong>{item.title}</strong>
+              <span className="regsub">{item.detail}</span>
+            </li>
           ))}
         </ul>
         <ul className="regswitches">
@@ -602,7 +655,10 @@ function StepOne({
             const labelId = `question-${item}`;
             return (
               <li key={item}>
-                <span id={labelId}>{QUESTION_LABELS[item]}</span>
+                <span>
+                  <strong id={labelId}>{QUESTION_LABELS[item]}</strong>
+                  <span className="regsub">{QUESTION_DETAILS[item]}</span>
+                </span>
                 <QuestionSwitch
                   checked={checked}
                   disabled={!canEdit}
@@ -619,14 +675,17 @@ function StepOne({
           })}
         </ul>
         {canEdit ? (
-          <button
-            type="button"
-            className="btn btn-blue"
-            disabled={saveQuestions.isPending}
-            onClick={() => saveQuestions.mutate()}
-          >
-            Save questions
-          </button>
+          <div className="regsecfoot">
+            <span className="regmeta">Last saved {formatSaved(detail.updatedAt)}</span>
+            <button
+              type="button"
+              className="btn btn-blue"
+              disabled={saveQuestions.isPending}
+              onClick={() => saveQuestions.mutate()}
+            >
+              Save questions
+            </button>
+          </div>
         ) : null}
       </section>
     </>
@@ -679,17 +738,20 @@ function StepTwo({
                 </span>
               </div>
               <div className="regactions">
+                <span className={`regbadge${REQUIRED_WAIVERS.has(kind) ? " req" : ""}`}>
+                  {REQUIRED_WAIVERS.has(kind) ? "Required" : "Optional"} · At sign-up
+                </span>
                 {current ? (
                   <button
                     type="button"
-                    className="btn btn-ghost"
+                    className="regtextlink"
                     onClick={() => void onView(current.fileId, current.name)}
                   >
                     View
                   </button>
                 ) : null}
                 {canEdit && (WAIVER_UPLOAD_ENABLED || current) ? (
-                  <button type="button" className="btn btn-ghost" onClick={() => onAssign(kind)}>
+                  <button type="button" className="regtextlink" onClick={() => onAssign(kind)}>
                     {WAIVER_UPLOAD_ENABLED ? (current ? "Replace" : "Upload") : "Edit"}
                   </button>
                 ) : null}
@@ -699,7 +761,7 @@ function StepTwo({
                 {canEdit && current ? (
                   <button
                     type="button"
-                    className="btn btn-ghost"
+                    className="regtextlink"
                     onClick={() => void onRemove(kind, current.version)}
                   >
                     Remove
@@ -791,6 +853,7 @@ function DivisionDrawer({
   return (
     <Drawer
       open={open}
+      className="regdrawer"
       kicker="Divisions"
       title={division ? "Edit division" : "Add Division"}
       onClose={onClose}
@@ -954,6 +1017,7 @@ function WaiverDrawer({
   return (
     <Drawer
       open={open}
+      className="regdrawer"
       kicker="Waivers"
       title={kind ? PAPER[kind] : "Waiver"}
       sub={

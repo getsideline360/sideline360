@@ -152,6 +152,7 @@ export const RULES: Rule[] = [
     "apps/web/src/lib/registration-api.ts",
     "apps/web/src/lib/api-bytes.ts",
     "apps/web/src/lib/waiver-upload.ts",
+    "apps/web/src/lib/waiver-upload-flag.ts",
     "apps/web/test/waiver-upload.test.ts",
     "apps/web/src/components/registration/**",
     "apps/web/src/components/registration/NotFoundCard.tsx",

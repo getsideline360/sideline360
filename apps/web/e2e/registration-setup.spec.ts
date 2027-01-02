@@ -1,13 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { Harness, type StackEnv } from "../../../e2e/runner/harness.ts";
-
-const WAIVER_UPLOAD_ENABLED = readFileSync(
-  new URL("../src/lib/waiver-upload.ts", import.meta.url),
-  "utf8",
-).includes("export const WAIVER_UPLOAD_ENABLED = true");
+import { WAIVER_UPLOAD_ENABLED } from "../src/lib/waiver-upload-flag.ts";
 
 const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
 const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "marcus.reyes@example.com";
@@ -32,6 +27,9 @@ async function requireStack() {
   if (!isLoopback(API_BASE)) {
     test.skip(true, "registration setup e2e runs only when API_BASE is 127.0.0.1 or localhost");
   }
+  if (!isLoopback(MAILPIT)) {
+    test.skip(true, "registration setup e2e runs only when Mailpit is 127.0.0.1 or localhost");
+  }
   let stack: StackEnv;
   try {
     stack = localStack();
@@ -41,6 +39,12 @@ async function requireStack() {
   }
   if (!isLoopback(stack.dbUrl)) {
     test.skip(true, "registration setup e2e runs only when the DB host is 127.0.0.1 or localhost");
+  }
+  if (!isLoopback(stack.apiUrl)) {
+    test.skip(true, "registration setup e2e runs only when stack.apiUrl is 127.0.0.1 or localhost");
+  }
+  if (!isLoopback(stack.mailpitUrl) || !isLoopback(MAILPIT)) {
+    test.skip(true, "registration setup e2e runs only when Mailpit is 127.0.0.1 or localhost");
   }
   try {
     const health = await fetch(`${API_BASE}/healthz`);
@@ -154,12 +158,139 @@ type ClubBFixture = {
 };
 
 let clubBFixture: ClubBFixture | null = null;
-let clubBOrgId: string | null = null;
+let clubASeasonId: string | null = null;
+let clubASeasonName: string | null = null;
 
-async function clubBSeasonId(clubBId: string): Promise<string> {
+async function withHarness<T>(fn: (harness: Harness) => Promise<T>): Promise<T> {
   const stack = localStack();
   const harness = new Harness(stack, API_BASE, stack.dbUrl);
   try {
+    return await fn(harness);
+  } finally {
+    await harness.close();
+  }
+}
+
+function uuidList(ids: string[]): string {
+  for (const id of ids) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("fixture id is not a uuid");
+  }
+  return ids.map((id) => `'${id}'`).join(", ");
+}
+
+function ownerScript(body: string): void {
+  const script = `
+    begin;
+    set local session_replication_role = replica;
+    ${body}
+    commit;
+  `;
+  execFileSync(
+    "docker",
+    [
+      "exec",
+      "-i",
+      "supabase_db_sports-mgmt",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-v",
+      "ON_ERROR_STOP=1",
+    ],
+    { input: script, stdio: ["pipe", "pipe", "pipe"] },
+  );
+}
+
+async function deleteFixtureSeasons(seasonIds: string[]): Promise<void> {
+  if (seasonIds.length === 0) return;
+  const ids = uuidList(seasonIds);
+  ownerScript(
+    `
+      delete from app.season_waiver where season_id in (${ids});
+      delete from app.season_questions where season_id in (${ids});
+      delete from app.season_fee where season_id in (${ids});
+      delete from app.season_waitlist where season_id in (${ids});
+      delete from app.waitlist_entry where season_id in (${ids});
+      delete from app.registration_window where season_id in (${ids});
+      delete from app.season_registration where season_id in (${ids});
+      update app.season set copied_from_season_id = null where copied_from_season_id in (${ids});
+      delete from app.team where division_id in (select id from app.division where season_id in (${ids}));
+      delete from app.division where season_id in (${ids});
+      delete from app.season where id in (${ids});
+    `,
+  );
+}
+
+async function deleteExampleTestUsers(harness: Harness): Promise<void> {
+  const users = await harness.sql<{ id: string }>(
+    "select id from auth.users where email like '%@example.test'",
+  );
+  const ids = users.map((row) => row.id);
+  if (ids.length === 0) return;
+  const adultIds = uuidList(ids);
+  const textIds = ids.map((id) => `'${id}'`).join(", ");
+  ownerScript(
+    `
+      delete from app.notice
+       where admin_invite_id in (
+         select id from app.admin_invite
+          where accepted_by_adult_id in (${adultIds})
+             or invited_by_adult_id in (${adultIds})
+             or decided_by_adult_id in (${adultIds})
+             or closed_by_adult_id in (${adultIds})
+             or id in (
+               select invite_id from app.admin_invite_contact
+                where contact_kind = 'email' and contact_value like '%@example.test'
+             )
+       );
+      update app.membership
+         set source_invite_id = null
+       where source_invite_id in (
+         select id from app.admin_invite
+          where accepted_by_adult_id in (${adultIds})
+             or invited_by_adult_id in (${adultIds})
+             or id in (
+               select invite_id from app.admin_invite_contact
+                where contact_kind = 'email' and contact_value like '%@example.test'
+             )
+       );
+      delete from app.admin_invite_contact
+       where contact_kind = 'email' and contact_value like '%@example.test';
+      delete from app.admin_invite
+       where accepted_by_adult_id in (${adultIds})
+          or invited_by_adult_id in (${adultIds})
+          or decided_by_adult_id in (${adultIds})
+          or closed_by_adult_id in (${adultIds});
+      delete from app.membership where adult_id in (${adultIds});
+      delete from app.adult_private where adult_id in (${adultIds});
+      delete from app.terms_acceptance where adult_id in (${adultIds});
+      delete from app.adult where id in (${adultIds});
+      delete from auth.sessions where user_id in (${adultIds});
+      delete from auth.refresh_tokens where user_id in (${textIds});
+      delete from auth.identities where user_id in (${adultIds});
+      delete from auth.users where id in (${adultIds});
+    `,
+  );
+}
+
+async function clearLeftoverFixtures(): Promise<void> {
+  await withHarness(async (harness) => {
+    const seasons = await harness.sql<{ id: string }>(
+      `select id from app.season
+        where name like 'Web setup %' or name like 'Club B season %'`,
+    );
+    await deleteFixtureSeasons(seasons.map((row) => row.id));
+    await deleteExampleTestUsers(harness);
+  });
+}
+
+async function clubBSeasonId(clubBId: string): Promise<string> {
+  const seasonId = randomUUID();
+  const adminEmail = `club-b-${randomUUID()}@example.test`;
+  clubBFixture = { seasonId, adminEmail };
+  return withHarness(async (harness) => {
     const admins = await harness.sql<{ email: string }>(
       `select u.email
          from app.membership m
@@ -167,15 +298,10 @@ async function clubBSeasonId(clubBId: string): Promise<string> {
         where m.organization_id = $1 and m.status = 'active' and m.role = 'org_admin'`,
       [clubBId],
     );
-    const leftover = admins.find((row) => row.email.toLowerCase().endsWith("@example.test"));
-    if (admins.length > 0 && !leftover) {
-      throw new Error("club B already has a non-test admin");
+    if (admins.length > 0) {
+      throw new Error("club B already has an admin after leftover cleanup");
     }
-    const adminEmail = leftover?.email ?? `club-b-${randomUUID()}@example.test`;
-    const admin = leftover
-      ? await harness.existing(adminEmail, { first: "Blair", last: "Nguyen" })
-      : await harness.firstAdmin(clubBId, adminEmail, { first: "Blair", last: "Nguyen" });
-    const seasonId = randomUUID();
+    const admin = await harness.firstAdmin(clubBId, adminEmail, { first: "Blair", last: "Nguyen" });
     const created = await admin.post(`/v1/admin/orgs/${clubBId}/seasons`, {
       id: seasonId,
       name: `Club B season ${seasonId.slice(0, 8)}`,
@@ -189,33 +315,48 @@ async function clubBSeasonId(clubBId: string): Promise<string> {
     if (created.status !== 201 && created.status !== 200) {
       throw new Error(`club B season create answered ${created.status}`);
     }
-    clubBOrgId = clubBId;
-    clubBFixture = { seasonId, adminEmail };
     return seasonId;
-  } finally {
-    await harness.close();
-  }
+  });
 }
 
-async function cleanupClubB(): Promise<void> {
-  if (!clubBFixture || !clubBOrgId) return;
-  const stack = localStack();
-  const harness = new Harness(stack, API_BASE, stack.dbUrl);
-  try {
-    const admin = await harness.existing(clubBFixture.adminEmail, {
-      first: "Blair",
-      last: "Nguyen",
-    });
-    await harness.seasonCommandAs(admin, clubBOrgId, clubBFixture.seasonId, "delete");
-  } finally {
-    clubBFixture = null;
-    clubBOrgId = null;
-    await harness.close();
-  }
+async function cleanupFixtures(): Promise<void> {
+  await withHarness(async (harness) => {
+    const ids = [clubBFixture?.seasonId, clubASeasonId].filter((id): id is string => Boolean(id));
+    if (clubASeasonName) {
+      const named = await harness.sql<{ id: string }>("select id from app.season where name = $1", [
+        clubASeasonName,
+      ]);
+      for (const row of named) ids.push(row.id);
+    }
+    await deleteFixtureSeasons([...new Set(ids)]);
+    await deleteExampleTestUsers(harness);
+  });
+  clubBFixture = null;
+  clubASeasonId = null;
+  clubASeasonName = null;
 }
+
+test.beforeAll(async () => {
+  try {
+    localStack();
+  } catch {
+    return;
+  }
+  if (!isLoopback(API_BASE) || !isLoopback(MAILPIT)) return;
+  await clearLeftoverFixtures();
+});
 
 test.beforeEach(async () => {
   await requireStack();
+});
+
+test.afterAll(async () => {
+  try {
+    localStack();
+  } catch {
+    return;
+  }
+  await cleanupFixtures();
 });
 
 test("an Org Admin sets up a season, division cap, fee and questions", async ({ page }) => {
@@ -228,6 +369,16 @@ test("an Org Admin sets up a season, division cap, fee and questions", async ({ 
   await expect(page.getByRole("heading", { name: "New Registration" })).toBeVisible();
   await page.getByLabel("Create a season").check();
   const seasonName = `Web setup ${Date.now()}`;
+  clubASeasonName = seasonName;
+  page.on("request", (req) => {
+    if (req.method() !== "POST" || !req.url().includes("/seasons")) return;
+    try {
+      const body = req.postDataJSON() as { id?: string; name?: string };
+      if (body.name === seasonName && body.id) clubASeasonId = body.id;
+    } catch {
+      // The create body is JSON; ignore other posts.
+    }
+  });
   await page.getByLabel("Registration name").fill(seasonName);
   await page.getByLabel("Start date").fill("2028-08-01");
   await page.getByLabel("End date").fill("2028-11-01");
@@ -247,6 +398,9 @@ test("an Org Admin sets up a season, division cap, fee and questions", async ({ 
   await page.getByLabel("Amount families pay").fill("125");
   await page.getByRole("button", { name: "Save fee" }).click();
   await expect(page.getByText("Fee saved")).toBeVisible();
+  while ((await page.getByRole("button", { name: "Dismiss" }).count()) > 0) {
+    await page.getByRole("button", { name: "Dismiss" }).first().click();
+  }
 
   await page.getByRole("button", { name: "Save questions" }).click();
   await expect(page.getByText("Questions saved")).toBeVisible();
@@ -267,10 +421,45 @@ test("an Org Admin sets up a season, division cap, fee and questions", async ({ 
   await page.getByRole("link", { name: "Seasons & Divisions" }).click();
   await expect(page.getByRole("heading", { name: "Not available yet" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Registrations" })).toHaveCount(0);
+
+  if (process.env.FORCE_REG_CLEANUP_FAIL === "1") {
+    throw new Error("forced cleanup failure");
+  }
 });
 
-test.afterAll(async () => {
-  await cleanupClubB();
+test("the registrations hub fits at 1024 with long season data", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await signIn(page, ADMIN_EMAIL);
+  await page.getByRole("link", { name: "Registrations" }).click();
+  await expect(page.getByRole("heading", { name: "Registrations" })).toBeVisible();
+  await expect(page.getByRole("table")).toBeVisible();
+  const overflow = await page.evaluate(() => {
+    const root = document.documentElement;
+    const manage = [...document.querySelectorAll("a")].find((el) => el.textContent === "Manage");
+    const more = document.querySelector(".regmore");
+    const create = [...document.querySelectorAll("button")].find((el) =>
+      el.textContent?.includes("New Registration"),
+    );
+    const box = (el: Element | null | undefined) => {
+      if (!el) return null;
+      const rect = el.getBoundingClientRect();
+      return { right: rect.right, left: rect.left };
+    };
+    return {
+      scrollWidth: root.scrollWidth,
+      clientWidth: root.clientWidth,
+      manage: box(manage),
+      more: box(more),
+      create: box(create),
+    };
+  });
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+  expect(overflow.manage?.right ?? 0).toBeLessThanOrEqual(1024);
+  expect(overflow.more?.right ?? 0).toBeLessThanOrEqual(1024);
+  expect(overflow.create?.right ?? 0).toBeLessThanOrEqual(1024);
+  await expect(page.getByText("Tackle football").first()).toBeVisible();
+  await expect(page.getByText(/\$\d+/).first()).toBeVisible();
 });
 
 test("an admin of club A cannot open club B registration routes", async ({ page, request }) => {
@@ -305,6 +494,10 @@ test("an admin of club A cannot open club B registration routes", async ({ page,
   expect(clubB).toBeTruthy();
   const clubBSeason = await clubBSeasonId(clubB?.id as string);
 
+  if (process.env.FORCE_REG_CLEANUP_FAIL === "1") {
+    throw new Error("forced cleanup failure");
+  }
+
   const clubBCalls: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
@@ -323,6 +516,7 @@ test("an admin of club A cannot open club B registration routes", async ({ page,
 
   await page.goto(`/orgs/${clubA?.id}/registrations/${clubBSeason}`);
   await expect(page.getByText("Registration not found")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to Registrations" })).toBeVisible();
   await expect(page.getByText("Check your connection")).toHaveCount(0);
   await expect(page.getByText(clubB?.name ?? "missing-club")).toHaveCount(0);
 
