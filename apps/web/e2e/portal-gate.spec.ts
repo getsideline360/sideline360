@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { restoreSignedIn, savedAccessToken, saveSignedIn } from "./signed-in";
 
 const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
 const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "marcus.reyes@example.com";
@@ -46,6 +47,7 @@ async function latestCode(email: string, previousId: string | null): Promise<str
 }
 
 async function signIn(page: Page, email: string) {
+  if (await restoreSignedIn(page, email)) return;
   const previousId = (await mailFor(email))[0]?.ID ?? null;
   if (!page.url().includes("/sign-in")) {
     await page.goto("/sign-in");
@@ -56,6 +58,7 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel("Digit 1 of 6").fill(code);
   await page.getByRole("button", { name: /^verify$/i }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
+  await saveSignedIn(page, email);
 }
 
 async function accessToken(page: Page): Promise<string> {
@@ -121,22 +124,37 @@ test("a remembered club that is no longer listed is not fetched", async ({ page 
   page.on("request", (req) => {
     if (req.url().includes(`/v1/admin/orgs/${missing}`)) fetched.push(req.url());
   });
-  await page.addInitScript((orgId) => {
+  await signIn(page, ADMIN_EMAIL);
+  await page.evaluate((orgId) => {
     window.localStorage.setItem("sm-web-last-org", orgId);
   }, missing);
-  await signIn(page, ADMIN_EMAIL);
+  await page.goto("/");
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   expect(fetched).toEqual([]);
 });
 
-test("an admin of club A who deep-links to club B is denied", async ({ page, request }) => {
-  await signIn(page, LEAGUE_EMAIL);
-  const leagueToken = await accessToken(page);
-  const leagues = (await request
-    .get(`${API_BASE}/v1/admin/leagues`, {
+test("an admin of club A who deep-links to club B is denied", async ({
+  page,
+  request,
+  browser,
+}) => {
+  let leagueToken = savedAccessToken(LEAGUE_EMAIL);
+  let leaguesResponse = leagueToken
+    ? await request.get(`${API_BASE}/v1/admin/leagues`, {
+        headers: { Authorization: `Bearer ${leagueToken}` },
+      })
+    : null;
+  if (!leagueToken || !leaguesResponse?.ok()) {
+    const leagueContext = await browser.newContext({ baseURL: "http://127.0.0.1:3010" });
+    const leaguePage = await leagueContext.newPage();
+    await signIn(leaguePage, LEAGUE_EMAIL);
+    leagueToken = await accessToken(leaguePage);
+    await leagueContext.close();
+    leaguesResponse = await request.get(`${API_BASE}/v1/admin/leagues`, {
       headers: { Authorization: `Bearer ${leagueToken}` },
-    })
-    .then((r) => r.json())) as { leagues: { id: string }[] };
+    });
+  }
+  const leagues = (await leaguesResponse.json()) as { leagues: { id: string }[] };
   const leagueId = leagues.leagues[0]?.id;
   expect(leagueId).toBeTruthy();
   const detail = (await request
@@ -145,8 +163,6 @@ test("an admin of club A who deep-links to club B is denied", async ({ page, req
     })
     .then((r) => r.json())) as { members: { id: string; name: string }[] };
 
-  await page.getByRole("button", { name: /sign out/i }).click();
-  await page.waitForURL(/\/sign-in/);
   await signIn(page, COADMIN_EMAIL);
   const adminToken = await accessToken(page);
   const orgs = (await request

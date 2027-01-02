@@ -104,7 +104,7 @@ function PreviewCard({ state }: { state: string }) {
         />
         {invalid ? (
           <p className="signinlineerror" role="alert">
-            <SignInAlertIcon size={14} />
+            <SignInAlertIcon size={22} />
             Enter a valid email address, like name@example.com
           </p>
         ) : null}
@@ -141,7 +141,12 @@ function PreviewCard({ state }: { state: string }) {
             ? "482961"
             : "";
   const wrongCode = state === "code-wrong" ? "482961" : code;
-  const disabled = ["code-expired", "code-locked", "code-unlocked"].includes(state);
+  const disabled = [
+    "code-expired",
+    "code-locked",
+    "code-locked-send-limit",
+    "code-unlocked",
+  ].includes(state);
   const verifying = state === "code-verifying";
   const resending = state === "code-resending";
 
@@ -163,11 +168,18 @@ function PreviewCard({ state }: { state: string }) {
       {state === "code-expired" ? (
         <SignInBanner tone="warning" title="This code expired. Send a new one." />
       ) : null}
-      {state === "code-locked" ? (
+      {state === "code-locked" || state === "code-locked-send-limit" ? (
         <SignInBanner
           tone="danger"
           icon="lock"
           title="Too many tries. Try again later or send a new code."
+        />
+      ) : null}
+      {state === "code-locked-send-limit" ? (
+        <SignInBanner
+          tone="danger"
+          title="Too many codes sent"
+          detail="Wait a minute, then try again. 1:00 remaining."
         />
       ) : null}
       {state === "code-unlocked" ? (
@@ -200,7 +212,7 @@ function PreviewCard({ state }: { state: string }) {
       <p className="signinhint">
         {state === "code-expired"
           ? "The expired code can no longer be used"
-          : state === "code-locked"
+          : state === "code-locked" || state === "code-locked-send-limit"
             ? "Code entry is temporarily locked"
             : state === "code-unlocked"
               ? "The previous code can no longer be used"
@@ -233,7 +245,10 @@ function PreviewCard({ state }: { state: string }) {
       </button>
       <div className="signinactions">
         <button className="signinlink" type="button" disabled={verifying || resending}>
-          ‹ Wrong email?
+          <span className="signinchevron" aria-hidden="true">
+            ‹
+          </span>
+          <span className="signinlinktext">Wrong email?</span>
         </button>
         {state === "code-expired" || state === "code-unlocked" ? null : state ===
             "code-available" ||
@@ -242,7 +257,7 @@ function PreviewCard({ state }: { state: string }) {
           state === "code-wrong" ||
           state === "code-resend-error" ? (
           <button className="signinlink" type="button">
-            Send a new code
+            <span className="signinlinktext">Send a new code</span>
           </button>
         ) : state === "code-resending" ? (
           <span className="signincooldown">
@@ -251,9 +266,9 @@ function PreviewCard({ state }: { state: string }) {
           </span>
         ) : verifying ? (
           <span className="signincooldown">Send a new code</span>
-        ) : state === "code-locked" ? (
+        ) : state === "code-locked" || state === "code-locked-send-limit" ? (
           <button className="signinlink" type="button">
-            Send a new code
+            <span className="signinlinktext">Send a new code</span>
           </button>
         ) : (
           <span className="signincooldown">

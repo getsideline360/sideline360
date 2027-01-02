@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { restoreSignedIn, savedAccessToken, saveSignedIn } from "./signed-in";
 
 const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
 const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "marcus.reyes@example.com";
@@ -47,16 +48,18 @@ async function latestCode(email: string, previousId: string | null): Promise<str
 }
 
 async function signIn(page: Page, email: string) {
+  if (await restoreSignedIn(page, email)) return;
   const previousId = (await mailFor(email))[0]?.ID ?? null;
   if (!page.url().includes("/sign-in")) {
     await page.goto("/sign-in");
   }
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: /email|code|send/i }).click();
+  await page.getByRole("button", { name: /send code/i }).click();
   const code = await latestCode(email, previousId);
-  await page.getByLabel(/code/i).fill(code);
-  await page.getByRole("button", { name: /sign in|continue|verify/i }).click();
+  await page.getByLabel("Digit 1 of 6").fill(code);
+  await page.getByRole("button", { name: /^verify$/i }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
+  await saveSignedIn(page, email);
 }
 
 async function accessToken(page: Page): Promise<string> {
@@ -151,14 +154,25 @@ test("a Coach opening account routes sees no access and no child data", async ({
 test("an admin of club A opening club B account routes never loads club B", async ({
   page,
   request,
+  browser,
 }) => {
-  await signIn(page, LEAGUE_EMAIL);
-  const leagueToken = await accessToken(page);
-  const leagues = (await request
-    .get(`${API_BASE}/v1/admin/leagues`, {
+  let leagueToken = savedAccessToken(LEAGUE_EMAIL);
+  let leaguesResponse = leagueToken
+    ? await request.get(`${API_BASE}/v1/admin/leagues`, {
+        headers: { Authorization: `Bearer ${leagueToken}` },
+      })
+    : null;
+  if (!leagueToken || !leaguesResponse?.ok()) {
+    const leagueContext = await browser.newContext({ baseURL: "http://127.0.0.1:3010" });
+    const leaguePage = await leagueContext.newPage();
+    await signIn(leaguePage, LEAGUE_EMAIL);
+    leagueToken = await accessToken(leaguePage);
+    await leagueContext.close();
+    leaguesResponse = await request.get(`${API_BASE}/v1/admin/leagues`, {
       headers: { Authorization: `Bearer ${leagueToken}` },
-    })
-    .then((r) => r.json())) as { leagues: { id: string }[] };
+    });
+  }
+  const leagues = (await leaguesResponse.json()) as { leagues: { id: string }[] };
   const leagueId = leagues.leagues[0]?.id;
   expect(leagueId).toBeTruthy();
   const detail = (await request
@@ -167,8 +181,6 @@ test("an admin of club A opening club B account routes never loads club B", asyn
     })
     .then((r) => r.json())) as { members: { id: string; name: string }[] };
 
-  await page.getByRole("button", { name: /sign out/i }).click();
-  await page.waitForURL(/\/sign-in/);
   await signIn(page, COADMIN_EMAIL);
   const adminToken = await accessToken(page);
   const orgs = (await request

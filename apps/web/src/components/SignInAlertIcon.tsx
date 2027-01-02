@@ -1,6 +1,7 @@
-export function SignInAlertIcon({ size = 16 }: { size?: number }) {
+export function SignInAlertIcon({ size = 22 }: { size?: number }) {
   return (
     <svg
+      className="signalerticon"
       width={size}
       height={size}
       viewBox="0 0 24 24"

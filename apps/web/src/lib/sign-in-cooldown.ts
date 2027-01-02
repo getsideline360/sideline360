@@ -1,4 +1,4 @@
-/** Approved resend wait. The mockup's 0:45 is an example only. */
+/** Resend wait shown as 1:00 on the rev 1.1 code screens. */
 export const RESEND_COOLDOWN_MS = 60_000;
 
 export function cooldownRemainingMs(startedAt: number, now: number): number {

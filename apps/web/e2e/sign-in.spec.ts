@@ -83,6 +83,45 @@ test("wrong email returns to the email step with the address kept", async ({ pag
   await expect(page.getByLabel("Email")).toHaveValue(ADMIN_EMAIL);
 });
 
+test("lockout resend during the cooldown shows the send-limit wait", async ({ page }) => {
+  let otpCalls = 0;
+  await page.route("**/auth/v1/otp**", async (route) => {
+    otpCalls += 1;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+  await page.route("**/auth/v1/verify**", async (route) => {
+    await route.fulfill({
+      status: 429,
+      contentType: "application/json",
+      body: JSON.stringify({
+        code: 429,
+        error_code: "over_request_rate_limit",
+        msg: "Too many requests",
+      }),
+    });
+  });
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("admin@oakridgeyouth.org");
+  await page.getByRole("button", { name: /send code/i }).click();
+  await expect(page.getByLabel("Digit 1 of 6")).toBeVisible();
+  await fillCode(page, "482961");
+  await page.getByRole("button", { name: /^verify$/i }).click();
+  await expect(page.getByText("Too many tries. Try again later or send a new code.")).toBeVisible();
+  const sendsBeforeResend = otpCalls;
+  const resend = page.getByRole("button", { name: /send a new code/i });
+  await expect(resend).toBeEnabled();
+  await resend.click();
+  await expect(page.getByText("Too many codes sent")).toBeVisible();
+  await expect(page.getByText(/remaining/)).toBeVisible();
+  await expect(page.getByText("Too many tries. Try again later or send a new code.")).toBeVisible();
+  await expect(resend).toBeEnabled();
+  expect(otpCalls).toBe(sendsBeforeResend);
+});
+
 test("an Org Admin can sign in with the emailed code", async ({ page }) => {
   test.setTimeout(90_000);
   test.skip(!(await stackUp()), "local API and Mailpit must be running");

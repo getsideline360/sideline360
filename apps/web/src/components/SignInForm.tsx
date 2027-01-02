@@ -30,6 +30,7 @@ export function SignInForm() {
   const [emailInvalid, setEmailInvalid] = useState(false);
   const [sendError, setSendError] = useState(false);
   const [sendLimit, setSendLimit] = useState(false);
+  const [lockSendLimit, setLockSendLimit] = useState(false);
   const [view, setView] = useState<CodeView>("entry");
   const [cooldownStarted, setCooldownStarted] = useState<number | null>(null);
   const [lockStarted, setLockStarted] = useState<number | null>(null);
@@ -80,6 +81,7 @@ export function SignInForm() {
     setCode("");
     setView("locked");
     setWasLocked(true);
+    setLockSendLimit(false);
   }
 
   async function run(kind: "send" | "verify" | "resend", action: () => Promise<void>) {
@@ -109,6 +111,7 @@ export function SignInForm() {
       setCode("");
       setView("locked");
       setWasLocked(true);
+      setLockSendLimit(false);
       return;
     }
     const auth = getBrowserAuth();
@@ -179,14 +182,32 @@ export function SignInForm() {
     });
   }
 
+  function showLockSendLimit() {
+    if (cooldownStarted === null || !isCooldownActive(cooldownStarted, Date.now())) {
+      startCooldown();
+    } else {
+      setNow(Date.now());
+    }
+    setLockSendLimit(true);
+    setView("locked");
+  }
+
   async function onResend() {
     if (pending) return;
+    if (locked && cooldownOn) {
+      showLockSendLimit();
+      return;
+    }
     if (!locked && cooldownOn) return;
     await run("resend", async () => {
       setView("resending");
       const { error } = await resendSignInCode(getBrowserAuth(), email);
       if (error) {
         if (locked) {
+          if (mapSendError(error as SignInAuthError) === "send-limit") {
+            showLockSendLimit();
+            return;
+          }
           setView("locked");
           return;
         }
@@ -195,6 +216,7 @@ export function SignInForm() {
       }
       clearLock(email);
       setLockStarted(null);
+      setLockSendLimit(false);
       setCode("");
       setView(wasLocked || unlocked ? "entry" : "resent");
       setWasLocked(false);
@@ -209,6 +231,7 @@ export function SignInForm() {
     setView("entry");
     setSendError(false);
     setSendLimit(false);
+    setLockSendLimit(false);
     setEmailInvalid(false);
     queueMicrotask(() => emailRef.current?.focus());
   }
@@ -250,7 +273,7 @@ export function SignInForm() {
         />
         {emailInvalid ? (
           <p className="signinlineerror" id="email-error" role="alert">
-            <SignInAlertIcon size={14} />
+            <SignInAlertIcon size={22} />
             Enter a valid email address, like name@example.com
           </p>
         ) : null}
@@ -287,7 +310,7 @@ export function SignInForm() {
         ? "The previous code can no longer be used"
         : view === "resend-error"
           ? "If your previous code is still valid, you can continue entering it"
-          : verifying || resending
+          : verifying || resending || view === "wrong"
             ? "Type or paste all 6 digits"
             : complete
               ? "6 digits entered. Select Verify to continue."
@@ -328,6 +351,17 @@ export function SignInForm() {
           tone="danger"
           icon="lock"
           title="Too many tries. Try again later or send a new code."
+        />
+      ) : null}
+      {locked && lockSendLimit ? (
+        <SignInBanner
+          tone="danger"
+          title="Too many codes sent"
+          detail={
+            cooldownOn
+              ? `Wait a minute, then try again. ${cooldownLabel(remaining)} remaining.`
+              : "Wait a minute, then try again."
+          }
         />
       ) : null}
       {unlocked ? (
@@ -377,7 +411,10 @@ export function SignInForm() {
           disabled={verifying || sending || resending}
           onClick={onWrongEmail}
         >
-          ‹ Wrong email?
+          <span className="signinchevron" aria-hidden="true">
+            ‹
+          </span>
+          <span className="signinlinktext">Wrong email?</span>
         </button>
         {expired || unlocked ? null : resending ? (
           <span className="signincooldown">
@@ -393,7 +430,7 @@ export function SignInForm() {
             disabled={Boolean(pending)}
             onClick={() => void onResend()}
           >
-            Send a new code
+            <span className="signinlinktext">Send a new code</span>
           </button>
         ) : cooldownOn ? (
           <span className="signincooldown">
@@ -407,7 +444,7 @@ export function SignInForm() {
             disabled={Boolean(pending)}
             onClick={() => void onResend()}
           >
-            Send a new code
+            <span className="signinlinktext">Send a new code</span>
           </button>
         )}
       </div>

@@ -69,7 +69,7 @@ export function ClubChooser({
       ) : null}
       {status === "loading" ? (
         <div role="status" aria-live="polite">
-          <p className="signinhint">Loading your clubs…</p>
+          <p className="signinhint chooserloading">Loading your clubs…</p>
           <ul className="chooserskeleton">
             <li>
               <span className="skelcrest" />
@@ -135,7 +135,7 @@ export function ClubChooser({
       ) : null}
       <p className="chooserfoot">
         <span>Not your account?</span>
-        <SignOutButton className="signinlink" />
+        <SignOutButton className="signinlink signinlinktext" />
       </p>
     </SignInLayout>
   );

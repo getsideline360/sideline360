@@ -19,7 +19,7 @@ export function SignInBanner({
       role={tone === "success" ? "status" : "alert"}
     >
       <span className="signinbannericon" aria-hidden="true">
-        {resolved === "alert" ? <SignInAlertIcon size={16} /> : <Icon name={resolved} size={16} />}
+        {resolved === "alert" ? <SignInAlertIcon size={22} /> : <Icon name={resolved} size={16} />}
       </span>
       <div>
         <p className="signinbannertitle">{title}</p>
