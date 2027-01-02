@@ -68,17 +68,11 @@ async function signIn(page: Page, email: string) {
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
 }
 
-function tinyPdf(): Buffer {
-  return Buffer.from(
-    "%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\nxref\n0 4\n0000000000 65535 f \ntrailer<</Size 4/Root 1 0 R>>\nstartxref\n0\n%%EOF\n",
-  );
-}
-
 test.beforeEach(async () => {
   await requireStack();
 });
 
-test("an Org Admin sets up a season, division cap, fee, questions and waiver", async ({ page }) => {
+test("an Org Admin sets up a season, division cap, fee and questions", async ({ page }) => {
   test.setTimeout(150_000);
   await signIn(page, ADMIN_EMAIL);
   await page.getByRole("link", { name: "Registrations" }).click();
@@ -116,12 +110,6 @@ test("an Org Admin sets up a season, division cap, fee, questions and waiver", a
 
   await page.getByRole("button", { name: "Next: Waivers" }).click();
   await expect(page.getByRole("heading", { name: "Waivers", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Upload" }).first().click();
-  await page.locator('input[type="file"]').setInputFiles({
-    name: "concussion.pdf",
-    mimeType: "application/pdf",
-    buffer: tinyPdf(),
-  });
-  await page.getByRole("button", { name: "Save waiver" }).click();
-  await expect(page.getByText("concussion.pdf")).toBeVisible();
+  await expect(page.getByText("PDF upload unavailable").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload" })).toHaveCount(0);
 });

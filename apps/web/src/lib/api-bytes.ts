@@ -6,8 +6,8 @@ import { getBrowserAccessToken, getBrowserAuth } from "./supabase/browser";
 
 /**
  * `@sm/api-client` JSON-encodes every body and parses every success as JSON.
- * Waiver PDFs are raw `application/pdf` bytes, so this helper uses the same bearer
- * token and error envelope for those two routes only.
+ * Opening a waiver PDF returns raw `application/pdf` bytes, so this helper uses
+ * the same bearer token and error envelope for that GET only.
  */
 async function accessToken(): Promise<string | null> {
   if (isDevSessionActive()) return "dev-session";
@@ -59,23 +59,6 @@ async function authorised(path: string, init: RequestInit): Promise<Response> {
     code = "not_admin";
   }
   throw new ApiError(res.status, code, fields, null, conflict);
-}
-
-export async function apiUploadPdf(
-  orgId: string,
-  fileName: string,
-  bytes: ArrayBuffer,
-): Promise<unknown> {
-  const path = `/v1/admin/orgs/${encodeURIComponent(orgId)}/waiver-files`;
-  const res = await authorised(path, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/pdf",
-      "x-file-name": encodeURIComponent(fileName),
-    },
-    body: bytes,
-  });
-  return res.json() as Promise<unknown>;
 }
 
 export async function apiBinary(path: string): Promise<Blob> {

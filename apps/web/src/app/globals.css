@@ -1005,6 +1005,10 @@ a {
   overflow: hidden;
 }
 
+.regcard {
+  overflow: visible;
+}
+
 .regsection {
   padding: 20px;
 }
