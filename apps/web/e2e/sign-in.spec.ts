@@ -14,13 +14,21 @@ async function stackUp() {
   }
 }
 
-async function mailFor(email: string): Promise<{ ID: string }[]> {
+async function mailFor(email: string): Promise<{ ID: string; Created?: string }[]> {
   const list = (await fetch(`${MAILPIT}/api/v1/messages?limit=200`).then((r) => r.json())) as {
-    messages?: { ID: string; To: { Address: string }[] }[];
+    messages?: { ID: string; Created?: string; To: { Address: string }[] }[];
   };
   return (list.messages ?? []).filter((m) =>
     m.To.some((t) => t.Address.toLowerCase() === email.toLowerCase()),
   );
+}
+
+/** Local Supabase allows one sign-in email per address each minute. */
+async function waitForSendWindow(email: string) {
+  const newest = (await mailFor(email))[0];
+  if (!newest?.Created) return;
+  const wait = Date.parse(newest.Created) + 61_000 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
 }
 
 async function latestCode(email: string, previousId: string | null): Promise<string> {
@@ -64,7 +72,9 @@ test("an invalid email stays on the email step", async ({ page }) => {
 });
 
 test("wrong email returns to the email step with the address kept", async ({ page }) => {
+  test.setTimeout(90_000);
   test.skip(!(await stackUp()), "local API and Mailpit must be running");
+  await waitForSendWindow(ADMIN_EMAIL);
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(ADMIN_EMAIL);
   await page.getByRole("button", { name: /send code/i }).click();
@@ -74,7 +84,9 @@ test("wrong email returns to the email step with the address kept", async ({ pag
 });
 
 test("an Org Admin can sign in with the emailed code", async ({ page }) => {
+  test.setTimeout(90_000);
   test.skip(!(await stackUp()), "local API and Mailpit must be running");
+  await waitForSendWindow(ADMIN_EMAIL);
   const previousId = (await mailFor(ADMIN_EMAIL))[0]?.ID ?? null;
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(ADMIN_EMAIL);
