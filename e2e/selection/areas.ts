@@ -148,6 +148,7 @@ export const RULES: Rule[] = [
     "apps/web/test/portal-gate.test.ts",
     "apps/web/test/notice-sentence.test.ts",
     "apps/web/e2e/portal-gate.spec.ts",
+    "apps/web/src/account/**",
     "packages/api-client/**",
   ),
 

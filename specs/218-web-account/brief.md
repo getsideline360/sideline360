@@ -144,10 +144,10 @@ Notice text can include a child's first name (138 rule 24). It is shown only to 
 ## Work log
 
 - [x] Brief written 2027-01-01.
-- [ ] Implementation
-  - [ ] PR 1: My Profile
-  - [ ] PR 2: Notifications page
-  - [ ] PR 3: Help & Support
+- [x] Implementation
+  - [x] PR 1: My Profile
+  - [x] PR 2: Notifications page
+  - [x] PR 3: Help & Support
 
 ### Changed after approval
 

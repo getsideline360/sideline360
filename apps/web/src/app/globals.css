@@ -1027,6 +1027,10 @@ a {
   border-top: 1px solid var(--color-border-subtle);
 }
 
+.sidehelp {
+  margin-top: 10px;
+}
+
 .synccard {
   display: flex;
   align-items: center;

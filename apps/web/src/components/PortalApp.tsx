@@ -3,9 +3,13 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { HelpPage } from "@/account/HelpPage";
+import { NotificationsPage } from "@/account/NotificationsPage";
+import { ProfilePage } from "@/account/ProfilePage";
 import { ClubChooser } from "@/components/ClubChooser";
 import { PermissionDenied } from "@/components/PermissionDenied";
 import { Shell } from "@/components/Shell";
+import type { AccountPage } from "@/lib/account";
 import { isDevSessionActive } from "@/lib/dev-session";
 import { MODE_COOKIE, modeFromUserChoice } from "@/lib/mode";
 import { noticeSentence } from "@/lib/notice-sentence";
@@ -60,7 +64,7 @@ export function PortalApp({
   orgId?: string;
   tab?: string;
   setupSeasonId?: string | undefined;
-  accountPage?: string | undefined;
+  accountPage?: AccountPage;
 }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -104,7 +108,7 @@ export function PortalApp({
   const notices = useQuery({
     queryKey: ["notices"],
     enabled: Boolean(allowedOrgId) && detail.isSuccess && detailAllowsPortal,
-    queryFn: fetchNotices,
+    queryFn: () => fetchNotices(),
     retry: false,
   });
 
@@ -133,10 +137,10 @@ export function PortalApp({
   }, [access, orgId, router]);
 
   useEffect(() => {
-    if (tab && !isPortalTab(tab) && allowedOrgId) {
+    if (!accountPage && tab && !isPortalTab(tab) && allowedOrgId) {
       router.replace(`/orgs/${allowedOrgId}/overview`);
     }
-  }, [tab, allowedOrgId, router]);
+  }, [tab, allowedOrgId, router, accountPage]);
 
   const seasons = detail.data?.seasons.items ?? [];
   useEffect(() => {
@@ -327,7 +331,7 @@ function PortalShell({
   mode: "light" | "dark";
   portalBase: Omit<PortalChrome, "navCounts">;
   setupSeasonId?: string | undefined;
-  accountPage?: string | undefined;
+  accountPage?: AccountPage | undefined;
 }) {
   const details = useQueries({
     queries: portalBase.seasons.map((season) => ({
@@ -347,6 +351,18 @@ function PortalShell({
     ),
   };
 
+  if (!accountPage) {
+    return (
+      <Shell
+        mode={mode}
+        portal={portal}
+        tab={portal.tab}
+        setupSeasonId={setupSeasonId}
+        accountPage={accountPage}
+      />
+    );
+  }
+
   return (
     <Shell
       mode={mode}
@@ -354,7 +370,17 @@ function PortalShell({
       tab={portal.tab}
       setupSeasonId={setupSeasonId}
       accountPage={accountPage}
-    />
+    >
+      {accountPage === "profile" ? (
+        <ProfilePage orgName={portal.orgName} roleLabel="Org Admin" />
+      ) : null}
+      {accountPage === "notifications" ? (
+        <NotificationsPage orgId={portal.orgId} orgName={portal.orgName} />
+      ) : null}
+      {accountPage === "help" ? (
+        <HelpPage orgName={portal.orgName} profileName={portal.profileName} />
+      ) : null}
+    </Shell>
   );
 }
 
