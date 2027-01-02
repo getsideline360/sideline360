@@ -42,7 +42,15 @@ function noticeWhen(iso: string): string {
   return date.toLocaleDateString();
 }
 
-export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
+export function PortalApp({
+  orgId,
+  tab,
+  setupSeasonId,
+}: {
+  orgId?: string;
+  tab?: string;
+  setupSeasonId?: string;
+}) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<"light" | "dark">("light");
@@ -273,7 +281,14 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
     unreadCount: noticeItems.filter((item) => item.unread).length,
   };
 
-  return <Shell mode={mode} portal={portal} tab={portal.tab} />;
+  return (
+    <Shell
+      mode={mode}
+      portal={portal}
+      tab={portal.tab}
+      {...(setupSeasonId ? { setupSeasonId } : {})}
+    />
+  );
 }
 
 function PortalLoading({ label }: { label: string }) {

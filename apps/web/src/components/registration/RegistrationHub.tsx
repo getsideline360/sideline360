@@ -1,0 +1,631 @@
+"use client";
+
+import type { SeasonCard, SeasonDetail } from "@sm/contracts";
+import { SPORTS, type Sport } from "@sm/domain";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { registrationApi } from "@/lib/registration-api";
+import { mapSetupFailure, newId, seasonCreateBody } from "@/lib/registration-setup";
+import { Drawer } from "@/ui/Drawer";
+import { Icon } from "@/ui/icons";
+import { AdminPageHead } from "@/ui/PageHead";
+import { EmptyState, ErrorState } from "@/ui/States";
+import { useToast } from "@/ui/Toast";
+import { registrationStatus, shortDate, sportLabel } from "./labels";
+
+type HubTab = "active" | "closed" | "archived";
+
+export function RegistrationHub({
+  orgId,
+  orgName,
+  seasons,
+  canManage,
+}: {
+  orgId: string;
+  orgName: string;
+  seasons: SeasonCard[];
+  canManage: boolean;
+}) {
+  const router = useRouter();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<HubTab>("active");
+  const [search, setSearch] = useState("");
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const archived = useQuery({
+    queryKey: ["archived-seasons", orgId],
+    queryFn: () => registrationApi.archived(orgId),
+  });
+
+  const currentDetails = useQueries({
+    queries: seasons.map((season) => ({
+      queryKey: ["season", orgId, season.id],
+      queryFn: () => registrationApi.season(orgId, season.id),
+    })),
+  });
+  const listed = tab === "archived" ? (archived.data?.items ?? []) : seasons;
+  const details = useQueries({
+    queries: listed.map((season) => ({
+      queryKey: ["season", orgId, season.id],
+      queryFn: () => registrationApi.season(orgId, season.id),
+    })),
+  });
+
+  const rows = listed.map((season, index) => ({
+    card: season,
+    detail: details[index]?.data ?? null,
+    loading: details[index]?.isPending ?? false,
+    error: details[index]?.error ?? null,
+  }));
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((row) => {
+      const status = registrationStatus(row.detail?.registration ?? null);
+      if (tab === "active" && status.key === "closed") return false;
+      if (tab === "closed" && status.key !== "closed") return false;
+      if (!q) return true;
+      return row.card.name.toLowerCase().includes(q);
+    });
+  }, [rows, search, tab]);
+
+  const loading =
+    (tab === "archived" && archived.isPending) ||
+    details.some((item) => item.isPending) ||
+    currentDetails.some((item) => item.isPending);
+  const loadError = archived.error ?? details.find((item) => item.error)?.error ?? null;
+  const denied = loadError ? mapSetupFailure(loadError).kind === "denied" : false;
+
+  const counts = {
+    active: seasons.filter(
+      (_, i) => registrationStatus(currentDetails[i]?.data?.registration ?? null).key !== "closed",
+    ).length,
+    closed: seasons.filter(
+      (_, i) => registrationStatus(currentDetails[i]?.data?.registration ?? null).key === "closed",
+    ).length,
+    archived: archived.data?.items.length ?? 0,
+  };
+
+  if (denied) {
+    return (
+      <ErrorState
+        title="Registrations are managed by admins"
+        detail="Only Org Admins for this club can open this page."
+      />
+    );
+  }
+
+  return (
+    <div className="reghub">
+      <AdminPageHead
+        kicker={`${orgName}${seasons[0] ? ` · ${seasons[0].name}` : ""}`}
+        title="Registrations"
+        sub="Open a season to set up divisions, the fee, sign-up questions and waivers."
+        actions={
+          canManage ? (
+            <button type="button" className="btn btn-blue" onClick={() => setCreateOpen(true)}>
+              <Icon name="plus" size={16} />
+              New Registration
+            </button>
+          ) : null
+        }
+      />
+
+      <div className="regtoolbar">
+        <div className="regtabs" role="tablist" aria-label="Registration status">
+          {(
+            [
+              ["active", `Active ${counts.active}`],
+              ["closed", `Closed ${counts.closed}`],
+              ["archived", `Archived ${counts.archived}`],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={`regtab${tab === key ? " on" : ""}`}
+              onClick={() => setTab(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="regsearch">
+          <span className="sr-only">Search registrations</span>
+          <input
+            className="input"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search registrations..."
+          />
+        </label>
+      </div>
+
+      {loading ? (
+        <div className="card regcard" role="status" aria-live="polite">
+          <div className="portalskeleton" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          <p className="sr-only">Loading registrations</p>
+        </div>
+      ) : loadError ? (
+        <div className="card regcard">
+          <ErrorState
+            title="Couldn't load registrations"
+            detail="Check your connection and try again."
+            onRetry={() => {
+              void archived.refetch();
+              for (const item of details) void item.refetch();
+            }}
+          />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="card regcard">
+          <EmptyState
+            title={
+              search
+                ? `No registrations match "${search}"`
+                : tab === "closed"
+                  ? "No closed registrations"
+                  : tab === "archived"
+                    ? "No archived seasons"
+                    : "No registrations yet"
+            }
+            detail={
+              search
+                ? "Check the spelling, or clear the search."
+                : "Create a season to start registration setup."
+            }
+          />
+          {search ? (
+            <p className="regemptyact">
+              <button type="button" className="btn btn-ghost" onClick={() => setSearch("")}>
+                Clear search
+              </button>
+            </p>
+          ) : canManage && tab === "active" ? (
+            <p className="regemptyact">
+              <button type="button" className="btn btn-blue" onClick={() => setCreateOpen(true)}>
+                New Registration
+              </button>
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <div className="card regcard">
+          <table className="regtable">
+            <thead>
+              <tr>
+                <th>Registration</th>
+                <th>Status</th>
+                <th>Divisions</th>
+                <th>Sign-ups</th>
+                <th>Fee</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((row) => {
+                const status = registrationStatus(row.detail?.registration ?? null);
+                return (
+                  <tr key={row.card.id}>
+                    <td>
+                      <button
+                        type="button"
+                        className="regname"
+                        onClick={() => setDetailId(row.card.id)}
+                      >
+                        {row.card.name}
+                      </button>
+                      <div className="regmeta">
+                        {sportLabel(row.card.sport)} · {shortDate(row.card.startDate)} –{" "}
+                        {shortDate(row.card.endDate)}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`regstatus ${status.key}`}>{status.label}</span>
+                    </td>
+                    <td>{row.card.divisionCount}</td>
+                    <td>
+                      {row.detail?.registration
+                        ? `${row.detail.registration.registeredCount} sign-ups`
+                        : "—"}
+                    </td>
+                    <td>
+                      <FeeCell orgId={orgId} seasonId={row.card.id} />
+                    </td>
+                    <td className="regactions">
+                      <Link
+                        className="btn btn-ghost"
+                        href={`/orgs/${orgId}/registrations/${row.card.id}`}
+                      >
+                        Manage
+                      </Link>
+                      <div className="regmenuwrap">
+                        <button
+                          type="button"
+                          className="btn btn-ghost regmore"
+                          aria-label={`More actions for ${row.card.name}`}
+                          aria-expanded={menuId === row.card.id}
+                          onClick={() => setMenuId(menuId === row.card.id ? null : row.card.id)}
+                        >
+                          •••
+                        </button>
+                        {menuId === row.card.id ? (
+                          <div className="regmenu" role="menu">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="regmenuitem"
+                              onClick={() => {
+                                setDetailId(row.card.id);
+                                setMenuId(null);
+                              }}
+                            >
+                              View details
+                            </button>
+                            <Link
+                              role="menuitem"
+                              className="regmenuitem"
+                              href={`/orgs/${orgId}/registrations/${row.card.id}`}
+                            >
+                              Manage setup
+                            </Link>
+                          </div>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <DetailDrawer
+        orgId={orgId}
+        seasonId={detailId}
+        onClose={() => setDetailId(null)}
+        onManage={(id) => router.push(`/orgs/${orgId}/registrations/${id}`)}
+      />
+      <CreateDrawer
+        open={createOpen}
+        orgId={orgId}
+        seasons={seasons}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(id) => {
+          setCreateOpen(false);
+          void queryClient.invalidateQueries({ queryKey: ["admin-org", orgId] });
+          toast("Season saved");
+          router.push(`/orgs/${orgId}/registrations/${id}`);
+        }}
+      />
+    </div>
+  );
+}
+
+function FeeCell({ orgId, seasonId }: { orgId: string; seasonId: string }) {
+  const fees = useQuery({
+    queryKey: ["fees", orgId, seasonId],
+    queryFn: () => registrationApi.fees(orgId, seasonId),
+  });
+  if (fees.isPending) return <span className="regmeta">…</span>;
+  if (!fees.data?.fee) return <span className="regmeta">No fee</span>;
+  const cents = fees.data.fee.amountCents;
+  return <span>{cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`}</span>;
+}
+
+function DetailDrawer({
+  orgId,
+  seasonId,
+  onClose,
+  onManage,
+}: {
+  orgId: string;
+  seasonId: string | null;
+  onClose: () => void;
+  onManage: (id: string) => void;
+}) {
+  const season = useQuery({
+    queryKey: ["season", orgId, seasonId],
+    enabled: Boolean(seasonId),
+    queryFn: () => registrationApi.season(orgId, seasonId as string),
+  });
+  const fees = useQuery({
+    queryKey: ["fees", orgId, seasonId],
+    enabled: Boolean(seasonId),
+    queryFn: () => registrationApi.fees(orgId, seasonId as string),
+  });
+  const waivers = useQuery({
+    queryKey: ["waivers", orgId, seasonId],
+    enabled: Boolean(seasonId),
+    queryFn: () => registrationApi.waivers(orgId, seasonId as string),
+  });
+  const detail = season.data;
+  const status = registrationStatus(detail?.registration ?? null);
+
+  return (
+    <Drawer
+      open={Boolean(seasonId)}
+      kicker="Registration details"
+      title={detail?.name ?? "Registration"}
+      sub={
+        detail ? (
+          <>
+            <span className={`regstatus ${status.key}`}>{status.label}</span>
+            {` · ${sportLabel(detail.sport)} · ${shortDate(detail.startDate)} – ${shortDate(detail.endDate)}`}
+          </>
+        ) : null
+      }
+      onClose={onClose}
+      footer={
+        seasonId ? (
+          <button type="button" className="btn btn-blue" onClick={() => onManage(seasonId)}>
+            Manage Registration
+          </button>
+        ) : null
+      }
+    >
+      {season.isPending ? (
+        <p>Loading details</p>
+      ) : season.error ? (
+        <ErrorState title="Couldn't load details" onRetry={() => void season.refetch()} />
+      ) : detail ? (
+        <DetailBody
+          detail={detail}
+          feeCents={fees.data?.fee?.amountCents ?? null}
+          waiverCount={waivers.data?.waivers.length ?? 0}
+        />
+      ) : null}
+    </Drawer>
+  );
+}
+
+function DetailBody({
+  detail,
+  feeCents,
+  waiverCount,
+}: {
+  detail: SeasonDetail;
+  feeCents: number | null;
+  waiverCount: number;
+}) {
+  return (
+    <div className="regdetail">
+      <div className="regstats">
+        <div>
+          <strong>{detail.registration?.registeredCount ?? 0}</strong>
+          <span className="regstatlbl">sign-ups</span>
+        </div>
+        <div>
+          <strong>{detail.divisions.length}</strong>
+          <span className="regstatlbl">divisions</span>
+        </div>
+        <div>
+          <strong>{waiverCount}</strong>
+          <span className="regstatlbl">waivers</span>
+        </div>
+      </div>
+      <h3>Season</h3>
+      <dl>
+        <div>
+          <dt>Starts</dt>
+          <dd>{shortDate(detail.startDate)}</dd>
+        </div>
+        <div>
+          <dt>Ends</dt>
+          <dd>{shortDate(detail.endDate)}</dd>
+        </div>
+        <div>
+          <dt>Age as of</dt>
+          <dd>{shortDate(detail.ageAsOf)}</dd>
+        </div>
+        <div>
+          <dt>Fee</dt>
+          <dd>
+            {feeCents === null ? "No fee" : `$${(feeCents / 100).toFixed(feeCents % 100 ? 2 : 0)}`}
+          </dd>
+        </div>
+      </dl>
+      <h3>Divisions</h3>
+      {detail.divisions.length === 0 ? (
+        <p>No divisions yet.</p>
+      ) : (
+        <ul className="regdivlist">
+          {detail.divisions.map((division) => (
+            <li key={division.id}>
+              <strong>{division.name}</strong>
+              <span className="regsub">
+                {division.placeLimit === null ? "No cap" : `Cap ${division.placeLimit}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function CreateDrawer({
+  open,
+  orgId,
+  seasons,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  orgId: string;
+  seasons: SeasonCard[];
+  onClose: () => void;
+  onCreated: (seasonId: string) => void;
+}) {
+  const [mode, setMode] = useState<"pick" | "create">(seasons.length > 0 ? "pick" : "create");
+  const [pickId, setPickId] = useState(seasons[0]?.id ?? "");
+  const [name, setName] = useState("");
+  const [sport, setSport] = useState<Sport>("tackle_football");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [ageAsOf, setAgeAsOf] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const create = useMutation({
+    mutationFn: () =>
+      registrationApi.createSeason(
+        orgId,
+        seasonCreateBody({
+          id: newId(),
+          name,
+          sport,
+          startDate,
+          endDate,
+          ageAsOf: ageAsOf || startDate,
+          copyFromSeasonId: null,
+          copyTeams: false,
+        }),
+      ),
+    onSuccess: (season) => onCreated(season.id),
+    onError: (err) => {
+      const mapped = mapSetupFailure(err);
+      if (mapped.kind === "validation") setError("Check the season fields and try again.");
+      else if (mapped.kind === "conflict") setError("Someone else changed this season. Reload.");
+      else setError("Could not save the season. Try again.");
+    },
+  });
+
+  return (
+    <Drawer
+      open={open}
+      kicker="Registrations hub"
+      title="New Registration"
+      sub="Pick a season or create one, then open the step-by-step setup."
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          className="btn btn-blue"
+          disabled={
+            mode === "pick" ? !pickId : !name.trim() || !startDate || !endDate || create.isPending
+          }
+          onClick={() => {
+            setError(null);
+            if (mode === "pick") onCreated(pickId);
+            else create.mutate();
+          }}
+        >
+          Start Setup
+        </button>
+      }
+    >
+      <fieldset className="regtypes">
+        <legend>Season</legend>
+        <label className={mode === "pick" ? "on" : ""}>
+          <input
+            type="radio"
+            name="season-mode"
+            checked={mode === "pick"}
+            disabled={seasons.length === 0}
+            onChange={() => setMode("pick")}
+          />
+          <span>
+            <strong>Use an existing season</strong>
+            <em>Open setup for a season already on this club</em>
+          </span>
+        </label>
+        <label className={mode === "create" ? "on" : ""}>
+          <input
+            type="radio"
+            name="season-mode"
+            checked={mode === "create"}
+            onChange={() => setMode("create")}
+          />
+          <span>
+            <strong>Create a season</strong>
+            <em>Name, sport and dates</em>
+          </span>
+        </label>
+      </fieldset>
+      {mode === "pick" ? (
+        <label className="regfield">
+          Season
+          <select
+            className="input"
+            value={pickId}
+            onChange={(event) => setPickId(event.target.value)}
+          >
+            {seasons.map((season) => (
+              <option key={season.id} value={season.id}>
+                {season.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <>
+          <label className="regfield">
+            Registration name
+            <input
+              className="input"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <label className="regfield">
+            Sport
+            <select
+              className="input"
+              value={sport}
+              onChange={(event) => setSport(event.target.value as Sport)}
+            >
+              {SPORTS.map((item) => (
+                <option key={item} value={item}>
+                  {sportLabel(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="regfield">
+            Start date
+            <input
+              className="input"
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+            />
+          </label>
+          <label className="regfield">
+            End date
+            <input
+              className="input"
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+            />
+          </label>
+          <label className="regfield">
+            Age as of
+            <input
+              className="input"
+              type="date"
+              value={ageAsOf}
+              onChange={(event) => setAgeAsOf(event.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {error ? (
+        <p className="regerror" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </Drawer>
+  );
+}
