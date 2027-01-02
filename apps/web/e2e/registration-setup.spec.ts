@@ -1,6 +1,11 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
+import { Harness, type StackEnv } from "../../../e2e/runner/harness.ts";
 
 const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
+const COADMIN_EMAIL = process.env.PORTAL_E2E_COADMIN_EMAIL ?? "marcus.reyes@example.com";
+const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "carla.mendez@example.com";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
@@ -68,6 +73,82 @@ async function signIn(page: Page, email: string) {
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
 }
 
+async function accessToken(page: Page): Promise<string> {
+  const token = await page.evaluate(() => {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw?.includes("access_token")) continue;
+      try {
+        const parsed = JSON.parse(raw) as { access_token?: string };
+        if (parsed.access_token) return parsed.access_token;
+      } catch {
+        // Session storage is not always JSON at the top level.
+      }
+    }
+    return null;
+  });
+  if (!token) throw new Error("no access token after sign-in");
+  return token;
+}
+
+function localStack(): StackEnv {
+  const raw = execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], {
+    encoding: "utf8",
+    cwd: "../..",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const status = JSON.parse(raw) as {
+    API_URL: string;
+    DB_URL: string;
+    SECRET_KEY: string;
+    PUBLISHABLE_KEY?: string;
+    ANON_KEY?: string;
+    MAILPIT_URL: string;
+  };
+  return {
+    apiUrl: status.API_URL,
+    dbUrl: status.DB_URL,
+    secretKey: status.SECRET_KEY,
+    publishableKey: (status.PUBLISHABLE_KEY ?? status.ANON_KEY) as string,
+    mailpitUrl: status.MAILPIT_URL,
+  };
+}
+
+async function clubBSeasonId(clubBId: string): Promise<string> {
+  const stack = localStack();
+  const harness = new Harness(stack, API_BASE, stack.dbUrl);
+  try {
+    const existing = await harness.sql<{ id: string }>(
+      "select id from app.season where organization_id = $1 order by start_date desc limit 1",
+      [clubBId],
+    );
+    if (existing[0]?.id) return existing[0].id;
+    const admin = await harness.firstAdmin(clubBId, "blair.nguyen@example.test", {
+      first: "Blair",
+      last: "Nguyen",
+    });
+    const seasonId = randomUUID();
+    const created = await admin.post(`/v1/admin/orgs/${clubBId}/seasons`, {
+      id: seasonId,
+      name: "Club B season",
+      sport: "tackle_football",
+      startDate: "2027-08-03",
+      endDate: "2027-11-14",
+      ageAsOf: "2027-08-01",
+      copyFromSeasonId: null,
+      copyTeams: false,
+    });
+    if (created.status !== 201 && created.status !== 200) {
+      throw new Error(`club B season create answered ${created.status}`);
+    }
+    return seasonId;
+  } finally {
+    await harness.close();
+  }
+}
+
 test.beforeEach(async () => {
   await requireStack();
 });
@@ -112,4 +193,64 @@ test("an Org Admin sets up a season, division cap, fee and questions", async ({ 
   await expect(page.getByRole("heading", { name: "Waivers", exact: true })).toBeVisible();
   await expect(page.getByText("PDF upload unavailable").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Seasons & Divisions" }).click();
+  await expect(page.getByRole("heading", { name: "Not available yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Registrations" })).toHaveCount(0);
+});
+
+test("an admin of club A cannot open club B registration routes", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await signIn(page, LEAGUE_EMAIL);
+  const leagueToken = await accessToken(page);
+  const leagues = (await request
+    .get(`${API_BASE}/v1/admin/leagues`, {
+      headers: { Authorization: `Bearer ${leagueToken}` },
+    })
+    .then((r) => r.json())) as { leagues: { id: string }[] };
+  const leagueId = leagues.leagues[0]?.id;
+  expect(leagueId).toBeTruthy();
+  const detail = (await request
+    .get(`${API_BASE}/v1/admin/leagues/${leagueId}`, {
+      headers: { Authorization: `Bearer ${leagueToken}` },
+    })
+    .then((r) => r.json())) as { members: { id: string; name: string }[] };
+
+  await page.getByRole("button", { name: /sign out/i }).click();
+  await page.waitForURL(/\/sign-in/);
+  await signIn(page, COADMIN_EMAIL);
+  const adminToken = await accessToken(page);
+  const orgs = (await request
+    .get(`${API_BASE}/v1/admin/orgs`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+    .then((r) => r.json())) as { orgs: { id: string; name: string; permissions: string[] }[] };
+  const clubA = orgs.orgs.find((org) => org.permissions.includes("staff.manage"));
+  expect(clubA).toBeTruthy();
+  const clubB = detail.members.find((member) => member.id !== clubA?.id);
+  expect(clubB).toBeTruthy();
+  const clubBSeason = await clubBSeasonId(clubB?.id as string);
+
+  const clubBCalls: string[] = [];
+  page.on("request", (req) => {
+    const url = req.url();
+    if (clubB?.id && url.includes(clubB.id) && url.includes("/v1/")) clubBCalls.push(url);
+  });
+
+  await page.goto(`/orgs/${clubB?.id}/registrations`);
+  await expect(page).toHaveURL(/\/denied/);
+  await expect(page.getByRole("heading", { name: /access|permission/i })).toBeVisible();
+  await expect(page.getByText(clubB?.name ?? "missing-club")).toHaveCount(0);
+
+  await page.goto(`/orgs/${clubB?.id}/registrations/${clubBSeason}`);
+  await expect(page).toHaveURL(/\/denied/);
+  await expect(page.getByRole("heading", { name: /access|permission/i })).toBeVisible();
+  await expect(page.getByText(clubB?.name ?? "missing-club")).toHaveCount(0);
+
+  await page.goto(`/orgs/${clubA?.id}/registrations/${clubBSeason}`);
+  await expect(page.getByText("Registration not found")).toBeVisible();
+  await expect(page.getByText("Check your connection")).toHaveCount(0);
+  await expect(page.getByText(clubB?.name ?? "missing-club")).toHaveCount(0);
+
+  expect(clubBCalls).toEqual([]);
 });

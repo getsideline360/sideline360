@@ -24,7 +24,7 @@ export function Shell({
 }) {
   void accountPage;
   const current = portalTab(tab);
-  const setup = current.slug === "registrations" || current.slug === "seasons";
+  const setup = current.slug === "registrations";
   return (
     <AppFrame mode={mode} signedIn portal={{ ...portal, tab: current.slug }}>
       {children ??

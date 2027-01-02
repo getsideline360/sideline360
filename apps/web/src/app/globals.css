@@ -1204,6 +1204,10 @@ a {
   line-height: var(--type-body-sm-line-height);
 }
 
+.regnowrap {
+  white-space: nowrap;
+}
+
 .regtable tbody tr:hover {
   background: var(--color-bg);
 }
@@ -1488,6 +1492,23 @@ a {
   .regtable td {
     padding: 4px 0;
     border: 0;
+  }
+
+  .regtable td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--type-caption-font-size);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .regtable td.regactions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
   }
 
   .reggrid {

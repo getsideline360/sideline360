@@ -41,6 +41,7 @@ export type SetupFailure =
   | { kind: "conflict"; changedBy: string | null; changedAt: string | null; current?: SeasonDetail }
   | { kind: "validation"; fields: Record<string, string> }
   | { kind: "denied" }
+  | { kind: "not-found" }
   | { kind: "sign-in" }
   | { kind: "error"; code: string };
 
@@ -128,6 +129,9 @@ export function mapSetupFailure(error: unknown): SetupFailure {
   }
   if (isApiError(error) && (error.status === 403 || error.status === 404)) {
     return { kind: "denied" };
+  }
+  if (isApiError(error) && (error.status === 410 || error.code === "gone")) {
+    return { kind: "not-found" };
   }
   if (isApiError(error, "edit_conflict")) {
     const current = error.conflict?.current;
