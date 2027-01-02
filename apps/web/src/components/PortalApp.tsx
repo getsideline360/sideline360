@@ -22,7 +22,7 @@ import {
   fetchSeasonDetail,
   markNoticeRead,
 } from "@/lib/portal-api";
-import { mapPortalFailure, portalAccess } from "@/lib/portal-gate";
+import { clubIdToLoad, mapPortalFailure, portalAccess } from "@/lib/portal-gate";
 import {
   portalNavCounts,
   portalProfileName,
@@ -31,6 +31,7 @@ import {
   serviceStatusFromHealth,
 } from "@/lib/portal-shell";
 import { isPortalTab } from "@/lib/portal-tabs";
+import { browserClubStore, readRememberedClubId, rememberClubId } from "@/lib/remembered-club";
 import { getBrowserAccessToken } from "@/lib/supabase/browser";
 import { Icon } from "@/ui/icons";
 import { StateFrame } from "@/ui/States";
@@ -70,9 +71,13 @@ export function PortalApp({
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<"light" | "dark">("light");
   const [seasonId, setSeasonId] = useState<string | null>(null);
+  const [rememberedOrgId, setRememberedOrgId] = useState<string | null>(null);
+  const [openingOrgId, setOpeningOrgId] = useState<string | null>(null);
+  const [openErrorName, setOpenErrorName] = useState<string | null>(null);
 
   useEffect(() => {
     setMode(readMode());
+    setRememberedOrgId(readRememberedClubId(browserClubStore()));
     void getBrowserAccessToken().then((token) => {
       if (!token && !isDevSessionActive()) router.replace("/sign-in");
       else setReady(true);
@@ -93,8 +98,14 @@ export function PortalApp({
     retry: false,
   });
 
-  const access = orgs.data ? portalAccess({ orgs: orgs.data.orgs, orgId: orgId ?? null }) : null;
-  const allowedOrgId = access?.kind === "portal" ? access.org.id : null;
+  const access = orgs.data
+    ? portalAccess({
+        orgs: orgs.data.orgs,
+        orgId: orgId ?? null,
+        rememberedOrgId: orgId ? null : rememberedOrgId,
+      })
+    : null;
+  const allowedOrgId = clubIdToLoad(access);
 
   const detail = useQuery({
     queryKey: ["admin-org", allowedOrgId],
@@ -127,14 +138,28 @@ export function PortalApp({
     if (!ready) return;
     if (isDevSessionActive() && !(me.data || me.error)) return;
     if (mapped === "sign-in") router.replace("/sign-in");
-    if (mapped === "denied" || access?.kind === "denied") router.replace("/denied");
+    if (access?.kind === "denied") router.replace("/denied");
+    if (mapped === "denied" && access?.kind !== "portal") router.replace("/denied");
   }, [ready, mapped, access, router, me.data, me.error]);
+
+  useEffect(() => {
+    if (access?.kind === "portal") {
+      rememberClubId(browserClubStore(), access.org.id);
+    }
+  }, [access]);
 
   useEffect(() => {
     if (access?.kind === "portal" && !orgId) {
       router.replace(`/orgs/${access.org.id}/overview`);
     }
   }, [access, orgId, router]);
+
+  useEffect(() => {
+    if (access?.kind === "portal" && orgId && detail.error) {
+      setOpenErrorName(access.org.name);
+      setOpeningOrgId(null);
+    }
+  }, [access, orgId, detail.error]);
 
   useEffect(() => {
     if (!accountPage && tab && !isPortalTab(tab) && allowedOrgId) {
@@ -166,13 +191,26 @@ export function PortalApp({
     }));
   }, [notices.data]);
 
-  if (!ready || me.isPending || (me.isSuccess && orgs.isPending)) {
+  if (!ready || me.isPending) {
     return (
       <AppFrame mode={mode} signedIn={ready} compact>
         <StateFrame>
           <PortalLoading label="Checking sign-in" />
         </StateFrame>
       </AppFrame>
+    );
+  }
+  if (me.isSuccess && orgs.isPending) {
+    return (
+      <ClubChooser
+        mode={mode}
+        onMode={setMode}
+        orgs={[]}
+        email={me.data.email}
+        status="loading"
+        onOpen={() => undefined}
+        onRetry={() => undefined}
+      />
     );
   }
   if (isDevSessionActive() && !me.data) {
@@ -187,13 +225,54 @@ export function PortalApp({
       </AppFrame>
     );
   }
-  if (mapped === "sign-in" || mapped === "denied" || access?.kind === "denied") {
+  if (
+    mapped === "sign-in" ||
+    access?.kind === "denied" ||
+    (mapped === "denied" && access?.kind !== "portal")
+  ) {
     return (
       <AppFrame mode={mode} signedIn compact>
         <StateFrame>
           <PortalLoading label="Checking access" />
         </StateFrame>
       </AppFrame>
+    );
+  }
+  if (access?.kind === "portal" && detail.error && me.data) {
+    return (
+      <ClubChooser
+        mode={mode}
+        onMode={setMode}
+        orgs={access.orgs}
+        email={me.data.email}
+        status="open-error"
+        openErrorName={access.org.name}
+        onOpen={(org) => {
+          setOpenErrorName(null);
+          setOpeningOrgId(org.id);
+          rememberClubId(browserClubStore(), org.id);
+          router.push(`/orgs/${org.id}/overview`);
+        }}
+        onRetry={() => {
+          void detail.refetch();
+        }}
+      />
+    );
+  }
+  if (mapped === "error" && !orgs.data) {
+    return (
+      <ClubChooser
+        mode={mode}
+        onMode={setMode}
+        orgs={[]}
+        email={me.data?.email ?? ""}
+        status="error"
+        onOpen={() => undefined}
+        onRetry={() => {
+          void me.refetch();
+          void orgs.refetch();
+        }}
+      />
     );
   }
   if (mapped === "error") {
@@ -225,32 +304,63 @@ export function PortalApp({
 
   const profileName = portalProfileName(me.data);
 
-  if (access.kind === "chooser") {
-    return <ClubChooser mode={mode} orgs={access.orgs} profileName={profileName} />;
+  if (access.kind === "chooser" || openErrorName) {
+    const chooserOrgs = access.kind === "chooser" ? access.orgs : access.orgs;
+    return (
+      <ClubChooser
+        mode={mode}
+        onMode={setMode}
+        orgs={chooserOrgs}
+        email={me.data.email}
+        status={openErrorName ? "open-error" : openingOrgId ? "opening" : "ready"}
+        openingOrgId={openingOrgId}
+        openErrorName={openErrorName}
+        onOpen={(org) => {
+          setOpenErrorName(null);
+          setOpeningOrgId(org.id);
+          rememberClubId(browserClubStore(), org.id);
+          router.push(`/orgs/${org.id}/overview`);
+        }}
+        onRetry={() => {
+          void orgs.refetch();
+        }}
+      />
+    );
   }
 
   if (detail.isPending) {
     return (
-      <AppFrame mode={mode} signedIn compact>
-        <StateFrame>
-          <PortalLoading label="Loading club" />
-        </StateFrame>
-      </AppFrame>
+      <ClubChooser
+        mode={mode}
+        onMode={setMode}
+        orgs={access.orgs}
+        email={me.data.email}
+        status="opening"
+        openingOrgId={access.org.id}
+        onOpen={() => undefined}
+        onRetry={() => undefined}
+      />
     );
   }
   if (!detail.data) {
     return (
-      <AppFrame mode={mode} signedIn compact>
-        <StateFrame>
-          <PortalError
-            title="Could not load this page"
-            detail="The request failed. Try again."
-            onRetry={() => {
-              void detail.refetch();
-            }}
-          />
-        </StateFrame>
-      </AppFrame>
+      <ClubChooser
+        mode={mode}
+        onMode={setMode}
+        orgs={access.orgs}
+        email={me.data.email}
+        status="open-error"
+        openErrorName={access.org.name}
+        onOpen={(org) => {
+          setOpenErrorName(null);
+          setOpeningOrgId(org.id);
+          rememberClubId(browserClubStore(), org.id);
+          router.push(`/orgs/${org.id}/overview`);
+        }}
+        onRetry={() => {
+          void detail.refetch();
+        }}
+      />
     );
   }
 

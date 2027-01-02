@@ -32,6 +32,8 @@ a {
   display: block;
   height: 40px;
   width: auto;
+  max-width: none;
+  object-fit: contain;
 }
 
 .app-frame {
@@ -195,42 +197,691 @@ a {
   border-radius: var(--radius-md);
 }
 
-.sign-in-page {
+.signinlayout {
   min-height: 100vh;
+  display: grid;
+  grid-template-columns: 480px 1fr;
   background: var(--color-bg);
 }
 
-.signinhero {
-  background: #081426;
-  color: #ffffff;
-  padding: var(--space-xl) var(--space-md);
+.signinbrand {
+  background: var(--color-brand-surface);
+  color: var(--color-on-brand-surface);
+  padding: 75px 50px 64px;
+  display: flex;
+  flex-direction: column;
 }
 
-.signinhero .logo {
-  height: 48px;
+.signinbrand .logo {
+  height: 120px;
+  width: calc(120px * var(--logo-lockup-on-dark-aspect-ratio, 2.4272));
+  max-width: none;
+  margin: -27px 0 -27px -14px;
 }
 
-.signinhero h1 {
-  margin: var(--space-md) 0 var(--space-sm);
-  font-family: var(--type-h1-font-family);
-  font-size: var(--type-h1-font-size);
-  line-height: var(--type-h1-line-height);
+.signinbrandcopy {
+  margin-top: auto;
+  margin-bottom: auto;
+  transform: translateY(42px);
+}
+
+.signinbrandtitle {
+  margin: 0 0 16px;
+  max-width: 320px;
+  font-family: var(--type-display-font-family);
+  font-size: var(--type-display-font-size);
+  line-height: var(--type-display-line-height);
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 
+.signinbrandsub {
+  margin: 0;
+  max-width: 280px;
+  color: var(--palette-dark-secondary);
+  font-size: var(--type-body-lg-font-size);
+  line-height: var(--type-body-lg-line-height);
+}
+
+.signinmain {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 78px 32px 46px;
+}
+
+.signinappear {
+  position: absolute;
+  top: 25px;
+  right: 49px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.signinappearl {
+  color: var(--color-text-muted);
+  font-size: var(--type-body-sm-font-size);
+}
+
+.signinmodes {
+  display: flex;
+  width: 188px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-brand-control);
+  gap: 0;
+}
+
+.signinmodes:focus-within {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.signinmodes .signinmode {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 0;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 3px);
+  padding: 0 10px;
+  background: transparent;
+  color: var(--color-brand-control-text);
+  font: inherit;
+  font-size: var(--type-body-sm-font-size);
+  cursor: pointer;
+}
+
+.signinmodes .signinmode:focus-visible {
+  outline: none;
+}
+
+.signinmodes .signinmode.on {
+  background: var(--color-on-brand-surface);
+  color: var(--color-brand-surface);
+}
+
+.signinmodes .signinmode:hover {
+  text-decoration: underline;
+}
+
+.signinmodes .signinmode.on:hover {
+  text-decoration: none;
+}
+
+.signinmodes .signinmode:active:not(.on) {
+  background: var(--color-brand-control-pressed);
+  color: var(--color-brand-control-pressed-text);
+}
+
 .signincard {
-  max-width: 28rem;
-  margin: calc(var(--space-xl) * -1) auto var(--space-xl);
-  padding: var(--space-lg);
+  width: min(520px, 100%);
+  padding: 40px 40px 40px;
   background: var(--color-surface);
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
+}
+
+.signincard h1 {
+  margin: 0 0 16px;
+  font-family: var(--type-h1-font-family);
+  font-size: 40px;
+  line-height: 44px;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.signinsub {
+  margin: 0 0 20px;
+  color: var(--color-text-secondary);
+}
+
+.signincard label,
+.codedigits legend {
+  display: block;
+  margin: 0 0 8px;
+  font-size: var(--type-label-font-size);
+  line-height: var(--type-label-line-height);
+  font-weight: var(--type-label-font-weight);
 }
 
 .signincard label {
-  display: block;
-  margin: var(--space-md) 0 var(--space-xs);
+  padding-top: 10px;
+}
+
+.signincard .input {
+  min-height: 48px;
+  margin-bottom: 16px;
+}
+
+.signincard .input:hover {
+  border-color: var(--color-border-control-hover);
+}
+
+.signincard .input.invalid {
+  border-width: 2px;
+  border-color: var(--color-border-control-error);
+}
+
+.signincard .input[readonly] {
+  background: var(--color-bg);
+}
+
+.signinprimary {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  font-size: var(--type-body-font-size);
   font-weight: 600;
+}
+
+.signinprimary:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  border: 1px dashed var(--color-border-control);
+  cursor: not-allowed;
+}
+
+.signinprimary.busy:disabled {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 1px solid transparent;
+  cursor: progress;
+}
+
+.signinprimary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.signinprimary:active:not(:disabled) {
+  background: var(--color-primary-pressed);
+}
+
+.signinfoot {
+  margin: 28px 0 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--type-body-sm-font-size);
+}
+
+.signinlineerror {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 16px;
+  color: var(--color-danger);
+  font-size: var(--type-body-sm-font-size);
+}
+
+.signinbanner {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  font-size: var(--type-body-sm-font-size);
+  line-height: var(--type-body-sm-line-height);
+}
+
+.signinbanner.danger {
+  background: var(--color-danger-subtle);
+}
+
+.signinbanner.warning {
+  background: var(--color-warning-subtle);
+}
+
+.signinbanner.success {
+  background: var(--color-success-subtle);
+}
+
+.signinbannericon {
+  margin-top: 2px;
+}
+
+.signinbanner.danger .signinbannericon {
+  color: var(--color-danger);
+}
+
+.signinbanner.warning .signinbannericon {
+  color: var(--color-warning);
+}
+
+.signinbanner.success .signinbannericon {
+  color: var(--color-success);
+}
+
+.signinbannertitle,
+.signinbannerdetail {
+  margin: 0;
+}
+
+.signinbannertitle {
+  font-size: var(--type-body-font-size);
+  line-height: var(--type-body-line-height);
+  font-weight: 600;
+}
+
+.signinbanner.solo .signinbannertitle {
+  font-size: var(--type-body-sm-font-size);
+  line-height: var(--type-body-sm-line-height);
+  font-weight: 400;
+}
+
+.signinbannerdetail {
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-sm-font-size);
+  line-height: var(--type-body-sm-line-height);
+}
+
+.codedigits {
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  min-width: 0;
+  width: 100%;
+}
+
+.codedigitrow {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.codedigit {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 44px;
+  height: 64px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  text-align: center;
+  font: inherit;
+  font-size: 22px;
+}
+
+.codedigit:read-only:not(:disabled) {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+
+.codedigit:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  border-style: dashed;
+}
+
+.codedigits.invalid .codedigit {
+  border-width: 2px;
+  border-color: var(--color-border-control-error);
+}
+
+.signinhint {
+  margin: 8px 0 16px;
+  color: var(--color-text-muted);
+  font-size: var(--type-body-sm-font-size);
+}
+
+.signinactions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.signinlink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
+.signinlink:active {
+  color: var(--color-link-pressed-text);
+}
+
+.signinlink:disabled {
+  color: var(--color-disabled-text);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.signincooldown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  font-size: var(--type-body-sm-font-size);
+}
+
+.signinspin {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: signinspin 0.7s linear infinite;
+}
+
+@keyframes signinspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.chooserlist,
+.chooserskeleton {
+  list-style: none;
+  margin: 0;
+  padding: 18px 0 0;
+  display: grid;
+  gap: 12px;
+}
+
+.chooseritem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 80px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chooseritem.blocked,
+.chooseritem:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.chooseritem.blocked .choosercrest,
+.chooseritem:disabled .choosercrest {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+}
+
+.chooseritem:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.chooseritem:active:not(:disabled) {
+  background: var(--color-list-row-pressed);
+  color: var(--color-list-row-pressed-text);
+}
+
+.choosercrest {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-subtle);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.choosertext {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.choosename {
+  font-weight: 600;
+}
+
+.chooserrole {
+  color: var(--color-text-muted);
+  font-size: var(--type-body-sm-font-size);
+}
+
+.chooseritem:active .chooserrole {
+  color: var(--color-list-row-pressed-muted);
+}
+
+.chooserskeleton li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 80px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.skelcrest,
+.skelbar {
+  display: block;
+  background: var(--color-disabled-bg);
+  border-radius: var(--radius-md);
+}
+
+.skelcrest {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+}
+
+.skeltext {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.skelbar {
+  height: 12px;
+}
+
+.skelbar.name {
+  width: 46%;
+}
+
+.skelbar.role {
+  width: 22%;
+}
+
+.chooserfoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .signinbrandcopy {
+    transform: translateY(37px);
+  }
+
+  .signincard {
+    padding: 32px 32px 32px;
+  }
+
+  .signinmain {
+    padding-top: 98px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .signinappear {
+    top: 21px;
+    right: 33px;
+  }
+
+  .signinlayout {
+    grid-template-columns: 320px 1fr;
+  }
+
+  .signinbrand {
+    padding: 64px 34px 48px;
+  }
+
+  .signinbrand .logo {
+    height: 105px;
+    width: calc(105px * var(--logo-lockup-on-dark-aspect-ratio, 2.4272));
+    max-width: none;
+    margin: -24px 0 -24px -13px;
+  }
+
+  .signinbrandtitle {
+    font-size: var(--type-h1-font-size);
+    line-height: var(--type-h1-line-height);
+    letter-spacing: 0;
+  }
+
+  .signinbrandsub {
+    max-width: 244px;
+  }
+}
+
+@media (max-width: 768px) {
+  .signinlayout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    align-content: stretch;
+  }
+
+  .signinbrand {
+    min-height: 124px;
+    padding: 20px 32px 20px 42px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .signinbrand .logo {
+    height: 92px;
+    width: calc(92px * var(--logo-lockup-on-dark-aspect-ratio, 2.4272));
+    max-width: none;
+    flex: 0 0 auto;
+    margin: -21px 0 -21px -22px;
+  }
+
+  .signinbrandcopy {
+    margin: 0;
+    text-align: right;
+    width: max-content;
+    max-width: none;
+    transform: none;
+  }
+
+  .signinbrandtitle {
+    max-width: none;
+    font-size: 23px;
+    line-height: 26px;
+    margin-bottom: 4px;
+    letter-spacing: 0;
+  }
+
+  .signinbrandsub {
+    margin-left: auto;
+    max-width: none;
+    font-size: 14px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .signinmain {
+    padding: 123px 24px 40px;
+    align-items: flex-start;
+  }
+
+  .signincard {
+    width: min(560px, 100%);
+    padding: 40px 40px 40px;
+  }
+}
+
+@media (max-width: 720px) {
+  .signinbrand {
+    min-height: 124px;
+    padding: 20px 32px 20px 42px;
+  }
+
+  .signinbrand .logo {
+    height: 92px;
+    width: calc(92px * var(--logo-lockup-on-dark-aspect-ratio, 2.4272));
+    margin: -21px 0 -21px -22px;
+  }
+
+  .signinbrandtitle {
+    font-size: 23px;
+    line-height: 26px;
+  }
+
+  .signinbrandsub {
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .signincard h1 {
+    font-size: 40px;
+    line-height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .signinbrand {
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 16px 20px;
+  }
+
+  .signinbrand .logo {
+    height: 64px;
+    width: calc(64px * var(--logo-lockup-on-dark-aspect-ratio, 2.4272));
+    margin: -15px 0 -15px -15px;
+  }
+
+  .signinbrandcopy {
+    max-width: 100%;
+    text-align: left;
+  }
+
+  .signinbrandsub {
+    margin-left: 0;
+    white-space: normal;
+  }
+
+  .codedigitrow {
+    flex-wrap: wrap;
+  }
 }
 
 .kit {
@@ -243,17 +894,6 @@ a {
   flex-wrap: wrap;
   gap: var(--space-sm);
   align-items: center;
-}
-
-.signincard .mode button {
-  border-color: var(--color-border-control);
-  color: var(--color-text-primary);
-  background: var(--color-surface);
-}
-
-.signincard .mode button.on {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
 }
 
 .denied {

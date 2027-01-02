@@ -51,10 +51,10 @@ async function signIn(page: Page, email: string) {
     await page.goto("/sign-in");
   }
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: /email|code|send/i }).click();
+  await page.getByRole("button", { name: /send code/i }).click();
   const code = await latestCode(email, previousId);
-  await page.getByLabel(/code/i).fill(code);
-  await page.getByRole("button", { name: /sign in|continue|verify/i }).click();
+  await page.getByLabel("Digit 1 of 6").fill(code);
+  await page.getByRole("button", { name: /^verify$/i }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
 }
 
@@ -113,6 +113,20 @@ test("a Coach is denied and sees no roster data", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /access|permission/i })).toBeVisible();
   expect(childCalls).toEqual([]);
   expect(noticeCalls).toEqual([]);
+});
+
+test("a remembered club that is no longer listed is not fetched", async ({ page }) => {
+  const missing = "22222222-2222-4222-8222-222222222222";
+  const fetched: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes(`/v1/admin/orgs/${missing}`)) fetched.push(req.url());
+  });
+  await page.addInitScript((orgId) => {
+    window.localStorage.setItem("sm-web-last-org", orgId);
+  }, missing);
+  await signIn(page, ADMIN_EMAIL);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  expect(fetched).toEqual([]);
 });
 
 test("an admin of club A who deep-links to club B is denied", async ({ page, request }) => {

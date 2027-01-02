@@ -33,7 +33,7 @@ Other tab features (overview widgets, teams table, coaches, schedules, announcem
 
 ### Portal shell (spec 144 extension)
 
-Extend `apps/web/src/components/AppFrame.tsx` and `Shell.tsx`: signed-in Org Admin layout per mockups; sign-in unchanged (`apps/web/src/app/sign-in/page.tsx`, Supabase OTP). Gate: `GET /v1/me` then `GET /v1/admin/orgs`; only orgs where `permissions` includes `staff.manage` enter the portal. For the pilot the portal gate is `staff.manage`: Office Staff (spec 007) who hold only `registrations.manage` are kept out of the web portal even though the API would allow their registration-setup calls. This is a deliberate pilot limit, to revisit after the pilot. Deep link to `/orgs/:orgId/...` loads that org only when listed; otherwise denied or not found per mockup pattern.
+Extend `apps/web/src/components/AppFrame.tsx` and `Shell.tsx`: signed-in Org Admin layout per mockups; sign-in and code-entry screens follow approved set 33 (Web Portal Sign-in rev 1); Supabase OTP flow unchanged. Gate: `GET /v1/me` then `GET /v1/admin/orgs`; only orgs where `permissions` includes `staff.manage` enter the portal. For the pilot the portal gate is `staff.manage`: Office Staff (spec 007) who hold only `registrations.manage` are kept out of the web portal even though the API would allow their registration-setup calls. This is a deliberate pilot limit, to revisit after the pilot. Deep link to `/orgs/:orgId/...` loads that org only when listed; otherwise denied or not found per mockup pattern.
 
 Side nav tabs (labels and order per approved portal mockups (Latest Mockups); icons from `icons.tsx`): Overview, Seasons, Registrations, Teams, Coaches, Schedules, Announcements, Volunteers, Finance, Add-ons, Settings. Pilot implements **Seasons** / registration-setup paths only; others render “not available yet”.
 
@@ -144,12 +144,13 @@ Org Admin only: server enforces permissions on every route; the web does not tru
 
 ### Pull requests (estimate)
 
-**4 PRs**, split:
+**5 PRs**, split:
 
 1. **Portal shell** — tab bar, toolbar, org gate, stubs, areas.ts, Vitest gate tests.
 2. **Registration setup UI** — season, divisions, fee, questions, waivers (reuse API above).
 3. **Contact email + open/close** — depends on **185** merged or stacked; Playwright happy path.
 4. **Pilot hardening** — division cap 409 UX after **139**, Coach/second-club Playwright, brief work-log cleanup.
+5. **Web sign-in redesign** — email, code-entry, and club chooser screens match approved set 33; Supabase OTP flow unchanged.
 
 If **185** lands first, PR 3 shrinks to UI wiring only.
 
@@ -168,11 +169,14 @@ None.
   - [ ] PR 2: registration setup screens
   - [ ] PR 3: contact email and open/close (after 185)
   - [ ] PR 4: cap handling and denial tests (after 139)
+  - [x] PR 5: web sign-in redesign (set 33)
 - [x] `scripts/verify --quick` (PR 1)
 
 ### Changed after approval
 
 - 2027-01-01, approved by the product owner for PR 1: the profile menu shows only Switch Organization and Sign out until those pages exist; the bell has no "View all notifications" link until a notifications page exists; refused users get a full-page "no access" card instead of the Action Queue drawer state; the drawer width is 448px to match the Volunteers drawer; A3's "404" is the API response, and the UI redirects a club A admin opening a club B link to "no access" without fetching club B.
 - 2027-01-01, requested by the product owner (web owner): portal shell top bar, nav counts and sidebar cards match approved set 28-01.
+- 2027-01-01, requested by the product owner (web owner): web sign-in and code-entry screens match approved set 33 (Web Portal Sign-in rev 1, approved 2027-01-01); Supabase OTP flow unchanged.
+- 2027-01-02, product owner rule for PR 5: visual differences from the set 33 mockups are fixed to match pills, controls, icons, spacing, type and states. The only remaining difference is the approved 60-second resend cooldown; the mockups show 0:45 as an example.
 
 ### Deferred

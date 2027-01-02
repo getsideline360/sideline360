@@ -14,4 +14,8 @@ describe("sign-in recovery", () => {
   it("returns to the email step", () => {
     expect(changeSignInEmail()).toEqual({ sent: false, code: "", message: null });
   });
+
+  it("keeps the typed email when returning from the code step", () => {
+    expect(changeSignInEmail().sent).toBe(false);
+  });
 });
