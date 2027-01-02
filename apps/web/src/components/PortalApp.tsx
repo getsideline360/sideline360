@@ -12,11 +12,20 @@ import { noticeSentence } from "@/lib/notice-sentence";
 import {
   fetchAdminOrg,
   fetchAdminOrgs,
+  fetchApiReachable,
   fetchMe,
   fetchNotices,
+  fetchSeasonDetail,
   markNoticeRead,
 } from "@/lib/portal-api";
 import { mapPortalFailure, portalAccess } from "@/lib/portal-gate";
+import {
+  liveSyncActive,
+  portalNavCounts,
+  portalProfileName,
+  portalProfileRole,
+  registrationsNavCount,
+} from "@/lib/portal-shell";
 import { isPortalTab } from "@/lib/portal-tabs";
 import { getBrowserAccessToken } from "@/lib/supabase/browser";
 import { Icon } from "@/ui/icons";
@@ -86,6 +95,14 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
     queryKey: ["notices"],
     enabled: Boolean(allowedOrgId) && detail.isSuccess && detailAllowsPortal,
     queryFn: fetchNotices,
+    retry: false,
+  });
+
+  const health = useQuery({
+    queryKey: ["healthz"],
+    enabled: Boolean(allowedOrgId) && detail.isSuccess && detailAllowsPortal,
+    queryFn: fetchApiReachable,
+    refetchInterval: 30_000,
     retry: false,
   });
 
@@ -192,9 +209,7 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
     );
   }
 
-  const profileName = me.data.profile
-    ? `${me.data.profile.firstName} ${me.data.profile.lastName}`
-    : me.data.email;
+  const profileName = portalProfileName(me.data);
 
   if (access.kind === "chooser") {
     return <ClubChooser mode={mode} orgs={access.orgs} profileName={profileName} />;
@@ -239,38 +254,65 @@ export function PortalApp({ orgId, tab }: { orgId?: string; tab?: string }) {
 
   const seasonsState: PortalChrome["seasonsState"] = seasons.length === 0 ? "empty" : "ready";
 
+  return (
+    <PortalShell
+      mode={mode}
+      portalBase={{
+        orgId: access.org.id,
+        orgName: detail.data.name,
+        leagueName: detail.data.league?.name ?? null,
+        tab: tab && isPortalTab(tab) ? tab : "overview",
+        seasons,
+        seasonId,
+        seasonName: seasons.find((season) => season.id === seasonId)?.name ?? null,
+        onSeason: setSeasonId,
+        seasonsState,
+        onRetrySeasons: () => {
+          void detail.refetch();
+        },
+        profileName,
+        profileRole: portalProfileRole(detail.data.permissions),
+        orgs: access.orgs.map((org) => ({
+          id: org.id,
+          name: org.name,
+          leagueName: org.league?.name ?? null,
+        })),
+        notices: noticeItems,
+        noticesState,
+        onRetryNotices: () => {
+          void notices.refetch();
+        },
+        onMarkAllRead: () => {
+          void Promise.all(
+            noticeItems.filter((item) => item.unread).map((item) => markNoticeRead(item.id)),
+          ).then(() => {
+            void notices.refetch();
+          });
+        },
+        unreadCount: noticeItems.filter((item) => item.unread).length,
+        apiReachable: liveSyncActive(health.data),
+      }}
+    />
+  );
+}
+
+function PortalShell({
+  mode,
+  portalBase,
+}: {
+  mode: "light" | "dark";
+  portalBase: Omit<PortalChrome, "navCounts">;
+}) {
+  const season = useQuery({
+    queryKey: ["admin-season", portalBase.orgId, portalBase.seasonId],
+    enabled: Boolean(portalBase.seasonId),
+    queryFn: () => fetchSeasonDetail(portalBase.orgId, portalBase.seasonId as string),
+    retry: false,
+  });
+
   const portal: PortalChrome = {
-    orgId: access.org.id,
-    orgName: detail.data.name,
-    leagueName: detail.data.league?.name ?? null,
-    tab: tab && isPortalTab(tab) ? tab : "overview",
-    seasons,
-    seasonId,
-    seasonName: seasons.find((season) => season.id === seasonId)?.name ?? null,
-    onSeason: setSeasonId,
-    seasonsState,
-    onRetrySeasons: () => {
-      void detail.refetch();
-    },
-    profileName,
-    orgs: access.orgs.map((org) => ({
-      id: org.id,
-      name: org.name,
-      leagueName: org.league?.name ?? null,
-    })),
-    notices: noticeItems,
-    noticesState,
-    onRetryNotices: () => {
-      void notices.refetch();
-    },
-    onMarkAllRead: () => {
-      void Promise.all(
-        noticeItems.filter((item) => item.unread).map((item) => markNoticeRead(item.id)),
-      ).then(() => {
-        void notices.refetch();
-      });
-    },
-    unreadCount: noticeItems.filter((item) => item.unread).length,
+    ...portalBase,
+    navCounts: portalNavCounts(registrationsNavCount(season.data)),
   };
 
   return <Shell mode={mode} portal={portal} tab={portal.tab} />;

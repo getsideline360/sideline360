@@ -31,12 +31,15 @@ export type PortalChrome = {
   seasonsState: "loading" | "ready" | "error" | "empty";
   onRetrySeasons: () => void;
   profileName: string;
+  profileRole?: string | null;
   orgs: { id: string; name: string; leagueName: string | null }[];
   notices: PortalNotice[];
   noticesState: "loading" | "ready" | "error" | "empty";
   onRetryNotices: () => void;
   onMarkAllRead: () => void;
   unreadCount: number;
+  navCounts?: Partial<Record<PortalTabSlug, number>>;
+  apiReachable?: boolean;
 };
 
 const KIT_NAV = [{ href: "/", label: "Home", icon: "home" }] as const;
@@ -186,7 +189,10 @@ export function AppFrame({
               <>
                 <div className="navhead">
                   <div>
-                    <div className="k">{portal.orgName} · League Admin</div>
+                    <div className="k">
+                      {portal.orgName}
+                      {portal.profileRole ? ` · ${portal.profileRole}` : ""}
+                    </div>
                     <h2>Menu</h2>
                   </div>
                   <button type="button" className="psd-x xb" aria-label="Close" onClick={closeNav}>
@@ -202,7 +208,13 @@ export function AppFrame({
                   }}
                 />
                 <div className="navlbl">League administration</div>
-                <PortalNav orgId={portal.orgId} tab={portal.tab} onNavigate={closeNav} />
+                <PortalNav
+                  orgId={portal.orgId}
+                  tab={portal.tab}
+                  counts={portal.navCounts}
+                  onNavigate={closeNav}
+                />
+                <LiveSync apiReachable={portal.apiReachable === true} />
                 <div className="drawermode">
                   <ModeToggle mode={mode} />
                 </div>
@@ -230,7 +242,8 @@ export function AppFrame({
               <>
                 <ScopeCard />
                 <div className="navlbl">League administration</div>
-                <PortalNav orgId={portal.orgId} tab={portal.tab} />
+                <PortalNav orgId={portal.orgId} tab={portal.tab} counts={portal.navCounts} />
+                <LiveSync apiReachable={portal.apiReachable === true} />
               </>
             ) : (
               <>
@@ -270,27 +283,48 @@ function ScopeCard() {
 function PortalNav({
   orgId,
   tab,
+  counts,
   onNavigate,
 }: {
   orgId: string;
   tab: PortalTabSlug;
-  onNavigate?: () => void;
+  counts?: Partial<Record<PortalTabSlug, number>> | undefined;
+  onNavigate?: (() => void) | undefined;
 }) {
   return (
     <nav className="nav" aria-label="Main">
-      {PORTAL_TABS.map((item) => (
-        <Link
-          key={item.slug}
-          className={`ni${item.slug === tab ? " on" : ""}`}
-          href={`/orgs/${orgId}/${item.slug}`}
-          aria-current={item.slug === tab ? "page" : undefined}
-          {...(onNavigate ? { onClick: onNavigate } : {})}
-        >
-          <Icon name={item.icon} size={16} />
-          {item.label}
-        </Link>
-      ))}
+      {PORTAL_TABS.map((item) => {
+        const count = counts?.[item.slug];
+        return (
+          <Link
+            key={item.slug}
+            className={`ni${item.slug === tab ? " on" : ""}`}
+            href={`/orgs/${orgId}/${item.slug}`}
+            aria-current={item.slug === tab ? "page" : undefined}
+            {...(onNavigate ? { onClick: onNavigate } : {})}
+          >
+            <Icon name={item.icon} size={16} />
+            {item.label}
+            {typeof count === "number" ? <span className="navcount">{count}</span> : null}
+          </Link>
+        );
+      })}
     </nav>
+  );
+}
+
+function LiveSync({ apiReachable }: { apiReachable: boolean }) {
+  if (!apiReachable) {
+    return <p className="syncnote">Web & Mobile share one account</p>;
+  }
+  return (
+    <div className="synccard">
+      <span className="syncdot" aria-hidden="true" />
+      <span>
+        <span className="syncname">Live Sync Active</span>
+        <span className="syncdetail">Web & Mobile synced</span>
+      </span>
+    </div>
   );
 }
 
@@ -563,7 +597,10 @@ function ProfileControl({
         <span className="avatar" aria-hidden="true">
           {orgInitials(portal.profileName)}
         </span>
-        <span className="profname">{portal.profileName}</span>
+        <span className="profmeta">
+          <span className="profname">{portal.profileName}</span>
+          {portal.profileRole ? <span className="profrole">{portal.profileRole}</span> : null}
+        </span>
         <Icon name="chevronDown" size={14} />
       </button>
       {open ? (

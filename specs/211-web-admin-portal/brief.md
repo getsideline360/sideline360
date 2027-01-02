@@ -172,5 +172,6 @@ None.
 ### Changed after approval
 
 - 2027-01-01, approved by the product owner for PR 1: the profile menu shows only Switch Organization and Sign out until those pages exist; the bell has no "View all notifications" link until a notifications page exists; refused users get a full-page "no access" card instead of the Action Queue drawer state; the drawer width is 448px to match the Volunteers drawer; A3's "404" is the API response, and the UI redirects a club A admin opening a club B link to "no access" without fetching club B.
+- 2027-01-01, requested by the product owner (web owner): portal shell top bar, nav counts and sidebar cards match approved set 28-01.
 
 ### Deferred
