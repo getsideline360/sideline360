@@ -1,4 +1,5 @@
 import type { Mode } from "@sm/theme";
+import { CoachesPage } from "@/features/staff/CoachesPage";
 import { portalTab } from "@/lib/portal-tabs";
 import { Icon } from "@/ui/icons";
 import { AdminPageHead } from "@/ui/PageHead";
@@ -8,19 +9,25 @@ export function Shell({ mode, portal, tab }: { mode: Mode; portal: PortalChrome;
   const current = portalTab(tab);
   return (
     <AppFrame mode={mode} signedIn portal={{ ...portal, tab: current.slug }}>
-      <AdminPageHead
-        kicker={portal.seasonName ? `${portal.orgName} · ${portal.seasonName}` : portal.orgName}
-        title={current.slug === "overview" ? "Admin Overview" : current.label}
-      />
-      <div className="card stubcard">
-        <div className="portalstate">
-          <span className="portalstateicon" aria-hidden="true">
-            <Icon name="clock" size={20} />
-          </span>
-          <h2>Not available yet</h2>
-          <p>This tab is part of the portal shell. Feature screens land in a later change.</p>
-        </div>
-      </div>
+      {current.slug === "coaches" ? (
+        <CoachesPage portal={portal} />
+      ) : (
+        <>
+          <AdminPageHead
+            kicker={portal.seasonName ? `${portal.orgName} · ${portal.seasonName}` : portal.orgName}
+            title={current.slug === "overview" ? "Admin Overview" : current.label}
+          />
+          <div className="card stubcard">
+            <div className="portalstate">
+              <span className="portalstateicon" aria-hidden="true">
+                <Icon name="clock" size={20} />
+              </span>
+              <h2>Not available yet</h2>
+              <p>This tab is part of the portal shell. Feature screens land in a later change.</p>
+            </div>
+          </div>
+        </>
+      )}
     </AppFrame>
   );
 }

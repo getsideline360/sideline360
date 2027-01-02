@@ -136,6 +136,15 @@ export const RULES: Rule[] = [
   ),
   ...rules(
     "none",
+    "web staff screens: no phone flow covers the web app yet",
+    "apps/web/src/features/staff/**",
+    "apps/web/src/lib/staff-api.ts",
+    "apps/web/src/lib/staff-view.ts",
+    "apps/web/test/staff-view.test.ts",
+    "apps/web/e2e/staff.spec.ts",
+  ),
+  ...rules(
+    "none",
     "web app and shared API client: no phone flow covers the web app yet",
     "apps/web/**",
     "apps/web/src/lib/portal-gate.ts",

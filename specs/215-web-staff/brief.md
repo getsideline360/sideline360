@@ -122,7 +122,7 @@ Manual clearance, background checks, certifications, coaching applications, docu
 
 - [x] Brief written 2027-01-01.
 - [ ] Implementation
-  - [ ] PR 1: staff list, invites and person drawer
+  - [x] PR 1: staff list, invites and person drawer
 
 ### Changed after approval
 
