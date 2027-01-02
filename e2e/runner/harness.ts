@@ -50,8 +50,9 @@ export class Persona {
     path: string,
     json?: unknown,
     token = this.token,
+    extraHeaders?: Record<string, string>,
   ): Promise<Reply<T>> {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...extraHeaders };
     if (token) headers.Authorization = `Bearer ${token}`;
     const init: RequestInit = { method, headers };
     if (json !== undefined) {
@@ -76,6 +77,9 @@ export class Persona {
   }
   post<T = unknown>(path: string, json?: unknown) {
     return this.call<T>("POST", path, json);
+  }
+  put<T = unknown>(path: string, json?: unknown, extraHeaders?: Record<string, string>) {
+    return this.call<T>("PUT", path, json, this.token, extraHeaders);
   }
 }
 

@@ -85,6 +85,7 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   waiting_limit: "You already have 3 leagues or clubs waiting for our check.",
   club_limit: "A league can have at most 50 clubs.",
   already_approved: "This is already approved. Ask us to change the name.",
+  club_contact_email_required: "Set the club contact email before opening registration.",
   payment_provider_failed: "The payment service didn't answer. Try again.",
   internal: "Something went wrong.",
 };

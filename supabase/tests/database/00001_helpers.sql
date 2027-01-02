@@ -1299,21 +1299,37 @@ begin
   perform app.add_division(tests.org_id('Chargers'), tests.uid('season:Chargers:Reg Fall'), tests.uid('division:Chargers:Reg Fall:3rd–4th'), '3rd–4th', 'grade', 3, 4, 100);
   perform app.add_division(tests.org_id('Chargers'), tests.uid('season:Chargers:Reg Fall'), tests.uid('division:Chargers:Reg Fall:5th'), '5th', 'grade', 5, 5, 120);
   perform app.add_division(tests.org_id('Chargers'), tests.uid('season:Chargers:Reg Fall'), tests.uid('division:Chargers:Reg Fall:6th'), '6th', 'grade', 6, 6, 130);
+  -- 185: open needs a contact email. Set it as the owner in this same transaction (the open writes the audit
+  -- row the organization trigger requires), then clear it so 141 still sees a null email after the seed.
+  perform tests.become_owner();
+  update app.organization set contact_email = 'chargers@pgtap.example.test' where id = tests.org_id('Chargers');
+  perform tests.authenticate_as_adult('hal');
   perform app.open_registration(tests.org_id('Chargers'), tests.season_id('Chargers', 'Reg Fall'), null, v_close, tests.code('Chargers'));
 
   perform tests.authenticate_as_adult('dana');
   perform app.create_season(tests.org_id('Mustangs'), tests.uid('season:Mustangs:Reg Fall'), 'Reg Fall', 'tackle_football', v_start, v_end, v_asof, null);
   perform app.add_division(tests.org_id('Mustangs'), tests.uid('season:Mustangs:Reg Fall'), tests.uid('division:Mustangs:Reg Fall:8U'), '8U', 'age', 7, 8, null);
+  perform tests.become_owner();
+  update app.organization set contact_email = 'mustangs@pgtap.example.test' where id = tests.org_id('Mustangs');
+  perform tests.authenticate_as_adult('dana');
   perform app.open_registration(tests.org_id('Mustangs'), tests.season_id('Mustangs', 'Reg Fall'), null, null, tests.code('Mustangs'));
 
   perform tests.authenticate_as_adult('pia');
   perform app.create_season(tests.org_id('Wimberley'), tests.uid('season:Wimberley:Reg Fall'), 'Reg Fall', 'tackle_football', v_start, v_end, v_asof, null);
   perform app.add_division(tests.org_id('Wimberley'), tests.uid('season:Wimberley:Reg Fall'), tests.uid('division:Wimberley:Reg Fall:3rd–4th'), '3rd–4th', 'grade', 3, 4, 100);
+  perform tests.become_owner();
+  update app.organization set contact_email = 'wimberley@pgtap.example.test' where id = tests.org_id('Wimberley');
+  perform tests.authenticate_as_adult('pia');
   perform app.open_registration(tests.org_id('Wimberley'), tests.season_id('Wimberley', 'Reg Fall'), null, null, tests.code('Wimberley'));
 
   perform tests.authenticate_as_adult('ida');
   perform app.create_season(tests.org_id('Rams'), tests.uid('season:Rams:Reg Fall'), 'Reg Fall', 'cheer', v_start, v_end, v_asof, null);
   perform app.add_division(tests.org_id('Rams'), tests.uid('season:Rams:Reg Fall'), tests.uid('division:Rams:Reg Fall:Mini'), 'Mini', 'age', 5, 7, null);
+
+  perform tests.become_owner();
+  update app.organization
+     set contact_email = null
+   where id in (tests.org_id('Chargers'), tests.org_id('Mustangs'), tests.org_id('Wimberley'));
 
   -- registrations (the notice and push rows they cause are the world's: files call tests.mark() when they count notices)
   perform tests.authenticate_as_adult('alice');
@@ -1373,6 +1389,21 @@ begin
   if v like '#%FAILED%' then return v; end if;
   return tests.seed_registrations_or_diag();
 end $$;
+-- 185: set a club contact email so a later open_registration can succeed. p_org is the club name.
+create or replace function tests.club_email(p_who text, p_org text, p_email text default null) returns void
+language plpgsql as $$
+declare v_cur text;
+begin
+  perform tests.become_owner();
+  select contact_email into v_cur from app.organization where id = tests.org_id(p_org);
+  perform tests.authenticate_as_adult(p_who);
+  perform app.set_organization_contact_email(
+    tests.org_id(p_org),
+    coalesce(p_email, lower(replace(p_org, ' ', '-')) || '@pgtap.example.test'),
+    v_cur);
+  perform tests.become_owner();
+end $$;
+
 -- ===== END 009 helpers =====
 
 -- ===== BEGIN 010 helpers =====
@@ -2789,7 +2820,7 @@ truncate tests.matrix;
 --  admin orgs (authz.my_admin_area_org_ids): hal {O1}; ida {O1, O3}; dana {O2}; jon {O2}; kim (removed), lee, mia, olga and every 001
 --            persona: {} (no active admin role).
 --  league       = distinct leagues of my orgs: hal 1 (L1); ida 2 (L1, L2); dana 1 (L1, through O2); jon 1.
---  organization = my orgs: hal 1; ida 2; dana 1; jon 1.
+--  organization = my orgs: hal 1; ida 2; dana 1; jon 1. 185 adds contact_email; authenticated still counts rows through the granted columns, and the matrix does not grant SELECT of contact_email.
 --  membership   = every row (any status) of my orgs + my own rows (any status).
 --            Rows: O1 = hal, ida, kim(removed) = 3; O2 = dana, jon = 2; O3 = ida = 1.
 --            hal 3; kim own row only = 1; ida 3 + 1 = 4; dana 2; jon 2; lee, mia, others 0.
@@ -2933,6 +2964,9 @@ select p.persona, t.tbl, 'SELECT', case when p.persona in ('anon', 'service_role
   from (select distinct persona from tests.matrix) p
   cross join tests.matrix_tables() t
  where t.ord = 70;
+
+-- 185: app.organization stays column 16. SELECT counts are unchanged. The new contact_email column is not granted
+-- to authenticated or anon (141 and 010 pin that). A mistaken table-level GRANT SELECT would expose the column.
 
 -- INSERT / UPDATE / DELETE: nobody but the command functions writes (data-model §1, §5.2). Every cell is
 -- 42501, except the dispatcher's rights for api_service: update+delete on push_outbox, delete on push_registration.

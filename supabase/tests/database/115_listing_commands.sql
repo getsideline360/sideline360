@@ -158,6 +158,7 @@ select is(tests.q_as('olga', $$select sports::text || '/' || open_season_count f
 select tests.sport_season(v.n, v.sport) from (values ('Old cheer', 'cheer'), ('Gone cheer', 'cheer'), ('Flag', 'flag_football'), ('Tackle', 'tackle_football'), ('Flag two', 'flag_football')) v(n, sport);
 select tests.authenticate_as_adult('pia');
 select app.archive_season(tests.org_id('Sporty'), tests.season_id('Sporty', 'Old cheer'), tests.season_version('Sporty', 'Old cheer'));
+select app.set_organization_contact_email(tests.org_id('Sporty'), 'sporty@pgtap.example.test', null);
 select app.open_registration(tests.org_id('Sporty'), tests.season_id('Sporty', 'Flag'), null, null, tests.code('Sporty'));
 select tests.become_owner();
 update app.season set start_date = current_date - 90, end_date = current_date - 3 where id = tests.season_id('Sporty', 'Gone cheer');

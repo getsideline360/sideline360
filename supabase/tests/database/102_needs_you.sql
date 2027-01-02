@@ -33,11 +33,16 @@ create function tests.day016(p_n int) returns date language sql as $f$ select (n
 create function tests.at016(p_n int) returns text language sql as $f$ select format('%L::timestamptz', ((tests.day016(p_n) + time '12:00') at time zone 'America/Chicago')::text) $f$;
 -- a season of p_org (admin p_by) with one grade division, dated today+p_start .. today+p_end; opened (code tests.code('016:<org>:<name>')) with close date today+p_close unless p_open is false
 create function tests.mk016(p_org text, p_by text, p_name text, p_close int, p_open boolean default true, p_start int default 200, p_end int default 300) returns void language plpgsql as $f$
+declare v_cur text;
 begin
   perform tests.authenticate_as_adult(p_by);
   perform app.create_season(tests.org_id(p_org), tests.uid('season:' || p_org || ':' || p_name), p_name, 'tackle_football', tests.day016(p_start), tests.day016(p_end), tests.day016(p_start + 30), null);
   perform app.add_division(tests.org_id(p_org), tests.uid('season:' || p_org || ':' || p_name), tests.uid('division:' || p_org || ':' || p_name || ':3rd–4th'), '3rd–4th', 'grade', 3, 4, 100);
   if p_open then
+    perform tests.become_owner();
+    select contact_email into v_cur from app.organization where id = tests.org_id(p_org);
+    perform tests.authenticate_as_adult(p_by);
+    perform app.set_organization_contact_email(tests.org_id(p_org), lower(replace(p_org, ' ', '-')) || '@pgtap.example.test', v_cur);
     perform app.open_registration(tests.org_id(p_org), tests.uid('season:' || p_org || ':' || p_name), null, case when p_close is null then null else tests.day016(p_close) end, tests.code('016:' || p_org || ':' || p_name));
   end if;
   perform tests.become_owner();

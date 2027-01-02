@@ -128,6 +128,7 @@ create or replace function tests.ap_open(p_who text, p_club text) returns text l
 declare v_ver text;
 begin
   perform tests.become_owner();
+  execute format('update app.organization set contact_email = %L where id = %L', p_club || '@pgtap.example.test', tests.ap(p_club));
   v_ver := tests.q(format('select version from app.registration_window where season_id = %L', tests.ap('season:' || p_club)));
   return tests.err_detail_as(p_who, format('select app.open_registration(%L::uuid, %L::uuid, %s, null, %L)',
     tests.ap(p_club), tests.ap('season:' || p_club), case when v_ver ~ '^[0-9]+$' then v_ver else 'null' end, tests.code('ap:' || p_club)));

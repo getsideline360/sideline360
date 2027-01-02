@@ -9,7 +9,7 @@
 -- else is expected to fail until migrations 01-10 exist. Each check goes through tests.q / tests.qrows so a
 -- missing object fails one test instead of aborting the file.
 begin;
-select plan(194);
+select plan(195);
 
 select tests.seed_world_or_diag();   -- not needed by the catalog checks; keeps every file on the same world
 
@@ -280,7 +280,7 @@ select is(tests.qrows($$select n from unnest(array['me','create_adult_profile','
                            'send_chat_post','edit_chat_post','remove_chat_post','set_chat_reaction','mark_chat_read','set_chat_mute','report_chat_post','close_chat_report','chat_typing','chat_watch','chat_unwatch','chat_room_access','chat_room_header','chat_posts','chat_changes','my_chat_rooms','my_chat_badge','chat_room_people','chat_post_reactors','chat_post_room','chat_post','chat_room_max_rev','chat_report_post_is_mine','my_chat_consent_asks','chat_report_detail',
                            'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail','set_org_listing','set_league_listing','find_clubs','public_club','public_club_seasons','org_listing_preview','public_league','public_league_clubs','take_emergency_details','record_emergency_openings',
                               'join_waitlist','leave_waitlist','my_waitlist','my_place_offers','offer_places','take_back_offer','remove_from_waitlist','set_season_waitlist','season_waitlist_setting','season_places','season_waitlist_rows',
-                              'start_league','start_club','add_league_club','invite_club_admin','league_club_invite','rename_waiting','send_again','require_org_approved','approval_of','accept_terms','set_event_answers','chat_event_answers','team_event_answers']) n
+                              'start_league','start_club','add_league_club','invite_club_admin','league_club_invite','rename_waiting','send_again','require_org_approved','approval_of','accept_terms','set_event_answers','chat_event_answers','team_event_answers','set_organization_contact_email','organization_contact_email']) n
                          where not exists (select 1 from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = n
                                              and has_function_privilege('authenticated', p.oid, 'EXECUTE'))$$), '<none>',
   '[data-model §6.2, 002 §6.2, 004 §6.2] authenticated can execute every app command function (the ten fee functions of 013 (the two re-created reads were already listed), the 21 of 001, the 14 of 002, the 8 of 004, org_today and the 5 of 005, the eight of 010 and the eighteen of 011 and my_family_events of 015, and the two needs-you reads of 016)');
@@ -303,7 +303,7 @@ select is(tests.qrows($$select p.proname from pg_proc p where p.pronamespace = '
                            'send_chat_post','edit_chat_post','remove_chat_post','set_chat_reaction','mark_chat_read','set_chat_mute','report_chat_post','close_chat_report','chat_typing','chat_watch','chat_unwatch','chat_room_access','chat_room_header','chat_posts','chat_changes','my_chat_rooms','my_chat_badge','chat_room_people','chat_post_reactors','chat_post_room','chat_post','chat_room_max_rev','chat_report_post_is_mine','my_chat_consent_asks','chat_report_detail',
                            'add_team_events','change_team_event','cancel_team_event','delete_team_event','practice_dates','preview_practices','team_schedule','team_schedule_counts','team_event_detail','team_event_audience','team_event_history','team_schedule_header','team_event_last_change','season_schedule','season_schedule_counts','my_child_schedules','my_family_events','my_open_sign_ups','schedule_locations','schedule_notice_target','set_season_fee','record_org_stripe_account','begin_card_payment','record_card_payment','mark_fee_paid','undo_fee_mark','org_stripe_connection','season_fee_card','season_payment_rows','registration_payment_detail','set_org_listing','set_league_listing','find_clubs','public_club','public_club_seasons','org_listing_preview','public_league','public_league_clubs','take_emergency_details','record_emergency_openings',
                               'join_waitlist','leave_waitlist','my_waitlist','my_place_offers','offer_places','take_back_offer','remove_from_waitlist','set_season_waitlist','season_waitlist_setting','season_places','season_waitlist_rows',
-                              'start_league','start_club','add_league_club','invite_club_admin','league_club_invite','rename_waiting','send_again','require_org_approved','approval_of','accept_terms','set_event_answers','chat_event_answers','team_event_answers')$$), '<none>',
+                              'start_league','start_club','add_league_club','invite_club_admin','league_club_invite','rename_waiting','send_again','require_org_approved','approval_of','accept_terms','set_event_answers','chat_event_answers','team_event_answers','set_organization_contact_email','organization_contact_email')$$), '<none>',
   '[FR-006, data-model 002 §6.2] authenticated can execute nothing else in app: no attestation function, no helper, and the ten fee functions of 013 (the two re-created reads were already listed) (app.org_activity is the one optional read; invite_effective_status is the pure helper from 001)');
 select is(tests.q($$select count(*) filter (where not has_function_privilege('authenticated', p.oid, 'EXECUTE')) || '/' || count(*)
                       from pg_proc p where p.pronamespace = 'authz'::regnamespace
@@ -395,8 +395,11 @@ select columns_are('app', 'child_sensitive', array['child_id','date_of_birth','u
   '[FR-009] the date of birth lives apart from the child record');
 select columns_are('app', 'league', array['id','name','created_at','updated_at','approval','created_by_adult_id','approval_sent_at','approval_decided_at','decline_reason'],
   '[FR-001, data-model 002 §3.1, 051] app.league holds a name and our check of it');
-select columns_are('app', 'organization', array['id','league_id','name','created_at','updated_at','approval','created_by_adult_id','approval_sent_at','approval_decided_at','decline_reason','slug'],
-  '[FR-001, data-model 002 §3.2, 051, 136] app.organization: name, league, our check of it, and a nullable slug');
+select columns_are('app', 'organization', array['id','league_id','name','created_at','updated_at','approval','created_by_adult_id','approval_sent_at','approval_decided_at','decline_reason','slug','contact_email'],
+  '[FR-001, data-model 002 §3.2, 051, 136, 185] app.organization: name, league, our check of it, a nullable slug, and a nullable contact email');
+select is(tests.q($$select has_column_privilege('authenticated', 'app.organization', 'contact_email', 'SELECT')::text
+                       || '/' || has_column_privilege('anon', 'app.organization', 'contact_email', 'SELECT')::text$$),
+  'false/false', '[185 A11] authenticated and anon cannot SELECT app.organization.contact_email');
 select columns_are('app', 'org_branding',
   array['organization_id','brand_primary_hex','brand_secondary_hex','logo_path','logo_dark_path','mark_path','mark_dark_path','theme_mode_default','version','updated_at'],
   '[136 A2] app.org_branding holds colours, path columns, theme, version and updated_at');

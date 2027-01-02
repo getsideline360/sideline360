@@ -68,6 +68,15 @@ export async function openAsIda(
   name: string,
   closeDate: string | null = null,
 ): Promise<{ link: string; code: string }> {
+  const email = await c.s.ida.put(
+    `/v1/admin/orgs/${c.s.orgId}/contact-email`,
+    {
+      contactEmail: "chargers@example.test",
+      expectedContactEmail: null,
+    },
+    { "Idempotency-Key": randomUUID() },
+  );
+  assert(email.status === 200, `set contact email answered ${email.status}`);
   const r = await c.s.ida.post<{ registration: { link: string } }>(
     `${seasonUrl(c, name)}/registration/open`,
     { expectedVersion: null, closeDate },
@@ -162,6 +171,15 @@ export const PLANS_009: Record<string, Plan> = {
       const { leo } = await ortegas(c, asOf);
       // The phone adds the health answer on the Details step; the rest is on file.
       await saveDetails(c.s.alice, leo, ["address", "contact_1"]);
+      const email = await c.s.ida.put(
+        `/v1/admin/orgs/${c.s.orgId}/contact-email`,
+        {
+          contactEmail: "chargers@example.test",
+          expectedContactEmail: null,
+        },
+        { "Idempotency-Key": randomUUID() },
+      );
+      assert(email.status === 200, `set contact email answered ${email.status}`);
       c.env.D34 = c.s.divisions["Fall 2027:3rd–4th"] as string;
       c.env.CLOSE_LABEL = dayLabel(addDays(today, 30));
     },

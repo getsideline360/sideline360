@@ -9,6 +9,7 @@ import {
   LeagueDetail,
   LeaguesResponse,
   OrgActivityResponse,
+  OrgContactEmail,
   OrgDetail,
   OrgsResponse,
 } from "@sm/contracts";
@@ -38,6 +39,19 @@ export const adminApi = {
 
   orgs: () => request("GET", "/v1/admin/orgs", { response: OrgsResponse }),
   org: (orgId: string) => request("GET", `/v1/admin/orgs/${enc(orgId)}`, { response: OrgDetail }),
+  contactEmail: (orgId: string) =>
+    request("GET", `/v1/admin/orgs/${enc(orgId)}/contact-email`, { response: OrgContactEmail }),
+  setContactEmail: (
+    orgId: string,
+    contactEmail: string,
+    expectedContactEmail: string | null,
+    idempotencyKey: string,
+  ) =>
+    request("PUT", `/v1/admin/orgs/${enc(orgId)}/contact-email`, {
+      body: { contactEmail, expectedContactEmail },
+      headers: { "Idempotency-Key": idempotencyKey },
+      response: OrgContactEmail,
+    }),
   orgActivity: (orgId: string, cursor?: string) =>
     request(
       "GET",
