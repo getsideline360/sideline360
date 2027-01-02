@@ -155,9 +155,9 @@ Coach and Team Mom roster views, medical forms and physical status, evaluation n
 ## Work log
 
 - [x] Brief written 2027-01-01.
-- [ ] Implementation
-  - [ ] PR 1: teams list and team drawers
-  - [ ] PR 2: rosters, Sign-Ups placement and player drawer
+- [x] Implementation
+  - [x] PR 1: teams list and team drawers
+  - [x] PR 2: rosters, Sign-Ups placement and player drawer
 
 ### Changed after approval
 
