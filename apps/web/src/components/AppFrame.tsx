@@ -5,11 +5,13 @@ import { SPORT_LABELS } from "@sm/domain";
 import type { Mode } from "@sm/theme";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { SUPPORT_MAILTO } from "@/lib/account";
 import { orgInitials, PORTAL_TABS, type PortalTabSlug } from "@/lib/portal-tabs";
 import { trapTab } from "@/ui/focus";
 import { Icon } from "@/ui/icons";
 import { ModeToggle } from "./ModeToggle";
 import { SignOutButton } from "./SignOutButton";
+import "@/account/account.css";
 
 export type PortalNotice = {
   id: string;
@@ -24,6 +26,7 @@ export type PortalChrome = {
   orgName: string;
   leagueName: string | null;
   tab: PortalTabSlug;
+  navActive?: PortalTabSlug | null;
   seasons: SeasonCard[];
   seasonId: string | null;
   seasonName: string | null;
@@ -202,7 +205,12 @@ export function AppFrame({
                   }}
                 />
                 <div className="navlbl">League administration</div>
-                <PortalNav orgId={portal.orgId} tab={portal.tab} onNavigate={closeNav} />
+                <PortalNav
+                  orgId={portal.orgId}
+                  tab={portal.navActive === undefined ? portal.tab : portal.navActive}
+                  onNavigate={closeNav}
+                />
+                <NeedHelp />
                 <div className="drawermode">
                   <ModeToggle mode={mode} />
                 </div>
@@ -230,7 +238,11 @@ export function AppFrame({
               <>
                 <ScopeCard />
                 <div className="navlbl">League administration</div>
-                <PortalNav orgId={portal.orgId} tab={portal.tab} />
+                <PortalNav
+                  orgId={portal.orgId}
+                  tab={portal.navActive === undefined ? portal.tab : portal.navActive}
+                />
+                <NeedHelp />
               </>
             ) : (
               <>
@@ -267,13 +279,24 @@ function ScopeCard() {
   );
 }
 
+function NeedHelp() {
+  return (
+    <div className="sidefoot">
+      <div className="sidefoottitle">Need help?</div>
+      <a className="sidefootlink" href={SUPPORT_MAILTO}>
+        Contact Sideline360 Support
+      </a>
+    </div>
+  );
+}
+
 function PortalNav({
   orgId,
   tab,
   onNavigate,
 }: {
   orgId: string;
-  tab: PortalTabSlug;
+  tab: PortalTabSlug | null;
   onNavigate?: () => void;
 }) {
   return (
@@ -530,6 +553,9 @@ function BellControl({
                 </div>
               ))
             : null}
+          <Link className="viewall" href={`/orgs/${portal.orgId}/notifications`}>
+            View all notifications
+          </Link>
         </div>
       ) : null}
     </div>
@@ -603,10 +629,19 @@ function ProfileControl({
                   <span className="dropsub">Org Admin · {portal.orgName}</span>
                 </span>
               </div>
+              <Link className="droprow" href={`/orgs/${portal.orgId}/profile`} role="menuitem">
+                <Icon name="person" size={16} />
+                My Profile
+              </Link>
               <button type="button" className="droprow" role="menuitem" onClick={onOrg}>
+                <Icon name="org" size={16} />
                 Switch Organization
                 <Icon name="chevron" size={16} />
               </button>
+              <Link className="droprow" href={`/orgs/${portal.orgId}/help`} role="menuitem">
+                <Icon name="info" size={16} />
+                Help & Support
+              </Link>
               <div className="dropsign">
                 <SignOutButton className="droprow" />
               </div>
