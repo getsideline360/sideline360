@@ -99,7 +99,7 @@ Live scoreboard, Action Required queue, coach compliance, volunteer slots, add-o
 
 - [x] Brief written 2027-01-01.
 - [ ] Implementation
-  - [ ] PR 1: basic Overview
+  - [x] PR 1: basic Overview
 
 ### Changed after approval
 
