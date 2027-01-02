@@ -1,5 +1,6 @@
 import { ApiError } from "@sm/api-client";
 import { describe, expect, it } from "vitest";
+import { REQUIRED_WAIVERS } from "../src/components/registration/labels";
 import {
   divisionCreateBody,
   feeAmountFromInput,
@@ -169,5 +170,18 @@ describe("API error mapping", () => {
 
   it("maps 410 gone as not found", () => {
     expect(mapSetupFailure(new ApiError(410, "gone"))).toEqual({ kind: "not-found" });
+  });
+});
+
+describe("waiver badges", () => {
+  it("marks every waiver except photo as required", () => {
+    expect([...REQUIRED_WAIVERS].sort()).toEqual([
+      "concussion",
+      "conduct",
+      "equipment",
+      "liability",
+      "volunteer",
+    ]);
+    expect(REQUIRED_WAIVERS.has("photo")).toBe(false);
   });
 });

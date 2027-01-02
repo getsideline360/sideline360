@@ -54,10 +54,13 @@ export const QUESTION_DETAILS: Record<SwitchedItem, string> = {
   siblings: "Ask to keep brothers and sisters together",
 };
 
+/** Families may decline only the photo waiver. Every other assigned kind must be signed. */
 export const REQUIRED_WAIVERS: ReadonlySet<WaiverKind> = new Set([
   "concussion",
   "liability",
   "conduct",
+  "equipment",
+  "volunteer",
 ]);
 
 export const ALWAYS_ASKED = [

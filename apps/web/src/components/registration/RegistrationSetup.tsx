@@ -245,7 +245,13 @@ export function RegistrationSetup({ orgId, seasonId }: { orgId: string; seasonId
         ) : (
           <span />
         )}
-        <span className="regmeta">Last saved {formatSaved(detail.updatedAt)}</span>
+        <LastSaved
+          at={latestSaved([
+            detail.updatedAt,
+            fees.data.fee?.updatedAt,
+            ...waivers.data.waivers.map((waiver) => waiver.updatedAt),
+          ])}
+        />
         {step === 1 ? (
           <button type="button" className="btn btn-blue" onClick={() => setStep(2)}>
             Next: Waivers
@@ -315,6 +321,24 @@ function QuestionSwitch({
       <span>{checked ? "On" : "Off"}</span>
     </button>
   );
+}
+
+function latestSaved(values: Array<string | null | undefined>): string | null {
+  let latest: string | null = null;
+  let latestMs = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (!value) continue;
+    const ms = Date.parse(value);
+    if (Number.isNaN(ms) || ms < latestMs) continue;
+    latest = value;
+    latestMs = ms;
+  }
+  return latest;
+}
+
+function LastSaved({ at }: { at: string | null }) {
+  if (!at) return <span />;
+  return <span className="regmeta">Last saved {formatSaved(at)}</span>;
 }
 
 function formatSaved(iso: string): string {
@@ -452,191 +476,191 @@ function StepOne({
   });
 
   return (
-    <>
-      <section className="card regsection">
-        <h2>
-          <span className="regstepnum">1</span> Season
-        </h2>
-        <div className="reggrid">
-          <label className="regfield">
-            Season name
-            <input
-              className="input"
-              value={name}
-              disabled={!canEdit}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <label className="regfield">
-            Sport
-            <select
-              className="input"
-              value={sport}
-              disabled={!canEdit}
-              onChange={(event) => setSport(event.target.value as Sport)}
-            >
-              {SPORTS.map((item) => (
-                <option key={item} value={item}>
-                  {sportLabel(item)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="regfield">
-            Start date
-            <input
-              className="input"
-              type="date"
-              value={startDate}
-              disabled={!canEdit}
-              onChange={(event) => setStartDate(event.target.value)}
-            />
-          </label>
-          <label className="regfield">
-            End date
-            <input
-              className="input"
-              type="date"
-              value={endDate}
-              disabled={!canEdit}
-              onChange={(event) => setEndDate(event.target.value)}
-            />
-          </label>
-          <label className="regfield">
-            Age as of
-            <input
-              className="input"
-              type="date"
-              value={ageAsOf}
-              disabled={!canEdit}
-              onChange={(event) => setAgeAsOf(event.target.value)}
-            />
-          </label>
-        </div>
-        {canEdit ? (
-          <div className="regsecfoot">
-            <span className="regmeta">Last saved {formatSaved(detail.updatedAt)}</span>
-            <button
-              type="button"
-              className="btn btn-blue"
-              disabled={saveSeason.isPending}
-              onClick={() => saveSeason.mutate()}
-            >
-              Save season
-            </button>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="card regsection">
-        <div className="regsectionhead">
+    <div className="regstepcols">
+      <div className="regstepmain">
+        <section className="card regsection">
           <h2>
-            <span className="regstepnum">2</span> Divisions
+            <span className="regstepnum">1</span> Season
           </h2>
-          {canEdit && detail.can.addDivision ? (
-            <button type="button" className="btn btn-ghost" onClick={onAddDivision}>
-              Add Division
-            </button>
-          ) : null}
-        </div>
-        {detail.divisions.length === 0 ? (
-          <EmptyState
-            title="Add your first division"
-            detail="Each division can have a place cap."
-          />
-        ) : (
-          <table className="regtable">
-            <thead>
-              <tr>
-                <th>Division name</th>
-                <th>Range</th>
-                <th>Cap</th>
-                <th> </th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.divisions.map((division) => (
-                <tr key={division.id}>
-                  <td>{division.name}</td>
-                  <td>{divisionRange(division.basis, division.rangeFrom, division.rangeTo)}</td>
-                  <td>{division.placeLimit === null ? "No cap" : division.placeLimit}</td>
-                  <td className="regactions">
-                    {division.can.edit ? (
-                      <button
-                        type="button"
-                        className="regtextlink"
-                        onClick={() => onEditDivision(division)}
-                      >
-                        Edit
-                      </button>
-                    ) : null}
-                    {division.can.remove ? (
-                      <button
-                        type="button"
-                        className="regtextlink"
-                        onClick={() => removeDivision.mutate(division)}
-                      >
-                        Remove
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section className="card regsection">
-        <h2>
-          <span className="regstepnum">3</span> Season fee
-        </h2>
-        <label className="regfield">
-          Amount families pay
-          <input
-            className="input"
-            value={feeText}
-            disabled={!fees.can.setFee}
-            onChange={(event) => {
-              setFeeText(event.target.value);
-              setFeeInvalid(false);
-            }}
-          />
-        </label>
-        {feeInvalid ? (
-          <p className="regerror" role="alert">
-            {feeRangeMessage()}
-          </p>
-        ) : null}
-        {fees.can.setFee ? (
-          <div className="regsecfoot">
-            <span className="regmeta">
-              Last saved {formatSaved(fees.fee?.updatedAt ?? detail.updatedAt)}
-            </span>
-            <button
-              type="button"
-              className="btn btn-blue"
-              disabled={saveFee.isPending}
-              onClick={() => {
-                const parsed = feeAmountFromInput(feeText);
-                if (
-                  !parsed.ok ||
-                  (parsed.cents !== null &&
-                    (parsed.cents < FEE_MIN_CENTS || parsed.cents > FEE_MAX_CENTS))
-                ) {
-                  setFeeInvalid(true);
-                  return;
-                }
-                saveFee.mutate(parsed.cents);
-              }}
-            >
-              Save fee
-            </button>
+          <div className="reggrid">
+            <label className="regfield">
+              Season name
+              <input
+                className="input"
+                value={name}
+                disabled={!canEdit}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label className="regfield">
+              Sport
+              <select
+                className="input"
+                value={sport}
+                disabled={!canEdit}
+                onChange={(event) => setSport(event.target.value as Sport)}
+              >
+                {SPORTS.map((item) => (
+                  <option key={item} value={item}>
+                    {sportLabel(item)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="regfield">
+              Start date
+              <input
+                className="input"
+                type="date"
+                value={startDate}
+                disabled={!canEdit}
+                onChange={(event) => setStartDate(event.target.value)}
+              />
+            </label>
+            <label className="regfield">
+              End date
+              <input
+                className="input"
+                type="date"
+                value={endDate}
+                disabled={!canEdit}
+                onChange={(event) => setEndDate(event.target.value)}
+              />
+            </label>
+            <label className="regfield">
+              Age as of
+              <input
+                className="input"
+                type="date"
+                value={ageAsOf}
+                disabled={!canEdit}
+                onChange={(event) => setAgeAsOf(event.target.value)}
+              />
+            </label>
           </div>
-        ) : null}
-      </section>
+          {canEdit ? (
+            <div className="regsecfoot">
+              <span className="regmeta">Last saved {formatSaved(detail.updatedAt)}</span>
+              <button
+                type="button"
+                className="btn btn-blue"
+                disabled={saveSeason.isPending}
+                onClick={() => saveSeason.mutate()}
+              >
+                Save season
+              </button>
+            </div>
+          ) : null}
+        </section>
 
-      <section className="card regsection">
+        <section className="card regsection">
+          <div className="regsectionhead">
+            <h2>
+              <span className="regstepnum">2</span> Divisions
+            </h2>
+            {canEdit && detail.can.addDivision ? (
+              <button type="button" className="btn btn-ghost" onClick={onAddDivision}>
+                Add Division
+              </button>
+            ) : null}
+          </div>
+          {detail.divisions.length === 0 ? (
+            <EmptyState
+              title="Add your first division"
+              detail="Each division can have a place cap."
+            />
+          ) : (
+            <table className="regtable">
+              <thead>
+                <tr>
+                  <th>Division name</th>
+                  <th>Range</th>
+                  <th>Cap</th>
+                  <th> </th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.divisions.map((division) => (
+                  <tr key={division.id}>
+                    <td>{division.name}</td>
+                    <td>{divisionRange(division.basis, division.rangeFrom, division.rangeTo)}</td>
+                    <td>{division.placeLimit === null ? "No cap" : division.placeLimit}</td>
+                    <td className="regactions">
+                      {division.can.edit ? (
+                        <button
+                          type="button"
+                          className="regtextlink"
+                          onClick={() => onEditDivision(division)}
+                        >
+                          Edit
+                        </button>
+                      ) : null}
+                      {division.can.remove ? (
+                        <button
+                          type="button"
+                          className="regtextlink"
+                          onClick={() => removeDivision.mutate(division)}
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <section className="card regsection">
+          <h2>
+            <span className="regstepnum">3</span> Season fee
+          </h2>
+          <label className="regfield">
+            Amount families pay
+            <input
+              className="input"
+              value={feeText}
+              disabled={!fees.can.setFee}
+              onChange={(event) => {
+                setFeeText(event.target.value);
+                setFeeInvalid(false);
+              }}
+            />
+          </label>
+          {feeInvalid ? (
+            <p className="regerror" role="alert">
+              {feeRangeMessage()}
+            </p>
+          ) : null}
+          {fees.can.setFee ? (
+            <div className="regsecfoot">
+              <LastSaved at={fees.fee?.updatedAt ?? null} />
+              <button
+                type="button"
+                className="btn btn-blue"
+                disabled={saveFee.isPending}
+                onClick={() => {
+                  const parsed = feeAmountFromInput(feeText);
+                  if (
+                    !parsed.ok ||
+                    (parsed.cents !== null &&
+                      (parsed.cents < FEE_MIN_CENTS || parsed.cents > FEE_MAX_CENTS))
+                  ) {
+                    setFeeInvalid(true);
+                    return;
+                  }
+                  saveFee.mutate(parsed.cents);
+                }}
+              >
+                Save fee
+              </button>
+            </div>
+          ) : null}
+        </section>
+      </div>
+
+      <section className="card regsection regstepside">
         <h2>
           <span className="regstepnum">4</span> Sign-up questions
         </h2>
@@ -676,7 +700,7 @@ function StepOne({
         </ul>
         {canEdit ? (
           <div className="regsecfoot">
-            <span className="regmeta">Last saved {formatSaved(detail.updatedAt)}</span>
+            <span />
             <button
               type="button"
               className="btn btn-blue"
@@ -688,7 +712,7 @@ function StepOne({
           </div>
         ) : null}
       </section>
-    </>
+    </div>
   );
 }
 
@@ -738,9 +762,11 @@ function StepTwo({
                 </span>
               </div>
               <div className="regactions">
-                <span className={`regbadge${REQUIRED_WAIVERS.has(kind) ? " req" : ""}`}>
-                  {REQUIRED_WAIVERS.has(kind) ? "Required" : "Optional"} · At sign-up
-                </span>
+                {current ? (
+                  <span className={`regbadge${REQUIRED_WAIVERS.has(kind) ? " req" : ""}`}>
+                    {REQUIRED_WAIVERS.has(kind) ? "Required" : "Optional"} · At sign-up
+                  </span>
+                ) : null}
                 {current ? (
                   <button
                     type="button"

@@ -160,6 +160,8 @@ type ClubBFixture = {
 let clubBFixture: ClubBFixture | null = null;
 let clubASeasonId: string | null = null;
 let clubASeasonName: string | null = null;
+let extraRegistrationIds: string[] = [];
+let extraChildIds: string[] = [];
 
 async function withHarness<T>(fn: (harness: Harness) => Promise<T>): Promise<T> {
   const stack = localStack();
@@ -171,119 +173,214 @@ async function withHarness<T>(fn: (harness: Harness) => Promise<T>): Promise<T> 
   }
 }
 
-function uuidList(ids: string[]): string {
-  for (const id of ids) {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("fixture id is not a uuid");
-  }
-  return ids.map((id) => `'${id}'`).join(", ");
+const CLUB_B_EMAIL =
+  /^club-b-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@example\.test$/;
+
+function assertUuid(id: string): string {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("fixture id is not a uuid");
+  return id;
 }
 
-function ownerScript(body: string): void {
-  const script = `
-    begin;
-    set local session_replication_role = replica;
-    ${body}
-    commit;
-  `;
-  execFileSync(
-    "docker",
-    [
-      "exec",
-      "-i",
-      "supabase_db_sports-mgmt",
-      "psql",
-      "-U",
-      "postgres",
-      "-d",
-      "postgres",
-      "-v",
-      "ON_ERROR_STOP=1",
-    ],
-    { input: script, stdio: ["pipe", "pipe", "pipe"] },
+async function audited(
+  harness: Harness,
+  action: string,
+  text: string,
+  params: unknown[] = [],
+): Promise<void> {
+  await harness.sql(
+    `with logged as (
+       insert into audit.entry (actor_kind, action)
+       values ('operator', $1)
+       returning id
+     )
+     ${text}`,
+    [action, ...params],
   );
 }
 
-async function deleteFixtureSeasons(seasonIds: string[]): Promise<void> {
-  if (seasonIds.length === 0) return;
-  const ids = uuidList(seasonIds);
-  ownerScript(
-    `
-      delete from app.season_waiver where season_id in (${ids});
-      delete from app.season_questions where season_id in (${ids});
-      delete from app.season_fee where season_id in (${ids});
-      delete from app.season_waitlist where season_id in (${ids});
-      delete from app.waitlist_entry where season_id in (${ids});
-      delete from app.registration_window where season_id in (${ids});
-      delete from app.season_registration where season_id in (${ids});
-      update app.season set copied_from_season_id = null where copied_from_season_id in (${ids});
-      delete from app.team where division_id in (select id from app.division where season_id in (${ids}));
-      delete from app.division where season_id in (${ids});
-      delete from app.season where id in (${ids});
-    `,
+async function fixtureClubIds(harness: Harness): Promise<{ clubA: string; clubB: string }> {
+  const clubA = await harness.sql<{ id: string }>(
+    `select m.organization_id as id
+       from app.membership m
+       join auth.users u on u.id = m.adult_id
+      where u.email = $1 and m.status = 'active' and m.role = 'org_admin'`,
+    [ADMIN_EMAIL],
   );
+  const clubB = await harness.sql<{ id: string }>(
+    "select id from app.organization where name = $1",
+    ["Comfort Cougars Youth Football"],
+  );
+  if (!clubA[0]?.id || !clubB[0]?.id) throw new Error("fixture clubs were not found");
+  return { clubA: clubA[0].id, clubB: clubB[0].id };
 }
 
-async function deleteExampleTestUsers(harness: Harness): Promise<void> {
-  const users = await harness.sql<{ id: string }>(
-    "select id from auth.users where email like '%@example.test'",
-  );
-  const ids = users.map((row) => row.id);
+async function deleteFixtureSeasons(harness: Harness, seasonIds: string[]): Promise<void> {
+  const ids = [...new Set(seasonIds.map(assertUuid))];
   if (ids.length === 0) return;
-  const adultIds = uuidList(ids);
-  const textIds = ids.map((id) => `'${id}'`).join(", ");
-  ownerScript(
-    `
-      delete from app.notice
-       where admin_invite_id in (
-         select id from app.admin_invite
-          where accepted_by_adult_id in (${adultIds})
-             or invited_by_adult_id in (${adultIds})
-             or decided_by_adult_id in (${adultIds})
-             or closed_by_adult_id in (${adultIds})
-             or id in (
-               select invite_id from app.admin_invite_contact
-                where contact_kind = 'email' and contact_value like '%@example.test'
-             )
-       );
-      update app.membership
-         set source_invite_id = null
-       where source_invite_id in (
-         select id from app.admin_invite
-          where accepted_by_adult_id in (${adultIds})
-             or invited_by_adult_id in (${adultIds})
-             or id in (
-               select invite_id from app.admin_invite_contact
-                where contact_kind = 'email' and contact_value like '%@example.test'
-             )
-       );
-      delete from app.admin_invite_contact
-       where contact_kind = 'email' and contact_value like '%@example.test';
-      delete from app.admin_invite
-       where accepted_by_adult_id in (${adultIds})
-          or invited_by_adult_id in (${adultIds})
-          or decided_by_adult_id in (${adultIds})
-          or closed_by_adult_id in (${adultIds});
-      delete from app.membership where adult_id in (${adultIds});
-      delete from app.adult_private where adult_id in (${adultIds});
-      delete from app.terms_acceptance where adult_id in (${adultIds});
-      delete from app.adult where id in (${adultIds});
-      delete from auth.sessions where user_id in (${adultIds});
-      delete from auth.refresh_tokens where user_id in (${textIds});
-      delete from auth.identities where user_id in (${adultIds});
-      delete from auth.users where id in (${adultIds});
-    `,
+  await audited(
+    harness,
+    "registration.removed",
+    "delete from app.season_registration where season_id = any($2::uuid[])",
+    [ids],
   );
+  await audited(
+    harness,
+    "registration.waitlist_removed",
+    "delete from app.waitlist_entry where season_id = any($2::uuid[])",
+    [ids],
+  );
+  await audited(
+    harness,
+    "team.deleted",
+    `delete from app.team
+      where division_id in (select id from app.division where season_id = any($2::uuid[]))`,
+    [ids],
+  );
+  await audited(
+    harness,
+    "division.removed",
+    "delete from app.division where season_id = any($2::uuid[])",
+    [ids],
+  );
+  await audited(harness, "season.deleted", "delete from app.season where id = any($2::uuid[])", [
+    ids,
+  ]);
+}
+
+async function deleteClubBUser(harness: Harness, email: string, clubB: string): Promise<void> {
+  if (!CLUB_B_EMAIL.test(email)) throw new Error("refusing to delete a user outside this test");
+  const users = await harness.sql<{ id: string }>(
+    `select u.id
+       from auth.users u
+      where u.email = $1
+        and (
+          not exists (select 1 from app.membership m where m.adult_id = u.id)
+          or exists (
+            select 1 from app.membership m
+             where m.adult_id = u.id and m.organization_id = $2
+          )
+        )
+        and not exists (
+          select 1 from app.membership m
+           where m.adult_id = u.id and m.organization_id <> $2
+        )`,
+    [email, clubB],
+  );
+  const id = users[0]?.id;
+  if (!id) return;
+  await audited(
+    harness,
+    "admin_invite.revoked",
+    `delete from app.notice
+      where admin_invite_id in (
+        select i.id from app.admin_invite i
+         where i.accepted_by_adult_id = $2
+            or i.invited_by_adult_id = $2
+            or i.decided_by_adult_id = $2
+            or i.closed_by_adult_id = $2
+            or i.id in (
+              select c.invite_id from app.admin_invite_contact c
+               where c.contact_kind = 'email' and c.contact_value = $3
+            )
+      )`,
+    [id, email],
+  );
+  await audited(
+    harness,
+    "admin.removed",
+    `update app.membership
+        set source_invite_id = null
+      where adult_id = $2
+        and source_invite_id in (
+          select i.id from app.admin_invite i
+           where i.accepted_by_adult_id = $2
+              or i.id in (
+                select c.invite_id from app.admin_invite_contact c
+                 where c.contact_kind = 'email' and c.contact_value = $3
+              )
+        )`,
+    [id, email],
+  );
+  await audited(
+    harness,
+    "admin_invite.revoked",
+    `delete from app.admin_invite_contact
+      where contact_kind = 'email' and contact_value = $2`,
+    [email],
+  );
+  await audited(
+    harness,
+    "admin_invite.revoked",
+    `delete from app.admin_invite
+      where accepted_by_adult_id = $2
+         or invited_by_adult_id = $2
+         or decided_by_adult_id = $2
+         or closed_by_adult_id = $2`,
+    [id],
+  );
+  await audited(harness, "admin.removed", "delete from app.membership where adult_id = $2", [id]);
+  await audited(harness, "adult.profile_updated", "delete from app.adult where id = $2", [id]);
+  await harness.sql("delete from auth.sessions where user_id = $1", [id]);
+  await harness.sql("delete from auth.refresh_tokens where user_id = $1", [id]);
+  await harness.sql("delete from auth.identities where user_id = $1", [id]);
+  await harness.sql("delete from auth.users where id = $1", [id]);
 }
 
 async function clearLeftoverFixtures(): Promise<void> {
   await withHarness(async (harness) => {
+    const clubs = await fixtureClubIds(harness);
     const seasons = await harness.sql<{ id: string }>(
       `select id from app.season
-        where name like 'Web setup %' or name like 'Club B season %'`,
+        where (organization_id = $1 and name like 'Web setup %')
+           or (organization_id = $2 and name like 'Club B season %')`,
+      [clubs.clubA, clubs.clubB],
     );
-    await deleteFixtureSeasons(seasons.map((row) => row.id));
-    await deleteExampleTestUsers(harness);
+    await deleteFixtureSeasons(
+      harness,
+      seasons.map((row) => row.id),
+    );
+    const leftovers = await harness.sql<{ email: string }>(
+      `select email from auth.users
+        where email ~ '^club-b-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@example\\.test$'`,
+    );
+    for (const row of leftovers) await deleteClubBUser(harness, row.email, clubs.clubB);
+    await deleteExtraSignups(harness);
   });
+}
+
+async function deleteExtraSignups(harness: Harness): Promise<void> {
+  if (extraRegistrationIds.length > 0) {
+    await audited(
+      harness,
+      "registration.removed",
+      "delete from app.season_registration where id = any($2::uuid[])",
+      [extraRegistrationIds],
+    );
+    extraRegistrationIds = [];
+  }
+  const leftovers = await harness.sql<{ id: string }>(
+    `select c.id
+       from app.child c
+      where c.first_name = 'Hubcheck' and c.last_name = 'Signup'`,
+  );
+  const childIds = [...new Set([...extraChildIds, ...leftovers.map((row) => row.id)])];
+  if (childIds.length === 0) return;
+  await audited(
+    harness,
+    "registration.removed",
+    "delete from app.season_registration where child_id = any($2::uuid[])",
+    [childIds],
+  );
+  await audited(
+    harness,
+    "child.updated",
+    `, gone as (
+       delete from app.guardianship where child_id = any($2::uuid[]) returning child_id
+     )
+     delete from app.child where id = any($2::uuid[])`,
+    [childIds],
+  );
+  extraChildIds = [];
 }
 
 async function clubBSeasonId(clubBId: string): Promise<string> {
@@ -319,30 +416,48 @@ async function clubBSeasonId(clubBId: string): Promise<string> {
   });
 }
 
+async function cleanupAllowed(): Promise<boolean> {
+  if (!isLoopback(API_BASE) || !isLoopback(MAILPIT)) return false;
+  let stack: StackEnv;
+  try {
+    stack = localStack();
+  } catch {
+    return false;
+  }
+  return (
+    isLoopback(stack.dbUrl) &&
+    isLoopback(stack.apiUrl) &&
+    isLoopback(stack.mailpitUrl) &&
+    isLoopback(MAILPIT)
+  );
+}
+
 async function cleanupFixtures(): Promise<void> {
   await withHarness(async (harness) => {
+    const clubs = await fixtureClubIds(harness);
     const ids = [clubBFixture?.seasonId, clubASeasonId].filter((id): id is string => Boolean(id));
     if (clubASeasonName) {
-      const named = await harness.sql<{ id: string }>("select id from app.season where name = $1", [
-        clubASeasonName,
-      ]);
+      const named = await harness.sql<{ id: string }>(
+        "select id from app.season where name = $1 and organization_id = $2",
+        [clubASeasonName, clubs.clubA],
+      );
       for (const row of named) ids.push(row.id);
     }
-    await deleteFixtureSeasons([...new Set(ids)]);
-    await deleteExampleTestUsers(harness);
+    await deleteFixtureSeasons(harness, ids);
+    if (clubBFixture?.adminEmail) {
+      await deleteClubBUser(harness, clubBFixture.adminEmail, clubs.clubB);
+    }
+    await deleteExtraSignups(harness);
   });
   clubBFixture = null;
   clubASeasonId = null;
   clubASeasonName = null;
+  extraRegistrationIds = [];
+  extraChildIds = [];
 }
 
 test.beforeAll(async () => {
-  try {
-    localStack();
-  } catch {
-    return;
-  }
-  if (!isLoopback(API_BASE) || !isLoopback(MAILPIT)) return;
+  if (!(await cleanupAllowed())) return;
   await clearLeftoverFixtures();
 });
 
@@ -351,11 +466,7 @@ test.beforeEach(async () => {
 });
 
 test.afterAll(async () => {
-  try {
-    localStack();
-  } catch {
-    return;
-  }
+  if (!(await cleanupAllowed())) return;
   await cleanupFixtures();
 });
 
@@ -386,6 +497,9 @@ test("an Org Admin sets up a season, division cap, fee and questions", async ({ 
   await page.getByRole("button", { name: "Start Setup" }).click();
   await expect(page.getByRole("heading", { name: /Season, divisions/i })).toBeVisible();
 
+  while ((await page.getByRole("button", { name: "Dismiss" }).count()) > 0) {
+    await page.getByRole("button", { name: "Dismiss" }).first().click();
+  }
   await page.getByRole("button", { name: "Add Division" }).click();
   await page.getByLabel("Division name").fill("Varsity");
   await page.getByLabel("From", { exact: true }).fill("5");
@@ -427,13 +541,82 @@ test("an Org Admin sets up a season, division cap, fee and questions", async ({ 
   }
 });
 
+async function ensureTwoDigitSignups(): Promise<void> {
+  await withHarness(async (harness) => {
+    const season = await harness.sql<{
+      id: string;
+      organization_id: string;
+      registered: string;
+    }>(
+      `select s.id, s.organization_id,
+              (select count(*)::text from app.season_registration r
+                where r.season_id = s.id and r.status = 'active') as registered
+         from app.season s
+         join app.organization o on o.id = s.organization_id
+        where o.name = 'Boerne Youth Chargers' and s.sport = 'tackle_football'
+        order by s.start_date
+        limit 1`,
+    );
+    const row = season[0];
+    if (!row) throw new Error("tackle football season was not found");
+    const have = Number(row.registered);
+    if (have >= 10) return;
+    const division = await harness.sql<{ id: string }>(
+      "select id from app.division where season_id = $1 order by name limit 1",
+      [row.id],
+    );
+    const adult = await harness.sql<{ id: string }>(
+      `select m.adult_id as id
+         from app.membership m
+         join auth.users u on u.id = m.adult_id
+        where u.email = $1 and m.organization_id = $2 and m.status = 'active'`,
+      [ADMIN_EMAIL, row.organization_id],
+    );
+    if (!division[0] || !adult[0]) throw new Error("could not add a two-digit sign-up row");
+    const guardian = await harness.sql<{ email: string }>(
+      `select u.email
+         from app.season_registration r
+         join app.guardianship g on g.child_id = r.child_id and g.ended_at is null
+         join auth.users u on u.id = g.adult_id
+        where r.organization_id = $1 and r.status = 'active'
+        limit 1`,
+      [row.organization_id],
+    );
+    if (!guardian[0]?.email) throw new Error("could not add a two-digit sign-up row");
+    const parent = await harness.existing(guardian[0].email, { first: "Pat", last: "Guardian" });
+    const childIds: string[] = [];
+    while (childIds.length < 10 - have) {
+      const created = await harness.createChild(parent, { first: "Hubcheck", last: "Signup" });
+      extraChildIds.push(created.id);
+      childIds.push(created.id);
+    }
+    for (const childId of childIds) {
+      const id = randomUUID();
+      await audited(
+        harness,
+        "registration.created",
+        `insert into app.season_registration (
+           id, organization_id, season_id, division_id, child_id, grade, status,
+           registered_by_adult_id, registered_at, sharing_wording_version,
+           updated_by_adult_id, updated_at, version
+         ) values (
+           $2, $3, $4, $5, $6, '5', 'active', $7, now(), 'registration.sharing.v3', $7, now(), 1
+         )`,
+        [id, row.organization_id, row.id, division[0].id, childId, adult[0].id],
+      );
+      extraRegistrationIds.push(id);
+    }
+  });
+}
+
 test("the registrations hub fits at 1024 with long season data", async ({ page }) => {
   test.setTimeout(150_000);
+  await ensureTwoDigitSignups();
   await page.setViewportSize({ width: 1024, height: 800 });
   await signIn(page, ADMIN_EMAIL);
   await page.getByRole("link", { name: "Registrations" }).click();
   await expect(page.getByRole("heading", { name: "Registrations" })).toBeVisible();
-  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByText("Tackle football").first()).toBeVisible();
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;
     const manage = [...document.querySelectorAll("a")].find((el) => el.textContent === "Manage");
@@ -444,22 +627,62 @@ test("the registrations hub fits at 1024 with long season data", async ({ page }
     const box = (el: Element | null | undefined) => {
       if (!el) return null;
       const rect = el.getBoundingClientRect();
-      return { right: rect.right, left: rect.left };
+      return {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+        width: rect.width,
+        height: rect.height,
+      };
     };
+    const rows = [...document.querySelectorAll(".regtable tbody tr")].map((row) => {
+      const cells = [...row.querySelectorAll("td")]
+        .filter((cell) => getComputedStyle(cell).display !== "none")
+        .map((cell) => box(cell));
+      return { text: row.textContent ?? "", cells };
+    });
+    const longRow = rows.find(
+      (row) =>
+        row.text.includes("Tackle football") &&
+        /\b\d{2,}\b/.test(row.text) &&
+        /\$\d+/.test(row.text),
+    );
+    const overlaps: string[] = [];
+    for (const row of rows) {
+      for (let i = 0; i < row.cells.length; i++) {
+        const left = row.cells[i];
+        const right = row.cells[i + 1];
+        if (!left || !right) continue;
+        const hit =
+          left.left < right.right &&
+          right.left < left.right &&
+          left.top < right.bottom &&
+          right.top < left.bottom;
+        if (hit) overlaps.push(row.text.slice(0, 40));
+      }
+    }
     return {
       scrollWidth: root.scrollWidth,
       clientWidth: root.clientWidth,
       manage: box(manage),
       more: box(more),
       create: box(create),
+      longRow: longRow ? longRow.text : null,
+      overlaps,
     };
   });
+  if (!overflow.manage || !overflow.more || !overflow.create || !overflow.longRow) {
+    throw new Error("a measured hub element was missing");
+  }
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
-  expect(overflow.manage?.right ?? 0).toBeLessThanOrEqual(1024);
-  expect(overflow.more?.right ?? 0).toBeLessThanOrEqual(1024);
-  expect(overflow.create?.right ?? 0).toBeLessThanOrEqual(1024);
-  await expect(page.getByText("Tackle football").first()).toBeVisible();
-  await expect(page.getByText(/\$\d+/).first()).toBeVisible();
+  expect(overflow.manage.right).toBeLessThanOrEqual(1024);
+  expect(overflow.more.right).toBeLessThanOrEqual(1024);
+  expect(overflow.create.right).toBeLessThanOrEqual(1024);
+  expect(overflow.manage.width).toBeGreaterThan(0);
+  expect(overflow.more.width).toBeGreaterThan(0);
+  expect(overflow.create.width).toBeGreaterThan(0);
+  expect(overflow.overlaps).toEqual([]);
 });
 
 test("an admin of club A cannot open club B registration routes", async ({ page, request }) => {

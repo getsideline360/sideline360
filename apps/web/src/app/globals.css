@@ -1442,11 +1442,29 @@ a {
 }
 
 .regstatusnote {
-  margin: 0;
-  padding: 12px 16px 16px;
+  margin: 12px 0 0;
+  padding: 0;
   color: var(--color-text-muted);
   font-size: var(--type-caption-font-size);
   line-height: var(--type-caption-line-height);
+}
+
+.regstepcols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.regstepmain {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.regstepside {
+  min-width: 0;
 }
 
 .regstate {
@@ -1463,6 +1481,7 @@ a {
   color: var(--color-text-primary);
   font-size: var(--type-title-font-size);
   line-height: var(--type-title-line-height);
+  font-weight: 700;
 }
 
 .regstate p {
@@ -1588,6 +1607,10 @@ a {
   line-height: 30px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+}
+
+.psd.regdrawer .psd-foot {
+  justify-content: space-between;
 }
 
 .regmenuitem:hover {
@@ -1776,45 +1799,6 @@ a {
     flex-shrink: 0;
   }
 
-  .regmeta.regnowrap {
-    white-space: nowrap;
-    font-size: 11px;
-  }
-
-  .regtable {
-    table-layout: fixed;
-  }
-
-  .regtable th,
-  .regtable td {
-    padding: 8px 6px;
-  }
-
-  .regtable th:nth-child(1),
-  .regtable td:nth-child(1) {
-    width: 34%;
-  }
-
-  .regtable td.regactions .btn {
-    padding: 0 8px;
-  }
-
-  .regmore {
-    min-width: 36px;
-    padding: 0 8px;
-  }
-}
-
-@media (max-width: 768px) {
-  .reghub .rhead {
-    flex-wrap: nowrap;
-    align-items: flex-start;
-  }
-
-  .reghub .rhead .cta {
-    flex-shrink: 0;
-  }
-
   .regsearch {
     width: 100%;
   }
@@ -1836,11 +1820,16 @@ a {
       "name name status"
       "count fee actions";
     gap: 8px 12px;
-    margin: 12px;
+    margin: 0;
     padding: 14px 16px;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: 14px;
-    background: var(--color-surface);
+    border: 0;
+    border-bottom: 1px solid var(--color-border-subtle);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .regtable tbody tr:last-child {
+    border-bottom: 0;
   }
 
   .regtable td {
@@ -1852,6 +1841,11 @@ a {
 
   .regnamecell {
     grid-area: name;
+    min-width: 0;
+  }
+
+  .regname {
+    white-space: nowrap;
   }
 
   .regstatuscell {
@@ -1863,7 +1857,8 @@ a {
     display: none;
   }
 
-  .regnamecell .regmeta {
+  .regnamecell .regmeta,
+  .regmeta.regnowrap {
     white-space: nowrap;
   }
 
@@ -1902,6 +1897,21 @@ a {
     justify-content: flex-end;
     align-self: end;
     gap: 8px;
+  }
+
+  .regstepcols {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .reghub .rhead {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+  }
+
+  .reghub .rhead .cta {
+    flex-shrink: 0;
   }
 
   .reggrid {

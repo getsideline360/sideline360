@@ -93,22 +93,36 @@ export function RegistrationHub({
   const denied = loadFailure?.kind === "denied";
   const missing = loadFailure?.kind === "not-found";
 
+  const selectedSeason = seasonChoices.find(([id]) => id === seasonFilter)?.[1];
+  const scopedSeasons =
+    seasonFilter === "all" ? seasons : seasons.filter((season) => season.id === seasonFilter);
   const counts = {
-    active: seasons.filter(
-      (_, i) => registrationStatus(currentDetails[i]?.data?.registration ?? null).key !== "closed",
-    ).length,
-    closed: seasons.filter(
-      (_, i) => registrationStatus(currentDetails[i]?.data?.registration ?? null).key === "closed",
-    ).length,
-    archived: archived.data?.items.length ?? 0,
+    active: scopedSeasons.filter((season) => {
+      const index = seasons.findIndex((item) => item.id === season.id);
+      return registrationStatus(currentDetails[index]?.data?.registration ?? null).key !== "closed";
+    }).length,
+    closed: scopedSeasons.filter((season) => {
+      const index = seasons.findIndex((item) => item.id === season.id);
+      return registrationStatus(currentDetails[index]?.data?.registration ?? null).key === "closed";
+    }).length,
+    archived:
+      seasonFilter === "all"
+        ? (archived.data?.items.length ?? 0)
+        : (archived.data?.items.filter((season) => season.id === seasonFilter).length ?? 0),
   };
 
-  const selectedSeason = seasonChoices.find(([id]) => id === seasonFilter)?.[1];
-  const pageCount = seasons.length;
-  const subtitleSeason = selectedSeason ?? seasons[0]?.name;
+  const pageCount =
+    seasonFilter === "all"
+      ? seasons.length
+      : scopedSeasons.length +
+        (archived.data?.items.filter((season) => season.id === seasonFilter).length ?? 0);
+  const subtitleSeason = selectedSeason ?? (seasons.length === 1 ? seasons[0]?.name : undefined);
   const subtitle = subtitleSeason
     ? `${pageCount} registration page${pageCount === 1 ? "" : "s"} for ${subtitleSeason}. Open a registration to manage setup, or view its sign-ups.`
-    : "Open a registration to manage setup, or view its sign-ups.";
+    : pageCount > 0
+      ? `${pageCount} registration pages. Open a registration to manage setup, or view its sign-ups.`
+      : "Open a registration to manage setup, or view its sign-ups.";
+  const kickerSeason = selectedSeason ?? (seasons.length === 1 ? seasons[0]?.name : undefined);
 
   if (denied) {
     return (
@@ -126,7 +140,7 @@ export function RegistrationHub({
   return (
     <div className="reghub">
       <AdminPageHead
-        kicker={`${orgName}${seasons[0] ? ` · ${seasons[0].name}` : ""}`}
+        kicker={`${orgName}${kickerSeason ? ` · ${kickerSeason}` : ""}`}
         title="Registrations"
         sub={subtitle}
         actions={
@@ -361,11 +375,14 @@ export function RegistrationHub({
               })}
             </tbody>
           </table>
-          <p className="regstatusnote">
-            Status labels match the Admin Overview: Live launched · Draft not launched · Closed past
-            close date or closed by an admin.
-          </p>
         </div>
+      )}
+
+      {loading || loadError || filtered.length === 0 ? null : (
+        <p className="regstatusnote">
+          Status labels match the Admin Overview: Live launched · Draft not launched · Closed past
+          close date or closed by an admin.
+        </p>
       )}
 
       <DetailDrawer
