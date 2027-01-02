@@ -2,7 +2,7 @@
 
 **Lane:** quick — account pages from existing routes plus one static page.
 
-**Card:** to be added by Sideline360 BM (pilot web set approved by the product owner 2027-01-01)
+**Card:** #121 (pilot web set approved by the product owner 2027-01-01)
 **Depends on:** spec **211** PR 1 merged on `main`. Does not depend on 185, 137, 139, 168, 135 or 102a.
 **[WEB PORTAL]**
 **Approval:** pilot web set approved by the product owner (web owner) 2027-01-01; brief approval by the product owner on this brief's PR.
