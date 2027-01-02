@@ -36,14 +36,47 @@ export const QUESTION_LABELS: Record<SwitchedItem, string> = {
   siblings: "Keep brothers and sisters together",
 };
 
+export const QUESTION_DETAILS: Record<SwitchedItem, string> = {
+  second_guardian: "Name, email and phone for a second guardian",
+  contact_2: "Name, relationship and phone",
+  school: "Supports school and district records",
+  doctor: "Asked so coaches can reach a doctor",
+  insurance: "Carrier and policy details",
+  jersey: "Ask whether the family needs a jersey",
+  pants: "Ask whether the family needs pants",
+  helmet: "Ask whether the family needs a helmet",
+  height_weight: "Used for equipment fitting",
+  tshirt: "Ask whether the family needs a T-shirt",
+  shorts: "Ask whether the family needs shorts",
+  tackle: "Prior tackle football experience",
+  jersey_numbers: "Three jersey number choices",
+  volunteer: "Ask which volunteer roles the family can fill",
+  siblings: "Ask to keep brothers and sisters together",
+};
+
+export const REQUIRED_WAIVERS: ReadonlySet<WaiverKind> = new Set([
+  "concussion",
+  "liability",
+  "conduct",
+]);
+
 export const ALWAYS_ASKED = [
-  "Guardian's name, email, phone",
-  "Child's name and birth date",
-  "Grade",
-  "Division",
-  "Home address",
-  "Emergency contact",
-  "Allergies, conditions, medicines",
+  {
+    title: "Guardian's name, email, phone",
+    detail: "The primary guardian contact for this sign-up",
+  },
+  {
+    title: "Child's name and birth date",
+    detail: "Used to place the child and check age",
+  },
+  { title: "Grade", detail: "Current school grade" },
+  { title: "Division", detail: "The division this sign-up is for" },
+  { title: "Home address", detail: "Where the child lives" },
+  { title: "Emergency contact", detail: "Name, relationship and phone" },
+  {
+    title: "Allergies, conditions, medicines",
+    detail: "Health details coaches need on the sideline",
+  },
 ] as const;
 
 export function sportLabel(sport: Sport): string {

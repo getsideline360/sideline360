@@ -5,13 +5,13 @@ import { SPORTS, type Sport } from "@sm/domain";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { registrationApi } from "@/lib/registration-api";
 import { mapSetupFailure, newId, seasonCreateBody } from "@/lib/registration-setup";
 import { Drawer } from "@/ui/Drawer";
 import { Icon } from "@/ui/icons";
 import { AdminPageHead } from "@/ui/PageHead";
-import { EmptyState, ErrorState } from "@/ui/States";
+import { ErrorState } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { registrationStatus, shortDate, sportLabel } from "./labels";
 import { NotFoundCard } from "./NotFoundCard";
@@ -34,6 +34,7 @@ export function RegistrationHub({
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<HubTab>("active");
   const [search, setSearch] = useState("");
+  const [seasonFilter, setSeasonFilter] = useState("all");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -64,16 +65,24 @@ export function RegistrationHub({
     error: details[index]?.error ?? null,
   }));
 
+  const seasonChoices = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const season of seasons) seen.set(season.id, season.name);
+    for (const season of archived.data?.items ?? []) seen.set(season.id, season.name);
+    return [...seen.entries()];
+  }, [seasons, archived.data?.items]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((row) => {
       const status = registrationStatus(row.detail?.registration ?? null);
       if (tab === "active" && status.key === "closed") return false;
       if (tab === "closed" && status.key !== "closed") return false;
+      if (seasonFilter !== "all" && row.card.id !== seasonFilter) return false;
       if (!q) return true;
       return row.card.name.toLowerCase().includes(q);
     });
-  }, [rows, search, tab]);
+  }, [rows, search, tab, seasonFilter]);
 
   const loading =
     (tab === "archived" && archived.isPending) ||
@@ -94,6 +103,13 @@ export function RegistrationHub({
     archived: archived.data?.items.length ?? 0,
   };
 
+  const selectedSeason = seasonChoices.find(([id]) => id === seasonFilter)?.[1];
+  const pageCount = seasons.length;
+  const subtitleSeason = selectedSeason ?? seasons[0]?.name;
+  const subtitle = subtitleSeason
+    ? `${pageCount} registration page${pageCount === 1 ? "" : "s"} for ${subtitleSeason}. Open a registration to manage setup, or view its sign-ups.`
+    : "Open a registration to manage setup, or view its sign-ups.";
+
   if (denied) {
     return (
       <ErrorState
@@ -104,7 +120,7 @@ export function RegistrationHub({
   }
 
   if (missing) {
-    return <NotFoundCard />;
+    return <NotFoundCard orgId={orgId} />;
   }
 
   return (
@@ -112,7 +128,7 @@ export function RegistrationHub({
       <AdminPageHead
         kicker={`${orgName}${seasons[0] ? ` · ${seasons[0].name}` : ""}`}
         title="Registrations"
-        sub="Open a season to set up divisions, the fee, sign-up questions and waivers."
+        sub={subtitle}
         actions={
           canManage ? (
             <button type="button" className="btn btn-blue" onClick={() => setCreateOpen(true)}>
@@ -124,25 +140,42 @@ export function RegistrationHub({
       />
 
       <div className="regtoolbar">
-        <div className="regtabs" role="tablist" aria-label="Registration status">
-          {(
-            [
-              ["active", `Active ${counts.active}`],
-              ["closed", `Closed ${counts.closed}`],
-              ["archived", `Archived ${counts.archived}`],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              className={`regtab${tab === key ? " on" : ""}`}
-              onClick={() => setTab(key)}
+        <div className="regfilters">
+          <label className="regseason">
+            <span>Season</span>
+            <select
+              className="input"
+              value={seasonFilter}
+              onChange={(event) => setSeasonFilter(event.target.value)}
             >
-              {label}
-            </button>
-          ))}
+              <option value="all">All seasons</option>
+              {seasonChoices.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="regtabs" role="tablist" aria-label="Registration status">
+            {(
+              [
+                ["active", `Active ${counts.active}`],
+                ["closed", `Closed ${counts.closed}`],
+                ["archived", `Archived ${counts.archived}`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                className={`regtab${tab === key ? " on" : ""}`}
+                onClick={() => setTab(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <label className="regsearch">
           <span className="sr-only">Search registrations</span>
@@ -167,18 +200,29 @@ export function RegistrationHub({
         </div>
       ) : loadError ? (
         <div className="card regcard">
-          <ErrorState
+          <HubState
+            icon="alert"
+            tone="error"
             title="Couldn't load registrations"
             detail="Check your connection and try again."
-            onRetry={() => {
-              void archived.refetch();
-              for (const item of details) void item.refetch();
-            }}
+            action={
+              <button
+                type="button"
+                className="btn btn-blue"
+                onClick={() => {
+                  void archived.refetch();
+                  for (const item of details) void item.refetch();
+                }}
+              >
+                Try again
+              </button>
+            }
           />
         </div>
       ) : filtered.length === 0 ? (
         <div className="card regcard">
-          <EmptyState
+          <HubState
+            icon={search ? "search" : "inbox"}
             title={
               search
                 ? `No registrations match "${search}"`
@@ -195,26 +239,22 @@ export function RegistrationHub({
                   ? "Registrations move here after their close date or when an admin closes them."
                   : "Create a season to start registration setup."
             }
+            action={
+              search ? (
+                <button type="button" className="btn btn-ghost" onClick={() => setSearch("")}>
+                  Clear search
+                </button>
+              ) : tab === "closed" ? (
+                <button type="button" className="btn btn-ghost" onClick={() => setTab("active")}>
+                  Show active
+                </button>
+              ) : canManage && tab === "active" ? (
+                <button type="button" className="btn btn-blue" onClick={() => setCreateOpen(true)}>
+                  New Registration
+                </button>
+              ) : null
+            }
           />
-          {search ? (
-            <p className="regemptyact">
-              <button type="button" className="btn btn-ghost" onClick={() => setSearch("")}>
-                Clear search
-              </button>
-            </p>
-          ) : tab === "closed" ? (
-            <p className="regemptyact">
-              <button type="button" className="btn btn-ghost" onClick={() => setTab("active")}>
-                Show active
-              </button>
-            </p>
-          ) : canManage && tab === "active" ? (
-            <p className="regemptyact">
-              <button type="button" className="btn btn-blue" onClick={() => setCreateOpen(true)}>
-                New Registration
-              </button>
-            </p>
-          ) : null}
         </div>
       ) : (
         <div className="card regcard">
@@ -232,6 +272,7 @@ export function RegistrationHub({
             <tbody>
               {filtered.map((row) => {
                 const status = registrationStatus(row.detail?.registration ?? null);
+                const count = row.detail?.registration?.registeredCount;
                 return (
                   <tr key={row.card.id}>
                     <td className="regnamecell">
@@ -254,15 +295,20 @@ export function RegistrationHub({
                       {row.card.divisionCount}
                     </td>
                     <td className="regnowrap regcountcell" data-label="Sign-ups">
-                      <span className="regfiginline">
-                        {row.detail?.registration
-                          ? `${row.detail.registration.registeredCount} sign-ups`
-                          : "—"}
-                      </span>
-                      <span className="regfigstack">
-                        <strong>{row.detail?.registration?.registeredCount ?? "—"}</strong>
-                        <span>sign-ups</span>
-                      </span>
+                      <button
+                        type="button"
+                        className="regsignup"
+                        onClick={() => setDetailId(row.card.id)}
+                      >
+                        <span className="regfiginline">
+                          {count === undefined || count === null ? "—" : `${count} sign-ups`}
+                        </span>
+                        <span className="regfigstack">
+                          <strong>{count ?? "—"}</strong>
+                          <span>sign-ups</span>
+                        </span>
+                        <Icon name="chevron" size={14} />
+                      </button>
                     </td>
                     <td className="regnowrap regfeecell" data-label="Fee">
                       <FeeCell orgId={orgId} seasonId={row.card.id} />
@@ -295,6 +341,7 @@ export function RegistrationHub({
                                 setMenuId(null);
                               }}
                             >
+                              <Icon name="eye" size={16} />
                               View details
                             </button>
                             <Link
@@ -302,6 +349,7 @@ export function RegistrationHub({
                               className="regmenuitem"
                               href={`/orgs/${orgId}/registrations/${row.card.id}`}
                             >
+                              <Icon name="edit" size={16} />
                               Manage setup
                             </Link>
                           </div>
@@ -313,6 +361,10 @@ export function RegistrationHub({
               })}
             </tbody>
           </table>
+          <p className="regstatusnote">
+            Status labels match the Admin Overview: Live launched · Draft not launched · Closed past
+            close date or closed by an admin.
+          </p>
         </div>
       )}
 
@@ -338,12 +390,41 @@ export function RegistrationHub({
   );
 }
 
+function HubState({
+  icon,
+  title,
+  detail,
+  action,
+  tone,
+}: {
+  icon: string;
+  title: string;
+  detail: string;
+  action?: ReactNode;
+  tone?: "error";
+}) {
+  return (
+    <div
+      className={`regstate${tone === "error" ? " error" : ""}`}
+      role={tone ? "alert" : undefined}
+    >
+      <span className="regstateicon" aria-hidden="true">
+        <Icon name={icon} size={20} />
+      </span>
+      <h2>{title}</h2>
+      <p>{detail}</p>
+      {action}
+    </div>
+  );
+}
+
 function FeeCell({ orgId, seasonId }: { orgId: string; seasonId: string }) {
   const fees = useQuery({
     queryKey: ["fees", orgId, seasonId],
     queryFn: () => registrationApi.fees(orgId, seasonId),
   });
   if (fees.isPending) return <span className="regmeta">…</span>;
+  const hasFee = Boolean(fees.data?.fee);
   const label = !fees.data?.fee
     ? "No fee"
     : fees.data.fee.amountCents % 100 === 0
@@ -354,7 +435,7 @@ function FeeCell({ orgId, seasonId }: { orgId: string; seasonId: string }) {
       <span className="regfiginline">{label}</span>
       <span className="regfigstack">
         <strong>{label}</strong>
-        <span>fee</span>
+        {hasFee ? <span>fee</span> : null}
       </span>
     </>
   );
@@ -392,6 +473,7 @@ function DetailDrawer({
   return (
     <Drawer
       open={Boolean(seasonId)}
+      className="regdrawer"
       kicker="Registration details"
       title={detail?.name ?? "Registration"}
       sub={
@@ -539,10 +621,12 @@ function CreateDrawer({
   return (
     <Drawer
       open={open}
+      className="regdrawer"
       kicker="Registrations hub"
       title="New Registration"
       sub="Pick a season or create one, then open the step-by-step setup."
       onClose={onClose}
+      closeLabel="Cancel"
       footer={
         <button
           type="button"
@@ -557,6 +641,7 @@ function CreateDrawer({
           }}
         >
           Start Setup
+          <Icon name="chevron" size={16} />
         </button>
       }
     >

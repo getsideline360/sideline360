@@ -525,6 +525,20 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
           <path d="M8 11V8a4 4 0 0 1 8 0v3" />
         </Svg>
       );
+    case "alert":
+      return (
+        <Svg size={size}>
+          <path d="M12 4 3 20h18L12 4Z" />
+          <path d="M12 10v4M12 17h.01" />
+        </Svg>
+      );
+    case "inbox":
+      return (
+        <Svg size={size}>
+          <path d="M4 13h4l2 3h4l2-3h4v6H4v-6Z" />
+          <path d="M4 13 6 5h12l2 8" />
+        </Svg>
+      );
     default:
       return (
         <Svg size={size}>
