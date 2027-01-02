@@ -6,6 +6,7 @@ import type { Mode } from "@sm/theme";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { SUPPORT_MAILTO } from "@/lib/account";
+import { registrationPageLabel, type ServiceStatus, seasonPickerLabel } from "@/lib/portal-shell";
 import { orgInitials, PORTAL_TABS, type PortalTabSlug } from "@/lib/portal-tabs";
 import { trapTab } from "@/ui/focus";
 import { Icon } from "@/ui/icons";
@@ -34,12 +35,16 @@ export type PortalChrome = {
   seasonsState: "loading" | "ready" | "error" | "empty";
   onRetrySeasons: () => void;
   profileName: string;
+  profileRole?: string | null;
   orgs: { id: string; name: string; leagueName: string | null }[];
   notices: PortalNotice[];
   noticesState: "loading" | "ready" | "error" | "empty";
   onRetryNotices: () => void;
   onMarkAllRead: () => void;
   unreadCount: number;
+  navCounts?: Partial<Record<PortalTabSlug, number>>;
+  serviceStatus?: ServiceStatus;
+  onRetryHealth?: () => void;
 };
 
 const KIT_NAV = [{ href: "/", label: "Home", icon: "home" }] as const;
@@ -189,7 +194,10 @@ export function AppFrame({
               <>
                 <div className="navhead">
                   <div>
-                    <div className="k">{portal.orgName} · League Admin</div>
+                    <div className="k">
+                      {portal.orgName}
+                      {portal.profileRole ? ` · ${portal.profileRole}` : ""}
+                    </div>
                     <h2>Menu</h2>
                   </div>
                   <button type="button" className="psd-x xb" aria-label="Close" onClick={closeNav}>
@@ -208,12 +216,13 @@ export function AppFrame({
                 <PortalNav
                   orgId={portal.orgId}
                   tab={portal.navActive === undefined ? portal.tab : portal.navActive}
+                  counts={portal.navCounts}
                   onNavigate={closeNav}
                 />
-                <NeedHelp />
                 <div className="drawermode">
                   <ModeToggle mode={mode} />
                 </div>
+                <SideFoot portal={portal} />
               </>
             ) : (
               <>
@@ -241,8 +250,9 @@ export function AppFrame({
                 <PortalNav
                   orgId={portal.orgId}
                   tab={portal.navActive === undefined ? portal.tab : portal.navActive}
+                  counts={portal.navCounts}
                 />
-                <NeedHelp />
+                <SideFoot portal={portal} />
               </>
             ) : (
               <>
@@ -281,7 +291,7 @@ function ScopeCard() {
 
 function NeedHelp() {
   return (
-    <div className="sidefoot">
+    <div className="sidehelp">
       <div className="sidefoottitle">Need help?</div>
       <a className="sidefootlink" href={SUPPORT_MAILTO}>
         Contact Sideline360 Support
@@ -293,28 +303,97 @@ function NeedHelp() {
 function PortalNav({
   orgId,
   tab,
+  counts,
   onNavigate,
 }: {
   orgId: string;
   tab: PortalTabSlug | null;
-  onNavigate?: () => void;
+  counts?: Partial<Record<PortalTabSlug, number>> | undefined;
+  onNavigate?: (() => void) | undefined;
 }) {
   return (
     <nav className="nav" aria-label="Main">
-      {PORTAL_TABS.map((item) => (
-        <Link
-          key={item.slug}
-          className={`ni${item.slug === tab ? " on" : ""}`}
-          href={`/orgs/${orgId}/${item.slug}`}
-          aria-current={item.slug === tab ? "page" : undefined}
-          {...(onNavigate ? { onClick: onNavigate } : {})}
-        >
-          <Icon name={item.icon} size={16} />
-          {item.label}
-        </Link>
-      ))}
+      {PORTAL_TABS.map((item) => {
+        const count = counts?.[item.slug];
+        return (
+          <Link
+            key={item.slug}
+            className={`ni${item.slug === tab ? " on" : ""}`}
+            href={`/orgs/${orgId}/${item.slug}`}
+            aria-current={item.slug === tab ? "page" : undefined}
+            {...(item.slug === "registrations" && typeof count === "number" && count > 0
+              ? { "aria-label": `${item.label}, ${registrationPageLabel(count)}` }
+              : {})}
+            {...(onNavigate ? { onClick: onNavigate } : {})}
+          >
+            <Icon name={item.icon} size={16} />
+            {item.label}
+            {typeof count === "number" && count > 0 ? (
+              <span className="navcount">{count}</span>
+            ) : null}
+          </Link>
+        );
+      })}
     </nav>
   );
+}
+
+function SideFoot({ portal }: { portal: PortalChrome }) {
+  return (
+    <div className="sidefoot">
+      <ServiceCard status={portal.serviceStatus ?? "checking"} onRetry={portal.onRetryHealth} />
+      <NeedHelp />
+    </div>
+  );
+}
+
+function ServiceCard({
+  status,
+  onRetry,
+}: {
+  status: ServiceStatus;
+  onRetry?: (() => void) | undefined;
+}) {
+  switch (status) {
+    case "checking":
+      return (
+        <div className="synccard" role="status">
+          <span className="syncdot checking" aria-hidden="true" />
+          <span>
+            <span className="syncname">Checking connection…</span>
+          </span>
+        </div>
+      );
+    case "online":
+      return (
+        <div className="synccard" role="status">
+          <span className="syncdot" aria-hidden="true" />
+          <span>
+            <span className="syncname">Online</span>
+            <span className="syncdetail">Service available</span>
+          </span>
+        </div>
+      );
+    case "unavailable":
+      return (
+        <div className="synccard" role="status">
+          <span className="syncdot warn" aria-hidden="true" />
+          <span>
+            <span className="syncname">Unavailable</span>
+            <span className="syncdetail">Can't reach the service</span>
+          </span>
+          {onRetry ? (
+            <button type="button" className="syncretry" onClick={onRetry}>
+              Retry
+            </button>
+          ) : null}
+        </div>
+      );
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
+  }
 }
 
 function noticeIcon(kind: string): string {
@@ -364,7 +443,9 @@ function SeasonControl({
       >
         <Icon name="calendar" size={14} />
         <span>
-          Season {selected ? selected.name : portal.seasonsState === "empty" ? "none yet" : "…"}
+          {selected
+            ? seasonPickerLabel(selected.name)
+            : `Season ${portal.seasonsState === "empty" ? "none yet" : "…"}`}
         </span>
         <Icon name="chevronDown" size={14} />
       </button>
@@ -589,7 +670,12 @@ function ProfileControl({
         <span className="avatar" aria-hidden="true">
           {orgInitials(portal.profileName)}
         </span>
-        <span className="profname">{portal.profileName}</span>
+        <span className="profmeta">
+          <span className="profname" title={portal.profileName}>
+            {portal.profileName}
+          </span>
+          {portal.profileRole ? <span className="profrole">{portal.profileRole}</span> : null}
+        </span>
         <Icon name="chevronDown" size={14} />
       </button>
       {open ? (

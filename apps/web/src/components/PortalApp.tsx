@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { HelpPage } from "@/account/HelpPage";
@@ -16,11 +16,20 @@ import { noticeSentence } from "@/lib/notice-sentence";
 import {
   fetchAdminOrg,
   fetchAdminOrgs,
+  fetchApiReachable,
   fetchMe,
   fetchNotices,
+  fetchSeasonDetail,
   markNoticeRead,
 } from "@/lib/portal-api";
 import { mapPortalFailure, portalAccess } from "@/lib/portal-gate";
+import {
+  portalNavCounts,
+  portalProfileName,
+  portalProfileRole,
+  registrationPageCount,
+  serviceStatusFromHealth,
+} from "@/lib/portal-shell";
 import { isPortalTab } from "@/lib/portal-tabs";
 import { getBrowserAccessToken } from "@/lib/supabase/browser";
 import { Icon } from "@/ui/icons";
@@ -49,10 +58,12 @@ function noticeWhen(iso: string): string {
 export function PortalApp({
   orgId,
   tab,
+  setupSeasonId,
   accountPage,
 }: {
   orgId?: string;
   tab?: string;
+  setupSeasonId?: string | undefined;
   accountPage?: AccountPage;
 }) {
   const router = useRouter();
@@ -98,6 +109,14 @@ export function PortalApp({
     queryKey: ["notices"],
     enabled: Boolean(allowedOrgId) && detail.isSuccess && detailAllowsPortal,
     queryFn: () => fetchNotices(),
+    retry: false,
+  });
+
+  const health = useQuery({
+    queryKey: ["healthz"],
+    enabled: Boolean(allowedOrgId) && detail.isSuccess && detailAllowsPortal,
+    queryFn: fetchApiReachable,
+    refetchInterval: 30_000,
     retry: false,
   });
 
@@ -204,9 +223,7 @@ export function PortalApp({
     );
   }
 
-  const profileName = me.data.profile
-    ? `${me.data.profile.firstName} ${me.data.profile.lastName}`
-    : me.data.email;
+  const profileName = portalProfileName(me.data);
 
   if (access.kind === "chooser") {
     return <ClubChooser mode={mode} orgs={access.orgs} profileName={profileName} />;
@@ -251,47 +268,109 @@ export function PortalApp({
 
   const seasonsState: PortalChrome["seasonsState"] = seasons.length === 0 ? "empty" : "ready";
 
-  const portal: PortalChrome = {
-    orgId: access.org.id,
-    orgName: detail.data.name,
-    leagueName: detail.data.league?.name ?? null,
-    tab: tab && isPortalTab(tab) ? tab : "overview",
-    navActive: accountPage ? null : tab && isPortalTab(tab) ? tab : "overview",
-    seasons,
-    seasonId,
-    seasonName: seasons.find((season) => season.id === seasonId)?.name ?? null,
-    onSeason: setSeasonId,
-    seasonsState,
-    onRetrySeasons: () => {
-      void detail.refetch();
-    },
-    profileName,
-    orgs: access.orgs.map((org) => ({
-      id: org.id,
-      name: org.name,
-      leagueName: org.league?.name ?? null,
+  const resolvedTab = tab && isPortalTab(tab) ? tab : "overview";
+
+  return (
+    <PortalShell
+      mode={mode}
+      setupSeasonId={setupSeasonId}
+      accountPage={accountPage}
+      portalBase={{
+        orgId: access.org.id,
+        orgName: detail.data.name,
+        leagueName: detail.data.league?.name ?? null,
+        tab: resolvedTab,
+        navActive: accountPage ? null : resolvedTab,
+        seasons,
+        seasonId,
+        seasonName: seasons.find((season) => season.id === seasonId)?.name ?? null,
+        onSeason: setSeasonId,
+        seasonsState,
+        onRetrySeasons: () => {
+          void detail.refetch();
+        },
+        profileName,
+        profileRole: portalProfileRole(detail.data.permissions),
+        orgs: access.orgs.map((org) => ({
+          id: org.id,
+          name: org.name,
+          leagueName: org.league?.name ?? null,
+        })),
+        notices: noticeItems,
+        noticesState,
+        onRetryNotices: () => {
+          void notices.refetch();
+        },
+        onMarkAllRead: () => {
+          void Promise.all(
+            noticeItems.filter((item) => item.unread).map((item) => markNoticeRead(item.id)),
+          ).then(() => {
+            void notices.refetch();
+          });
+        },
+        unreadCount: noticeItems.filter((item) => item.unread).length,
+        serviceStatus: serviceStatusFromHealth({
+          pending: health.isPending,
+          fetching: health.isFetching,
+          reachable: health.data,
+        }),
+        onRetryHealth: () => {
+          void health.refetch();
+        },
+      }}
+    />
+  );
+}
+
+function PortalShell({
+  mode,
+  portalBase,
+  setupSeasonId,
+  accountPage,
+}: {
+  mode: "light" | "dark";
+  portalBase: Omit<PortalChrome, "navCounts">;
+  setupSeasonId?: string | undefined;
+  accountPage?: AccountPage | undefined;
+}) {
+  const details = useQueries({
+    queries: portalBase.seasons.map((season) => ({
+      queryKey: ["season", portalBase.orgId, season.id],
+      queryFn: () => fetchSeasonDetail(portalBase.orgId, season.id),
+      retry: false,
     })),
-    notices: noticeItems,
-    noticesState,
-    onRetryNotices: () => {
-      void notices.refetch();
-    },
-    onMarkAllRead: () => {
-      void Promise.all(
-        noticeItems.filter((item) => item.unread).map((item) => markNoticeRead(item.id)),
-      ).then(() => {
-        void notices.refetch();
-      });
-    },
-    unreadCount: noticeItems.filter((item) => item.unread).length,
+  });
+
+  const portal: PortalChrome = {
+    ...portalBase,
+    navCounts: portalNavCounts(
+      registrationPageCount(
+        portalBase.seasons,
+        details.map((detail) => detail.data),
+      ),
+    ),
   };
 
   if (!accountPage) {
-    return <Shell mode={mode} portal={portal} tab={portal.tab} />;
+    return (
+      <Shell
+        mode={mode}
+        portal={portal}
+        tab={portal.tab}
+        setupSeasonId={setupSeasonId}
+        accountPage={accountPage}
+      />
+    );
   }
 
   return (
-    <Shell mode={mode} portal={portal} tab={portal.tab}>
+    <Shell
+      mode={mode}
+      portal={portal}
+      tab={portal.tab}
+      setupSeasonId={setupSeasonId}
+      accountPage={accountPage}
+    >
       {accountPage === "profile" ? (
         <ProfilePage orgName={portal.orgName} roleLabel="Org Admin" />
       ) : null}

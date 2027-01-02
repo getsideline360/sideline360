@@ -9,13 +9,19 @@ export function Shell({
   mode,
   portal,
   tab,
+  setupSeasonId,
+  accountPage,
   children,
 }: {
   mode: Mode;
   portal: PortalChrome;
   tab: string;
+  setupSeasonId?: string | undefined;
+  accountPage?: string | undefined;
   children?: ReactNode;
 }) {
+  void setupSeasonId;
+  void accountPage;
   const current = portalTab(tab);
   return (
     <AppFrame mode={mode} signedIn portal={{ ...portal, tab: current.slug }}>
