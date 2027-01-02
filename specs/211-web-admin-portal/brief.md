@@ -178,5 +178,6 @@ None.
 - 2027-01-01, requested by the product owner (web owner): portal shell top bar, nav counts and sidebar cards match approved set 28-01.
 - 2027-01-01, requested by the product owner (web owner): web sign-in and code-entry screens match approved set 33 (Web Portal Sign-in rev 1, approved 2027-01-01); Supabase OTP flow unchanged.
 - 2027-01-02, product owner rule for PR 5: visual differences from the set 33 mockups are fixed to match pills, controls, icons, spacing, type and states. The only remaining difference is the approved 60-second resend cooldown; the mockups show 0:45 as an example.
+- 2027-01-02, UX rev 1.1: the resend wait starts at 1:00; the club chooser marks the last-used club and the admin still picks a club; lockout copy offers an enabled Send a new code link; a new code replaces the old one. OTP calls stay unchanged.
 
 ### Deferred

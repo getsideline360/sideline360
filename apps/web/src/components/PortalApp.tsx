@@ -31,7 +31,12 @@ import {
   serviceStatusFromHealth,
 } from "@/lib/portal-shell";
 import { isPortalTab } from "@/lib/portal-tabs";
-import { browserClubStore, readRememberedClubId, rememberClubId } from "@/lib/remembered-club";
+import {
+  browserClubStore,
+  readRememberedClubId,
+  rememberClubId,
+  rememberedClubIfAllowed,
+} from "@/lib/remembered-club";
 import { getBrowserAccessToken } from "@/lib/supabase/browser";
 import { Icon } from "@/ui/icons";
 import { StateFrame } from "@/ui/States";
@@ -102,10 +107,16 @@ export function PortalApp({
     ? portalAccess({
         orgs: orgs.data.orgs,
         orgId: orgId ?? null,
-        rememberedOrgId: orgId ? null : rememberedOrgId,
       })
     : null;
   const allowedOrgId = clubIdToLoad(access);
+  const lastUsedOrgId =
+    access && (access.kind === "chooser" || access.kind === "portal")
+      ? rememberedClubIfAllowed(
+          rememberedOrgId,
+          access.orgs.map((org) => org.id),
+        )
+      : null;
 
   const detail = useQuery({
     queryKey: ["admin-org", allowedOrgId],
@@ -247,6 +258,7 @@ export function PortalApp({
         email={me.data.email}
         status="open-error"
         openErrorName={access.org.name}
+        lastUsedOrgId={lastUsedOrgId}
         onOpen={(org) => {
           setOpenErrorName(null);
           setOpeningOrgId(org.id);
@@ -315,6 +327,7 @@ export function PortalApp({
         status={openErrorName ? "open-error" : openingOrgId ? "opening" : "ready"}
         openingOrgId={openingOrgId}
         openErrorName={openErrorName}
+        lastUsedOrgId={lastUsedOrgId}
         onOpen={(org) => {
           setOpenErrorName(null);
           setOpeningOrgId(org.id);
@@ -337,6 +350,7 @@ export function PortalApp({
         email={me.data.email}
         status="opening"
         openingOrgId={access.org.id}
+        lastUsedOrgId={lastUsedOrgId}
         onOpen={() => undefined}
         onRetry={() => undefined}
       />
@@ -351,6 +365,7 @@ export function PortalApp({
         email={me.data.email}
         status="open-error"
         openErrorName={access.org.name}
+        lastUsedOrgId={lastUsedOrgId}
         onOpen={(org) => {
           setOpenErrorName(null);
           setOpeningOrgId(org.id);

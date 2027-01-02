@@ -1,28 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearLock,
   isLockActive,
   LOCK_MS,
-  type LockStore,
   lockRemainingMs,
   readLockStarted,
+  resetLocksForTests,
   writeLockStarted,
 } from "../src/lib/sign-in-lock";
 
-function memoryStore(): LockStore {
-  const data = new Map<string, string>();
-  return {
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => {
-      data.set(key, value);
-    },
-    removeItem: (key) => {
-      data.delete(key);
-    },
-  };
-}
-
 describe("sign-in lock", () => {
+  beforeEach(() => {
+    resetLocksForTests();
+  });
+
   it("uses a 10 minute wait", () => {
     expect(LOCK_MS).toBe(600_000);
   });
@@ -36,11 +27,24 @@ describe("sign-in lock", () => {
   });
 
   it("keeps a lock on the original email after the address is changed", () => {
-    const store = memoryStore();
-    writeLockStarted("Admin@OakridgeYouth.org", 50, store);
-    expect(readLockStarted("admin@oakridgeyouth.org", store)).toBe(50);
-    expect(readLockStarted("other@example.com", store)).toBeNull();
-    clearLock("admin@oakridgeyouth.org", store);
-    expect(readLockStarted("admin@oakridgeyouth.org", store)).toBeNull();
+    writeLockStarted("Admin@OakridgeYouth.org", 50);
+    expect(readLockStarted("admin@oakridgeyouth.org")).toBe(50);
+    expect(readLockStarted("other@example.com")).toBeNull();
+    clearLock("admin@oakridgeyouth.org");
+    expect(readLockStarted("admin@oakridgeyouth.org")).toBeNull();
+  });
+
+  it("does not write the lock or the email to browser storage", () => {
+    expect("sessionStorage" in globalThis ? sessionStorage.getItem("sm-signin-lock") : null).toBe(
+      null,
+    );
+    writeLockStarted("admin@oakridgeyouth.org", 50);
+    if ("sessionStorage" in globalThis) {
+      expect(sessionStorage.getItem("sm-signin-lock")).toBeNull();
+      expect(JSON.stringify(sessionStorage)).not.toContain("admin@oakridgeyouth.org");
+    }
+    if ("localStorage" in globalThis) {
+      expect(JSON.stringify(localStorage)).not.toContain("admin@oakridgeyouth.org");
+    }
   });
 });

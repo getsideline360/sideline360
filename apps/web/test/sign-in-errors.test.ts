@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { mapSendError, mapVerifyError } from "../src/lib/sign-in-errors";
 
 describe("verify error mapping", () => {
-  it("maps otp_expired to the expired screen", () => {
-    expect(mapVerifyError({ code: "otp_expired", status: 403 })).toBe("expired");
+  it("maps otp_expired to the wrong-code screen", () => {
+    expect(mapVerifyError({ code: "otp_expired", status: 403 })).toBe("wrong");
   });
 
   it("maps invalid_credentials to the wrong-code screen", () => {
@@ -34,9 +34,9 @@ describe("verify error mapping", () => {
 });
 
 describe("send error mapping", () => {
-  it("maps send rate limits to locked and other failures to send-error", () => {
-    expect(mapSendError({ code: "over_email_send_rate_limit", status: 429 })).toBe("locked");
-    expect(mapSendError({ status: 429 })).toBe("locked");
+  it("maps send rate limits to send-limit and other failures to send-error", () => {
+    expect(mapSendError({ code: "over_email_send_rate_limit", status: 429 })).toBe("send-limit");
+    expect(mapSendError({ status: 429 })).toBe("send-limit");
     expect(mapSendError({ code: "unexpected_failure", status: 500 })).toBe("send-error");
   });
 });

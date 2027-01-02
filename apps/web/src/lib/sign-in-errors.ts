@@ -5,7 +5,7 @@ export type SignInAuthError = {
 };
 
 export type VerifyScreen = "wrong" | "expired" | "locked";
-export type SendScreen = "send-error" | "locked";
+export type SendScreen = "send-error" | "send-limit" | "locked";
 
 const RATE_LIMIT_CODES = new Set([
   "over_request_rate_limit",
@@ -21,12 +21,13 @@ function isRateLimited(error: SignInAuthError): boolean {
 /** Maps a verify failure by error code or HTTP status. Message text is ignored. */
 export function mapVerifyError(error: SignInAuthError): VerifyScreen {
   if (isRateLimited(error)) return "locked";
-  if (error.code === "otp_expired") return "expired";
+  // Supabase returns otp_expired for a wrong code as well as an expired one.
+  if (error.code === "otp_expired") return "wrong";
   return "wrong";
 }
 
 /** Maps a send/resend failure by error code or HTTP status. Message text is ignored. */
 export function mapSendError(error: SignInAuthError): SendScreen {
-  if (isRateLimited(error)) return "locked";
+  if (isRateLimited(error)) return "send-limit";
   return "send-error";
 }

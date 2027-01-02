@@ -28,6 +28,7 @@ export function ClubChooser({
   status,
   openingOrgId,
   openErrorName,
+  lastUsedOrgId,
   onOpen,
   onRetry,
 }: {
@@ -38,6 +39,7 @@ export function ClubChooser({
   status: ClubChooserStatus;
   openingOrgId?: string | null;
   openErrorName?: string | null;
+  lastUsedOrgId?: string | null;
   onOpen: (org: OrgSummary) => void;
   onRetry: () => void;
 }) {
@@ -119,6 +121,7 @@ export function ClubChooser({
                     <span className="choosename">{org.name}</span>
                     <span className="chooserrole">{opening ? "Opening portal…" : "Org Admin"}</span>
                   </span>
+                  {lastUsedOrgId === org.id ? <span className="chooserlast">Last used</span> : null}
                   {opening ? (
                     <span className="signinspin" aria-hidden="true" />
                   ) : (

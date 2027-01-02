@@ -76,21 +76,15 @@ describe("portal access", () => {
     expect(portalAccess({ orgs: [clubA], orgId: "not-a-listed-club" })).toEqual({ kind: "denied" });
   });
 
-  it("opens the remembered club when it is still in the staff.manage list", () => {
-    expect(portalAccess({ orgs: [clubA, clubB], rememberedOrgId: clubB.id })).toEqual({
-      kind: "portal",
-      org: clubB,
+  it("shows the chooser when more than one club is allowed, even if a club was used last", () => {
+    expect(portalAccess({ orgs: [clubA, clubB] })).toEqual({
+      kind: "chooser",
       orgs: [clubA, clubB],
     });
   });
 
-  it("falls back to the chooser when the remembered club is no longer accessible", () => {
-    expect(
-      portalAccess({
-        orgs: [clubA, officeOnly],
-        rememberedOrgId: clubB.id,
-      }),
-    ).toEqual({
+  it("opens the only remaining club when a previously used club is gone", () => {
+    expect(portalAccess({ orgs: [clubA, officeOnly] })).toEqual({
       kind: "portal",
       org: clubA,
       orgs: [clubA],
@@ -101,25 +95,20 @@ describe("portal access", () => {
       league: null,
       permissions: ["staff.manage"],
     };
-    expect(
-      portalAccess({
-        orgs: [clubA, clubC],
-        rememberedOrgId: clubB.id,
-      }),
-    ).toEqual({
+    expect(portalAccess({ orgs: [clubA, clubC] })).toEqual({
       kind: "chooser",
       orgs: [clubA, clubC],
     });
   });
 
-  it("never treats a remembered club B id as a club to load", () => {
-    const access = portalAccess({ orgs: [clubA], rememberedOrgId: clubB.id });
+  it("never treats a foreign club B id as a club to load", () => {
+    const access = portalAccess({ orgs: [clubA] });
     expect(access).toEqual({ kind: "portal", org: clubA, orgs: [clubA] });
     expect(access.kind === "portal" ? access.org.id : null).not.toBe(clubB.id);
     expect(portalAccess({ orgs: [clubA], orgId: clubB.id })).toEqual({ kind: "denied" });
   });
 
-  it("loads no club id when a remembered club B is gone and two other clubs remain", () => {
+  it("loads no club id when two clubs remain", () => {
     const clubC: OrgSummary = {
       id: "44444444-4444-4444-8444-444444444444",
       name: "Club C",
@@ -128,7 +117,6 @@ describe("portal access", () => {
     };
     const access = portalAccess({
       orgs: [clubA, clubC],
-      rememberedOrgId: clubB.id,
     });
     expect(access.kind).toBe("chooser");
     expect(clubIdToLoad(access)).toBeNull();

@@ -5,6 +5,7 @@ import type { Mode } from "@sm/theme";
 import { useState } from "react";
 import { ClubChooser } from "@/components/ClubChooser";
 import { CodeDigits } from "@/components/CodeDigits";
+import { SignInAlertIcon } from "@/components/SignInAlertIcon";
 import { SignInBanner } from "@/components/SignInBanner";
 import { SignInLayout } from "@/components/SignInLayout";
 import { Icon } from "@/ui/icons";
@@ -55,6 +56,7 @@ export function SignInPreview({ initialMode, state }: { initialMode: Mode; state
         status={status}
         openingOrgId={DEMO_ORGS[0]?.id ?? null}
         openErrorName="Oakridge Youth"
+        lastUsedOrgId={DEMO_ORGS[0]?.id ?? null}
         onOpen={() => undefined}
         onRetry={() => undefined}
       />
@@ -102,7 +104,7 @@ function PreviewCard({ state }: { state: string }) {
         />
         {invalid ? (
           <p className="signinlineerror" role="alert">
-            <Icon name="info" size={14} />
+            <SignInAlertIcon size={14} />
             Enter a valid email address, like name@example.com
           </p>
         ) : null}
@@ -165,8 +167,7 @@ function PreviewCard({ state }: { state: string }) {
         <SignInBanner
           tone="danger"
           icon="lock"
-          title="Too many incorrect codes"
-          detail="Try again in 10 min. Then send a new code."
+          title="Too many tries. Try again later or send a new code."
         />
       ) : null}
       {state === "code-unlocked" ? (
@@ -251,10 +252,9 @@ function PreviewCard({ state }: { state: string }) {
         ) : verifying ? (
           <span className="signincooldown">Send a new code</span>
         ) : state === "code-locked" ? (
-          <span className="signincooldown">
-            <Icon name="clock" size={14} />
-            Send a new code in 10:00
-          </span>
+          <button className="signinlink" type="button">
+            Send a new code
+          </button>
         ) : (
           <span className="signincooldown">
             <Icon name="clock" size={14} />

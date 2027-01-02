@@ -580,8 +580,9 @@ a {
 .signinspin {
   width: 16px;
   height: 16px;
-  border: 2px solid currentColor;
+  border: 1.5px solid currentColor;
   border-right-color: transparent;
+  border-bottom-color: transparent;
   border-radius: 50%;
   animation: signinspin 0.7s linear infinite;
 }
@@ -666,6 +667,18 @@ a {
   font-size: var(--type-body-sm-font-size);
 }
 
+.chooserlast {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-subtle);
+  color: var(--color-link);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
 .chooseritem:active .chooserrole {
   color: var(--color-list-row-pressed-muted);
 }
@@ -706,11 +719,11 @@ a {
 }
 
 .skelbar.name {
-  width: 46%;
+  width: 54%;
 }
 
 .skelbar.role {
-  width: 22%;
+  width: 25%;
 }
 
 .chooserfoot {
