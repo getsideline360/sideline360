@@ -22,6 +22,7 @@ Club admins need to see who signed up for a season, open one sign-up, place it i
 - A5. Manage Season shows season dates, registration window, divisions with counts, and links to setup, sign-ups and teams.
 - A6. Only Org Admins (`staff.manage`) reach these screens; other roles see "no access"; club B data never loads for a club A admin.
 - A7. Loading, empty, error and denied states match the Review 02 states sheet.
+- A8. In the sign-up details drawer only, an Org Admin can deliberately open the sign-up's private details to see address, health and insurance, under the conditions below.
 
 ## Out of scope
 
@@ -40,13 +41,15 @@ Registration setup (211 PR 2), contact email and open/close (211 PR 3, after 185
 
 - **Who may see child fields:** only an Org Admin of that club, through the existing admin routes. The portal gate is `staff.manage` (`apps/web/src/lib/portal-gate.ts`), so Coach, Team Manager, Office Staff with only `registrations.manage`, and Parent never reach these screens (138 rules 15, 18, 29).
 - **Limited admin views:** Org Admin reads children only through the limited admin views, never through child routes, which answer 404 to every non-guardian (138 rule 29).
-- **Minimum fields:** show only the fields the screen needs and the API already returns for admins. Medical, health, insurance, doctor and address values are not shown in these pilot screens.
+- **Minimum fields:** show only the fields the screen needs and the API already returns for admins. Medical, health, insurance, doctor and address values are not shown in these pilot screens, except address, health and insurance in the sign-up details drawer behind the audited open action described below.
 - **No child data in URLs or logs:** URLs carry only opaque ids (org, season, registration, team). No child name, birth date, phone or email in a query string, browser storage, console output or analytics. Request logs keep the 138 allowlist.
 - **No exports:** no CSV, download or print of children's data in the pilot. 138 rule 17 allows exports only for club admins and only with the approved fields, and that field list is not settled.
 - **Denial clears data:** a permission-denied page offers a way back, and previously loaded child data is cleared (138 rule 18).
 - **Two clubs:** an admin of club A who opens a club B link sees "no access" and club B data is never fetched or shown.
 
 ## Controls
+
+Control counts: 73 rows; 55 pilot, 20 later. A row that is partly pilot and partly later counts in both.
 
 ### Registrations hub (Review 02 hub and row menu; test portal `#/registrations`)
 
@@ -113,10 +116,30 @@ Registration setup (211 PR 2), contact email and open/close (211 PR 3, after 185
 | Place, move or take off team | **pilot** | `POST …/registrations/:registrationId/team` |
 | Remove sign-up with confirmation | **pilot** | `POST …/registrations/:registrationId/remove` |
 | Shared sign-up answers, school, contacts | **pilot** | `RegistrationDetail.details` (limited admin view) |
-| Private details (address, health, doctor, insurance) | **later** | sensitive; product owner to confirm the web needs the audited opening (`POST …/private-details`, `details.ts`) |
+| Private details: address, health and insurance (audited open action) | **pilot** | `POST /v1/admin/orgs/:orgId/seasons/:seasonId/registrations/:registrationId/private-details` (`apps/api/src/routes/details.ts:89`) |
+| Private details: doctor | **later** | not part of this decision; the response includes `doctor`, which the web does not display |
 | Close | **pilot** | drawer close |
 | Message guardian | **later** | no admin-to-guardian message API |
 | Open Player Profile | **pilot** | opens the Teams player drawer (brief 213) once built; hidden until then |
+
+### Private details: audited open action (sign-up details drawer only)
+
+On `origin/main` `784550d`, the existing audited route returns all three field groups. No backend change is needed for them.
+
+| Field group | Route | Response field (`PrivateDetails`) |
+| --- | --- | --- |
+| Address | `POST /v1/admin/orgs/:orgId/seasons/:seasonId/registrations/:registrationId/private-details` — `apps/api/src/routes/details.ts:89` | `address` (`line1`, `line2`, `city`, `state`, `zip`) — `packages/contracts/src/api/details.ts:154`, `details.ts:21` |
+| Health | same route, `apps/api/src/routes/details.ts:89` | `health` (`nothing`, `note`) — `packages/contracts/src/api/details.ts:155`, `details.ts:36` |
+| Insurance | same route, `apps/api/src/routes/details.ts:89` | `insurance` (`company`, `policyNumber`) — `packages/contracts/src/api/details.ts:157`, `details.ts:42` |
+
+- **Explicit open only:** the drawer does not show or fetch these fields when it first opens. Only the admin's open action calls the route, and only when `RegistrationDetail.can.openPrivate` is true (`packages/contracts/src/api/registrations.ts:316`).
+- **Org Admin only:** the action is available only to an Org Admin of that club behind the `staff.manage` gate (138 principles I and II; rules 2, 5, 19, 29). The route and the database require `registration_details.read`, which migration 90 grants to `org_admin` (`supabase/migrations/20261222000090_90_child_details_commands.sql:581`, `:1214-1221`), and the registration must belong to that club.
+- **Every open is logged:** `app.open_private_details` writes one `registration.private_opened` row to `audit.entry` on every successful open, before returning the values (`supabase/migrations/20261222000090_90_child_details_commands.sql:575-608`; `supabase/migrations/20261205000063_63_registration_commands.sql:35-53`). The web does not prefetch, cache or automatically retry this call, and reopening calls the route again.
+- **Limited to what was shared:** show only values the response returns. A null value means the item was not shared or is not available. Respect `hidden` and never infer or restore a hidden address (138 principles I and II). Missing health data is not shown as medically clear (138 rule 27).
+- **Limited admin view:** use only this admin route, never child routes (138 rule 29). Do not display `doctor`.
+- **No bulk view, no list columns, no export:** no bulk opening, no filters or columns on these fields in any list, and no download or print (138 rule 17).
+- **In memory only:** these values never go in URLs, browser storage, console output, logs or analytics (138 principle II; see also rule 6 on browser storage). Clear them when the drawer closes, when switching sign-up or club, and on denial (138 rule 18). Notifications must not reveal them (138 rule 24).
+- **Errors:** show loading while opening; on `410 gone` or `404 not_found`, show that the details are not available, without values.
 
 ### Season hub and Manage Season (Desktop Admin Seasons Hub 15; test portal `#/seasons`, `#/seasons/:seasonId`)
 
@@ -153,15 +176,17 @@ Registration setup (211 PR 2), contact email and open/close (211 PR 3, after 185
 | Clone options (volunteer templates, key dates) | clone settings | later |
 | Admin-to-guardian message | message endpoint | later |
 
+No backend work is needed for the private details: the audited route above returns address, health and insurance.
+
 ## Pull requests (estimate)
 
 **2 PRs**, in order:
-1. **Sign-ups list and detail** — Registrations hub (pilot rows), Sign-ups list, sign-up drawer with placement.
+1. **Sign-ups list and detail** — Registrations hub (pilot rows), Sign-ups list, sign-up drawer with placement and the audited private-details open action.
 2. **Season hub** — Seasons & Divisions list, archived seasons, clone, Manage Season.
 
 ## Open questions
 
-- Should the web show private details (address, health, insurance) through the audited opening? Kept later until the product owner answers.
+None.
 
 ## Tests
 
@@ -169,6 +194,7 @@ Registration setup (211 PR 2), contact email and open/close (211 PR 3, after 185
 - **Playwright happy path:** Org Admin opens Registrations, opens the Sign-ups list, filters by Waiver missing, opens a sign-up, moves its division, then archives and restores a season.
 - **Playwright denial:** a Coach (demo account `ray.dawson@example.com`) opening the route sees the no-access page and no child or roster data.
 - **Playwright cross-club:** the Org Admin of club A (demo account `dana.whitfield@example.com`) opens a club B URL; club B data never loads.
+- **Private details:** open as Org Admin shows address, health and insurance and writes one `registration.private_opened` audit row in `audit.entry`; a non-admin or a cross-club attempt shows nothing; the fields never appear in the URL, logs or list views.
 - Demo data only: Oakridge Youth and the demo seed accounts.
 
 ---
@@ -181,6 +207,8 @@ Registration setup (211 PR 2), contact email and open/close (211 PR 3, after 185
   - [ ] PR 2: season hub
 
 ### Changed after approval
+
+- 2027-01-01, approved by the product owner: address, health and insurance move to pilot in the sign-up details drawer, only behind the existing audited open action and for Org Admins only.
 
 ### Deferred
 
