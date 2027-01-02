@@ -5,7 +5,7 @@ import { SPORT_LABELS } from "@sm/domain";
 import type { Mode } from "@sm/theme";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { registrationPageLabel, type ServiceStatus } from "@/lib/portal-shell";
+import { registrationPageLabel, type ServiceStatus, seasonPickerLabel } from "@/lib/portal-shell";
 import { orgInitials, PORTAL_TABS, type PortalTabSlug } from "@/lib/portal-tabs";
 import { trapTab } from "@/ui/focus";
 import { Icon } from "@/ui/icons";
@@ -429,7 +429,9 @@ function SeasonControl({
       >
         <Icon name="calendar" size={14} />
         <span>
-          Season {selected ? selected.name : portal.seasonsState === "empty" ? "none yet" : "…"}
+          {selected
+            ? seasonPickerLabel(selected.name)
+            : `Season ${portal.seasonsState === "empty" ? "none yet" : "…"}`}
         </span>
         <Icon name="chevronDown" size={14} />
       </button>

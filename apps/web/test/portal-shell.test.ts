@@ -6,6 +6,7 @@ import {
   registrationPageCount,
   registrationPageIsActive,
   registrationPageLabel,
+  seasonPickerLabel,
   serviceStatusFromHealth,
 } from "../src/lib/portal-shell";
 
@@ -72,6 +73,19 @@ describe("registration page count", () => {
     expect(portalNavCounts(4)).toEqual({ registrations: 4 });
     expect(registrationPageLabel(1)).toBe("1 registration page");
     expect(registrationPageLabel(4)).toBe("4 registration pages");
+  });
+});
+
+describe("season picker label", () => {
+  it("drops the Season prefix when the name already starts with Season", () => {
+    expect(seasonPickerLabel("Season 1")).toBe("Season 1");
+    expect(seasonPickerLabel("season 2")).toBe("season 2");
+  });
+
+  it("keeps the Season prefix for other names, including empty or whitespace", () => {
+    expect(seasonPickerLabel("Fall 2027")).toBe("Season Fall 2027");
+    expect(seasonPickerLabel("")).toBe("Season ");
+    expect(seasonPickerLabel("   ")).toBe("Season    ");
   });
 });
 

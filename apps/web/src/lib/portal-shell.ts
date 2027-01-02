@@ -60,6 +60,16 @@ export function portalNavCounts(
   return registrations !== null && registrations > 0 ? { registrations } : {};
 }
 
+/**
+ * Top-bar season button. Drop the leading "Season" when the name already starts
+ * with it, so a seed name like "Season 1" does not read "Season Season 1".
+ */
+export function seasonPickerLabel(name: string): string {
+  const trimmed = name.trim();
+  if (trimmed.toLowerCase().startsWith("season")) return trimmed;
+  return `Season ${name}`;
+}
+
 /** Map `/healthz` into the sidebar card. The check only proves the API and database answer. */
 export function serviceStatusFromHealth(input: {
   pending: boolean;
