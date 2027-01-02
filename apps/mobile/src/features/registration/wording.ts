@@ -201,21 +201,71 @@ export const FORM = {
   linkGone: "This link doesn't work any more. Ask the organization for a new one.",
 } as const;
 
-/** The frame of the three steps (037). */
+/** What the sign-up's pages say about the child, grade and division (037). */
 export const STEPS = {
-  of: (n: number, total: number): string => `Step ${n} of ${total}`,
   back: "Back",
-  backTo: (n: number): string => `Back to step ${n}`,
-  close: "Close sign-up",
   division: (child: string): string => `${possessive(child)} division`,
-  where: (season: string, org: string): string => `${season} · ${org}`,
-  next: "Continue",
   check: "Check and sign up",
   change: "Change",
   /** "Grade 3 · 3rd–4th · Spring 2028". */
   summary: (grade: string, division: string, season: string): string =>
     `${grade} · ${division} · ${season}`,
   orgChooses: (org: string): string => `${org} will choose the division`,
+} as const;
+
+/** The registration list, its rows and the frame of the pages behind them (120a). */
+export const CHECKLIST = {
+  rows: {
+    program: "Program",
+    contacts: "Contacts",
+    details: "Athlete details",
+    papers: "Papers to sign",
+    pay: "Pay",
+    register: "Register",
+  },
+  /** Spoken after a row's name. */
+  state: { done: "done", todo: "to do", missing: "needs you", locked: "locked" },
+  registration: (season: string): string => `${season} registration`,
+  registerSeason: (season: string): string => `Register for ${season}`,
+  registerChild: (child: string): string => `Register ${child}`,
+  things: (n: number): string => `${n} things to do`,
+  count: (done: number, all: number): string => `${done} of ${all} done`,
+  start: "Start with Program",
+  next: (row: string): string => `Next: ${row}`,
+  exit: "Exit",
+  done: "Done",
+  pickProgramFirst: "Pick a program first",
+  finishAbove: "Finish the rows above first",
+  programHint: "Child, grade and division",
+  contactsHint: "Who to call in an emergency",
+  detailsHint: "Address, health and more",
+  tapDone: "Open it and tap Done",
+  checkAnswers: "Check your answers",
+  leftEmpty: (label: string): string => `${label} left empty. That’s fine.`,
+  allIn: "All filled in",
+  short: { address: "Home address", contact_1: "Emergency contact", health: "Health" },
+  missing: (labels: readonly string[]): string =>
+    `${labels.length === 1 ? "1 answer" : `${labels.length} answers`} missing: ${labels.join(", ")}`,
+  signed: (n: number, of: number): string => `${n} of ${of} signed`,
+  allSigned: (signed: number, declined: readonly string[]): string =>
+    [signed > 0 ? `${signed} signed` : null, ...declined.map((paper) => `${paper}: no`)]
+      .filter(Boolean)
+      .join(" · "),
+  stillToSign: (papers: readonly string[]): string => `Still to sign: ${papers.join(", ")}`,
+  payHint: "See what the club gets, then pay",
+  registerHint: "See what the club gets, then register",
+  pickChild: "Pick a child first.",
+  pickGrade: (child: string): string => `Pick ${possessive(child)} grade.`,
+  pickDivision: "Pick a division.",
+  pickBoth: "Pick a grade and division",
+} as const;
+
+/** Asked on the way out while there are answers to lose (120a). */
+export const LEAVE = {
+  title: "Leave registration?",
+  message: "Your answers aren’t kept yet. If you leave now, you’ll start this list again.",
+  stay: "Keep going",
+  leave: "Leave",
 } as const;
 
 /** The child page: the Seasons card, the confirmation banner and the withdraw dialog. */

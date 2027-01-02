@@ -1,6 +1,5 @@
 import type { LinkChild } from "@sm/contracts";
-import { divisionSummary, formatDateRange, SPORT_LABELS } from "@sm/domain";
-import type { ComponentRef, Ref } from "react";
+import { divisionSummary } from "@sm/domain";
 import { View } from "react-native";
 import { FeeNote, SignUpFeeCard } from "@/features/fees/SignUpFeeCard";
 import { JOIN } from "@/features/waitlist/wording";
@@ -32,7 +31,7 @@ const useStyles = makeStyles((t) => ({
 export const fullName = (c: LinkChild): string => `${c.firstName} ${c.lastName}`;
 
 /** 050: sign-ups have closed; what can still be done from this page. */
-function closedNote(page: OpenPage): string {
+export function closedNote(page: OpenPage): string {
   const can = [
     page.children.some((c) => c.waitlist?.offerUntil) ? JOIN.closedCanFinish : null,
     page.waitlistOpen ? JOIN.closedCanJoin : null,
@@ -40,19 +39,20 @@ function closedNote(page: OpenPage): string {
   return [JOIN.closed, ...(can.length > 0 ? can : [JOIN.closedNothing])].join(" ");
 }
 
-/** Step 1 (037): the season, its fee, my children (each with Register, or already registered) and the divisions. */
+/**
+ * The top of the Program page (037, 120a): my children, each with Register, or already registered. Until one is chosen, also the
+ * season's fee and its divisions.
+ */
 export function SignUpSeason({
   page,
   slots,
-  headingRef,
-  registerRef,
+  chosenId,
   onRegister,
   onAddChild,
 }: {
   page: OpenPage;
   slots: ReadonlyMap<string, number>;
-  headingRef: Ref<ComponentRef<typeof Text>>;
-  registerRef: (childId: string) => (node: unknown) => void;
+  chosenId: string | null;
   onRegister: (c: LinkChild) => void;
   onAddChild: () => void;
 }) {
@@ -60,25 +60,7 @@ export function SignUpSeason({
   const { season } = page;
   return (
     <>
-      <View style={styles.section}>
-        <Heading ref={headingRef} testID="signup-season-heading">
-          {season.name}
-        </Heading>
-        <Text variant="label" testID="signup-org">
-          {page.orgName}
-        </Text>
-        <Text tone="muted" testID="signup-meta">
-          {`${SPORT_LABELS[season.sport]} · ${formatDateRange(season.startDate, season.endDate)}`}
-        </Text>
-        {page.signUpsClosed ? (
-          <Text testID="signup-closed-note">{closedNote(page)}</Text>
-        ) : (
-          <Text tone="muted" testID="signup-closes">
-            {SIGN_UP.closes(page.closeDate)}
-          </Text>
-        )}
-      </View>
-      {page.fee === null ? (
+      {chosenId !== null ? null : page.fee === null ? (
         <FeeNote>
           <Text tone="muted" testID="signup-fees">
             {SIGN_UP.fees(page.orgName)}
@@ -105,6 +87,7 @@ export function SignUpSeason({
             const offered = line?.offerUntil ?? null;
             // After sign-ups close, only an offer can be finished, and only a new child can join a line.
             const canGoOn =
+              c.id !== chosenId &&
               !c.registration &&
               (!page.signUpsClosed || offered !== null || (page.waitlistOpen && !line));
             return (
@@ -130,7 +113,6 @@ export function SignUpSeason({
                   </View>
                   {!canGoOn ? null : (
                     <Button
-                      ref={registerRef(c.id)}
                       label={
                         offered ? JOIN.finish : page.signUpsClosed ? JOIN.card : SIGN_UP.register
                       }
@@ -145,20 +127,22 @@ export function SignUpSeason({
           })
         )}
       </View>
-      <Card>
-        <Heading level="heading">{SIGN_UP.divisions}</Heading>
-        <Text tone="muted" testID="signup-asof">
-          {SIGN_UP.asOf(season.ageAsOf)}
-        </Text>
-        {page.divisions.map((d) => (
-          <Row
-            key={d.id}
-            testID="signup-division-row"
-            title={d.name}
-            subtitle={divisionSummary(d, season.ageAsOf)}
-          />
-        ))}
-      </Card>
+      {chosenId !== null ? null : (
+        <Card>
+          <Heading level="heading">{SIGN_UP.divisions}</Heading>
+          <Text tone="muted" testID="signup-asof">
+            {SIGN_UP.asOf(season.ageAsOf)}
+          </Text>
+          {page.divisions.map((d) => (
+            <Row
+              key={d.id}
+              testID="signup-division-row"
+              title={d.name}
+              subtitle={divisionSummary(d, season.ageAsOf)}
+            />
+          ))}
+        </Card>
+      )}
     </>
   );
 }

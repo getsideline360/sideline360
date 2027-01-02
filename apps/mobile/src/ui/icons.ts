@@ -13,6 +13,11 @@ export const ICONS = {
     { kind: "circle", cx: 12, cy: 9.5, r: 2.5 },
   ],
   chevron: [path("M9 6l6 6-6 6")],
+  // A padlock: a registration row that can't be opened yet (120a).
+  lock: [
+    { kind: "rect", x: 5, y: 11, width: 14, height: 9, rx: 2 },
+    path("M8 11V8a4 4 0 0 1 8 0v3"),
+  ],
   // A handset (call a guardian or contact, 048).
   phone: [
     path(

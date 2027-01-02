@@ -9,11 +9,13 @@ import { payAfterRegisterPending } from "@/features/registration/payAfterRegiste
 import { press } from "../_support";
 import { CODE, REG } from "../fake-api/registrations";
 import {
-  expectStep,
+  exit,
+  expectView,
   type Flow,
   linkApi,
   open,
   pickGrade,
+  row,
   start,
   toCheck,
   watchRegistrations,
@@ -95,27 +97,29 @@ const under = (r: Flow, before: readonly string[]) =>
 
 const closeUntouched = async (r: Flow) => {
   await start(r);
-  await press(r, "signup-close");
+  await press(r, "signup-back");
+  await exit(r);
   expect(r.queryByTestId("discard-dialog")).toBeNull();
 };
 const closeAndDiscard = async (r: Flow) => {
   await start(r);
   await pickGrade(r, "3");
-  await press(r, "signup-close");
+  await press(r, "signup-back");
+  await exit(r);
   await press(r, "discard-confirm");
 };
 const backAndDiscard = async (r: Flow) => {
   await start(r);
   await pickGrade(r, "3");
   await r.nav.requestBack();
-  expectStep(r, 1);
+  expectView(r, "list");
   await r.nav.requestBack();
   await press(r, "discard-confirm");
 };
 const ways = [
-  ["Close with nothing picked", closeUntouched],
-  ["Close and Discard", closeAndDiscard],
-  ["Back, Back and Discard", backAndDiscard],
+  ["Exit with nothing picked", closeUntouched],
+  ["Exit and Leave", closeAndDiscard],
+  ["Back, Back and Leave", backAndDiscard],
 ] as const;
 
 describe.each(ways)("[A5] %s returns to where sign-up was opened from", (_how, leave) => {
@@ -131,7 +135,7 @@ describe.each(ways)("[A5] %s returns to where sign-up was opened from", (_how, l
     markOpenedFrom(CODE, "home");
     const r = await open();
     await leave(r);
-    // Close only sends the Back: a switch of tab in the same go would leave the page behind on the Family tab.
+    // Exit only sends the Back: a switch of tab in the same go would leave the page behind on the Family tab.
     if (!r.nav.left) expect(toHome(r)).toHaveLength(0);
     await expectLeft(r);
     expect(toHome(r)).toHaveLength(1);
@@ -153,15 +157,26 @@ describe("[A5] the Family tab pressed with a grade picked", () => {
 });
 
 describe("[SC-001] the link page to a saved registration", () => {
-  it("takes 5 presses when the grade preselects the division", async () => {
+  it("is the button under the list and each page's Done", async () => {
     const api = linkApi();
     const { sent } = watchRegistrations(api);
     const r = await open(api);
+    await press(r, "signup-next");
     await press(r, `signup-register-${REG.leo}`);
     await press(r, "register-grade-3");
     await press(r, "register-continue");
+    await press(r, "signup-next");
+    await press(r, "contacts-continue");
+    await press(r, "signup-next");
     await press(r, "details-continue");
+    await press(r, "signup-next");
     await press(r, "register-submit");
     expect(sent).toHaveLength(1);
+  });
+
+  it("the row itself opens the same page", async () => {
+    const r = await open();
+    await row(r, "program");
+    expectView(r, "program");
   });
 });

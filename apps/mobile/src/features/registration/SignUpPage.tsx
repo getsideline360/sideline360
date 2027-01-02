@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { DISCARD } from "@/features/common/useDiscardGuard";
 import { consumeOrigin } from "@/features/notices/origin";
-import { ConfirmDialog } from "@/ui";
+import { ConfirmDialog, HomeThemeProvider } from "@/ui";
 import { SignUpFlow } from "./SignUpFlow";
 
 /**
@@ -17,7 +17,8 @@ export function SignUpPage({ code }: { code: string }) {
   const asked = code !== shown;
   if (asked && !dirty) setShown(code);
   return (
-    <>
+    // 120a: the new look (docs/design.md) for the list and its pages.
+    <HomeThemeProvider>
       <SignUpFlow key={shown} code={shown} onDirty={onDirty} />
       <ConfirmDialog
         visible={asked && dirty}
@@ -37,6 +38,6 @@ export function SignUpPage({ code }: { code: string }) {
           router.setParams({ c: shown });
         }}
       />
-    </>
+    </HomeThemeProvider>
   );
 }

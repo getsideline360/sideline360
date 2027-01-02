@@ -6,7 +6,7 @@ tags: [registration]
 #   the system share sheet (a manual check, dragged down); [US1-AS2] the guardian opens the link: Fall 2027, the divisions, "Grades and ages as of", the close date, "Fees are paid to
 #   Boerne Youth Chargers outside the app", her children with Register; [US1-AS4] picking 3rd selects 3rd–4th and marks it Recommended; [US1-AS5] the sharing lines name Leo and both
 #   guardians and say nothing else is shared; [US1-AS6] Register Leo lands on Leo's page, the confirmation banner focused, Back goes to the Kids list; [US1-AS7] the Seasons card.
-#   [SC-001] counted on screen: Register beside Leo (1 tap), pick the grade (1), Continue (1), Sign Leo up (1): at most 4 with a division change. [SC-002] open + share from the season page is 3 taps.
+#   [SC-001] (120a) the list button and Done on each page, Register beside Leo, the grade, Sign Leo up. [SC-002] open + share from the season page is 3 taps.
 # RUNNER: seed: league HCYFL, org Chargers; Ida (harness) is the first admin; Hal (EMAIL, Hal Admin) is a co-admin.
 # "Fall 2027" starts in 60 days (grades and ages as of start + 30) with divisions K–2nd, 3rd–4th, 5th, 6th. Priya Ortega (harness, GUARDIAN) has Leo Ortega (born so that he is 9 on
 # the as-of date) and Sam Ortega (harness) is Leo's other guardian. CLOSE_LABEL = the calendar day label of the close date (today + 30). LEO_ID = Leo's id. D34 = 3rd–4th's id.
@@ -89,20 +89,33 @@ tags: [registration]
     visible:
       id: signup-season-heading
     timeout: 20000
-- assertVisible: "Fall 2027"
+- assertVisible: ".*Register for Fall 2027.*"
 - assertVisible: "Boerne Youth Chargers"
-- assertVisible:
-    id: signup-asof
-    text: "Grades and ages as of .*"
 - assertVisible:
     id: signup-closes
     text: "Registration closes .*"
+# 120a: the button under the list opens Program: the fees line, her children and the divisions
+- tapOn:
+    id: signup-next
+- extendedWaitUntil:
+    visible:
+      id: signup-program
+    timeout: 15000
 - assertVisible: "Fees are paid to Boerne Youth Chargers outside the app\\."
 - scrollUntilVisible:
     centerElement: true
     element:
       id: signup-children-heading
 - assertVisible: "Leo Ortega"
+- scrollUntilVisible:
+    element:
+      id: signup-asof
+      text: "Grades and ages as of .*"
+- scrollUntilVisible:
+    direction: UP
+    centerElement: true
+    element:
+      id: signup-register-${LEO_ID}
 - tapOn:
     id: signup-register-${LEO_ID}
 # US1-AS4: the form; focus on the grade field; 3rd selects and recommends 3rd–4th
@@ -121,9 +134,32 @@ tags: [registration]
     element: "Not sure: let Boerne Youth Chargers choose"
 - scrollUntilVisible:
     element: "Boerne Youth Chargers can move Leo if needed\\."
-# 047: the Details step. The address and the emergency contact are on file (seed); the health answer is missing and is given here
+# 120a: Done on Program returns to the list; Contacts and Athlete details each have their page (the health answer is missing and is given here), then the last row
 - tapOn:
     id: register-continue
+- extendedWaitUntil:
+    visible:
+      id: signup-list
+    timeout: 15000
+- tapOn:
+    id: signup-next
+- extendedWaitUntil:
+    visible:
+      id: signup-contacts
+    timeout: 15000
+- scrollUntilVisible:
+    centerElement: true
+    speed: 40
+    element:
+      id: contacts-continue
+- tapOn:
+    id: contacts-continue
+- extendedWaitUntil:
+    visible:
+      id: signup-list
+    timeout: 15000
+- tapOn:
+    id: signup-next
 - extendedWaitUntil:
     visible:
       id: signup-step-3
@@ -142,11 +178,17 @@ tags: [registration]
       id: details-continue
 - tapOn:
     id: details-continue
-# US1-AS5: what the org will see, before Register (the words are SignUpCheck's component tests)
+- extendedWaitUntil:
+    visible:
+      id: signup-list
+    timeout: 15000
+- tapOn:
+    id: signup-next
 - extendedWaitUntil:
     visible:
       id: signup-step-4
     timeout: 15000
+# US1-AS5: what the org will see, before Register (the words are SignUpCheck's component tests)
 - assertVisible:
     id: register-sharing-heading
 - assertVisible:

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "@jest/globals";
 import SignUp from "@/app/(tabs)/kids/sign-up/index";
-import { allText, itIsAccessibleLargest, textOf } from "../_support";
+import { allText, itIsAccessibleLargest, press, textOf } from "../_support";
 import {
   CODE,
   leoChild,
@@ -18,7 +18,7 @@ import {
 } from "../fake-api/registrations";
 import { renderApp } from "../render";
 
-const page = (fee: Record<string, unknown> | null, extra = {}) =>
+const list = (fee: Record<string, unknown> | null, extra = {}) =>
   renderApp(<SignUp />, {
     api: registrationApi(regSeasonWorld(), {
       link: openLinkPage({ children: [leoChild()], fee }),
@@ -26,6 +26,12 @@ const page = (fee: Record<string, unknown> | null, extra = {}) =>
     params: { c: CODE },
     ...extra,
   });
+/** The fee card is on the Program page (120a). */
+const page = async (fee: Record<string, unknown> | null) => {
+  const r = await list(fee);
+  await press(r, "signup-row-program");
+  return r;
+};
 
 describe("[US1-AS7] a season with a fee", () => {
   it("shows the Season fee card: `$150` and `Per child, paid to <Org> in the app.` when card payments are available", async () => {
@@ -63,8 +69,9 @@ describe("[US1-AS7] a season with a fee", () => {
     ).toBe("$1,250");
   });
 
-  it("the card is part of the page: the season heading keeps the first focus", async () => {
-    const r = await page({ amountCents: 15000, cardPayments: true });
+  it("the list shows the amount under it, and the heading keeps the first focus", async () => {
+    const r = await list({ amountCents: 15000, cardPayments: true });
+    expect(textOf(r.byTestId("signup-bar-fee"))).toContain("$150");
     expect(r.focus.testID()).toBe("signup-season-heading");
   });
 });

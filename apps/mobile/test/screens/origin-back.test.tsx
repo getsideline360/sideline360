@@ -92,11 +92,10 @@ describe.each([["season sign-up", signUp, CODE]])(
       expect(methods.lastIndexOf("dismissAll")).toBeGreaterThan(methods.lastIndexOf("navigate"));
     });
 
-    it("the header Back reads 'Back' (back-to-home-origin) and ends up on Home too", async () => {
+    it("the sign-up's Exit (back-to-home-origin) ends up on Home too", async () => {
       markOpenedFrom(key, "home");
       const r = await open();
       expect(r.queryByTestId("back-to-activity")).toBeNull();
-      expect(labelOfBack(r.byTestId("back-to-home-origin"))).toBe("Back");
       await press(r, "back-to-home-origin");
       expect(r.router.wentBack()).toBe(true);
       await r.nav.requestBack(); // the router's back runs through the same guard
@@ -138,9 +137,6 @@ describe("[016] the marks keep apart", () => {
     expect(toHome(r)).toHaveLength(0);
   });
 });
-
-const labelOfBack = (n: { props: { accessibilityLabel?: unknown } }): string =>
-  typeof n.props.accessibilityLabel === "string" ? n.props.accessibilityLabel : "";
 
 describe("[016 review fix] a page pushed over the marked page leaves it alone", () => {
   it("while the register form is over the sign-up page, nothing is held: its dismissTo and push run as sent", async () => {

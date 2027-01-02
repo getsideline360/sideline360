@@ -3,6 +3,7 @@ export { useReduceMotion, useReduceTransparency } from "./accessibilitySettings"
 export { Banner, type BannerProps } from "./Banner";
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
+export { ChecklistRow, type ChecklistRowState } from "./ChecklistRow";
 export { ChildMark, type ChildMarkProps, grownMark } from "./ChildMark";
 export {
   CheckboxRow,

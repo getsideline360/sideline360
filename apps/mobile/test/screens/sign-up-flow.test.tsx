@@ -1,6 +1,6 @@
 /**
- * 037 (specs/037-sign-up-flow/brief.md, A2-A5, A7, A8): the three steps of a season sign-up on one route,
- * `/kids/sign-up?c=<code>`. Where each way of leaving lands is in `sign-up-stack.test.tsx`.
+ * 037 (A2-A5, A7, A8) and 120a: a season sign-up as a list with a page behind each row, on one route, `/kids/sign-up?c=<code>`.
+ * Where each way of leaving lands is in `sign-up-stack.test.tsx`.
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import { SCHOOL_GRADES, sharingWordingV3 } from "@sm/domain";
@@ -21,14 +21,19 @@ import {
 } from "../fake-api/registrations";
 import { testIdOrder } from "../seasons-support";
 import {
-  expectStep,
+  doneDetails,
+  exit,
+  expectView,
   isDisabled,
   isSelected,
   linkApi,
   open,
   pickGrade,
+  row,
+  rowState,
   start,
   toCheck,
+  toList,
   watchRegistrations,
 } from "../sign-up-support";
 
@@ -43,16 +48,74 @@ const AGE_DIVISION = {
   rangeTo: 9,
   weightLimitLb: null,
 };
+/** "Done" on Program is refused: the page stays and says what is needed. */
+const expectStopped = async (r: Awaited<ReturnType<typeof open>>) => {
+  await press(r, "register-continue");
+  expectView(r, "program");
+  expect(r.queryByTestId("page-missing")).not.toBeNull();
+};
+/** From the last page back to it after a change on Program. */
+const redoProgram = async (r: Awaited<ReturnType<typeof open>>, change: string) => {
+  await press(r, "register-summary");
+  await press(r, change);
+  await press(r, "register-continue");
+  await press(r, "signup-next");
+};
 const withAge = (rangeFrom = 8, rangeTo = 9) => [
   ...DIVS.map((d) => ({ ...d })),
   { ...AGE_DIVISION, rangeFrom, rangeTo },
 ];
 
-describe("[A2] step 2: the grade", () => {
-  it("Register beside a child opens step 2 on the same route", async () => {
+describe("[120a A1-A3] the list", () => {
+  it("opens with a row for each thing to do, and only Program opens", async () => {
+    const r = await open();
+    expectView(r, "list");
+    expect(rowState(r, "program")).toBe("todo");
+    for (const key of ["contacts", "details", "pay"] as const) {
+      expect(rowState(r, key)).toBe("locked");
+      await row(r, key);
+      expectView(r, "list");
+    }
+    expect(rowState(r, "papers")).toBe("absent");
+  });
+
+  it("the button opens the first row that isn't done, and the last row opens when all are", async () => {
+    const r = await open();
+    await press(r, "signup-next");
+    expectView(r, "program");
+    await press(r, "signup-back");
+    await toList(r);
+    expect(rowState(r, "program")).toBe("done");
+    expect(rowState(r, "pay")).toBe("locked");
+    await press(r, "signup-next");
+    expectView(r, "contacts");
+    await press(r, "contacts-continue");
+    expectView(r, "list");
+    expect(rowState(r, "contacts")).toBe("done");
+    await press(r, "signup-next");
+    expectView(r, "details");
+    await press(r, "details-continue");
+    expect(rowState(r, "pay")).toBe("todo");
+    await press(r, "signup-next");
+    expectView(r, "pay");
+  });
+
+  it("the middle rows open in any order", async () => {
+    const r = await open();
+    await toList(r);
+    await row(r, "details");
+    await press(r, "details-continue");
+    expect(rowState(r, "details")).toBe("done");
+    expect(rowState(r, "contacts")).toBe("todo");
+    expect(rowState(r, "pay")).toBe("locked");
+  });
+});
+
+describe("[A2] Program: the grade", () => {
+  it("opens on the same route", async () => {
     const r = await open();
     await start(r);
-    expectStep(r, 2);
+    expectView(r, "program");
     expect(r.router.calls).toEqual([]);
   });
 
@@ -61,7 +124,7 @@ describe("[A2] step 2: the grade", () => {
     await start(r);
     for (const g of ["3", "4", "5"]) expect(isSelected(r, `register-grade-${g}`)).toBe(false);
     for (const g of ["2", "6"]) expect(r.queryByTestId(`register-grade-${g}`)).toBeNull();
-    expect(isDisabled(r, "register-continue")).toBe(true);
+    await expectStopped(r);
   });
 
   it("a four-year-old is offered Pre-K, K and 1st", async () => {
@@ -82,7 +145,7 @@ describe("[A2] step 2: the grade", () => {
   });
 });
 
-describe("[A2] step 2: the division", () => {
+describe("[A2] Program: the division", () => {
   it("one match is preselected, marked Recommended and listed first", async () => {
     const r = await open();
     await start(r);
@@ -94,7 +157,8 @@ describe("[A2] step 2: the division", () => {
     expect(order.indexOf(div(1))).toBeLessThan(order.indexOf(div(0)));
     expect(r.queryByTestId("register-pick-note")).toBeNull();
     expect(r.queryByTestId("register-fit-note")).toBeNull();
-    expect(isDisabled(r, "register-continue")).toBe(false);
+    await press(r, "register-continue");
+    expectView(r, "list");
   });
 
   it("several match: nothing selected, a note says to pick, and Continue waits for it", async () => {
@@ -104,9 +168,10 @@ describe("[A2] step 2: the division", () => {
     for (const id of [div(1), `register-division-${AGE_DIVISION.id}`, NONE])
       expect(isSelected(r, id)).toBe(false);
     expect(r.queryByTestId("register-pick-note")).not.toBeNull();
-    expect(isDisabled(r, "register-continue")).toBe(true);
+    await expectStopped(r);
     await press(r, div(1));
-    expect(isDisabled(r, "register-continue")).toBe(false);
+    await press(r, "register-continue");
+    expectView(r, "list");
   });
 
   it.each(["7", "pre_k", "not_in_school"])(
@@ -118,7 +183,8 @@ describe("[A2] step 2: the division", () => {
       expect(isSelected(r, NONE)).toBe(true);
       expect(r.queryByTestId("register-fit-note")).not.toBeNull();
       for (let i = 0; i < DIVS.length; i++) expect(r.queryByTestId(recommended(i))).toBeNull();
-      expect(isDisabled(r, "register-continue")).toBe(false);
+      await press(r, "register-continue");
+      expectView(r, "list");
     },
   );
 
@@ -143,19 +209,20 @@ describe("[A2] step 2: the division", () => {
     expect(r.queryByTestId("register-move-note")).not.toBeNull();
     await press(r, NONE);
     await press(r, "register-continue");
-    await press(r, "details-continue");
+    await doneDetails(r);
+    await press(r, "signup-next");
     await press(r, "register-submit");
     expect(sent.at(-1)?.divisionId).toBeNull();
   });
 });
 
-describe("[A3, A4] step 4: check and sign up", () => {
+describe("[A3, A4] the last page: check and sign up", () => {
   it("sends the child, grade, division, the current wording version and the details", async () => {
     const api = linkApi();
     const { sent } = watchRegistrations(api);
     const r = await open(api);
     await toCheck(r);
-    expectStep(r, 4);
+    expectView(r, "pay");
     await press(r, "register-submit");
     expect(sent).toEqual([
       {
@@ -210,11 +277,11 @@ describe("[A3, A4] step 4: check and sign up", () => {
     expect(new Set([inApp, direct, none]).size).toBe(3);
   });
 
-  it("the summary goes back to step 2 with the answers", async () => {
+  it("the summary goes back to Program with the answers", async () => {
     const r = await open();
     await toCheck(r);
     await press(r, "register-summary");
-    expectStep(r, 2);
+    expectView(r, "program");
     expect(isSelected(r, "register-grade-3")).toBe(true);
   });
 });
@@ -227,7 +294,7 @@ describe("[A7] a retry never signs a child up twice", () => {
     await toCheck(r);
     net.fail("never_arrives");
     await press(r, "register-submit");
-    expectStep(r, 4);
+    expectView(r, "pay");
     await press(r, "banner-retry");
     expect(net.sent).toHaveLength(2);
     expect(net.sent[1]?.id).toBe(net.sent[0]?.id);
@@ -258,14 +325,11 @@ describe("[A7] a retry never signs a child up twice", () => {
       await toCheck(r);
       net.fail("answer_lost");
       await press(r, "register-submit");
-      await press(r, "register-summary");
-      await press(r, change);
-      await press(r, "register-continue");
-      await press(r, "details-continue");
+      await redoProgram(r, change);
       await press(r, "register-submit");
       expect(net.sent[1]?.id).not.toBe(net.sent[0]?.id);
       expect(r.queryByTestId("register-error")).not.toBeNull();
-      expectStep(r, 4);
+      expectView(r, "pay");
       expect(r.router.calls).toEqual([]);
       expect(api.reg.rows).toHaveLength(1);
     },
@@ -278,14 +342,14 @@ describe("[A7] a retry never signs a child up twice", () => {
     await toCheck(r, REG.leo, "3");
     net.fail("never_arrives");
     await press(r, "register-submit");
-    for (let i = 0; i < 3; i++) await press(r, "signup-back");
+    await press(r, "signup-back");
     await toCheck(r, REG.sofia, "5");
     net.fail("never_arrives");
     await press(r, "register-submit");
-    for (let i = 0; i < 3; i++) await press(r, "signup-back");
+    await press(r, "signup-back");
     await start(r, REG.leo);
     await press(r, "register-continue");
-    await press(r, "details-continue");
+    await press(r, "signup-next");
     await press(r, "register-submit");
     const [leo, sofia, again] = net.sent;
     expect(sofia?.childId).toBe(REG.sofia);
@@ -294,21 +358,16 @@ describe("[A7] a retry never signs a child up twice", () => {
   });
 });
 
-describe("[A5] answers survive Back", () => {
-  it("from step 3 to 2 to 1, and for each child apart", async () => {
+describe("[A4, A5] answers survive Back", () => {
+  it("from a page to the list and into it again, and for each child apart", async () => {
     const r = await open();
     await start(r);
     await pickGrade(r, "4");
     await press(r, div(2));
-    await press(r, "register-continue");
     await press(r, "signup-back");
-    expectStep(r, 2);
-    expect(isSelected(r, "register-grade-4")).toBe(true);
-    expect(isSelected(r, div(2))).toBe(true);
-    await press(r, "signup-back");
-    expectStep(r, 1);
+    expectView(r, "list");
     await start(r, REG.sofia);
-    expect(isDisabled(r, "register-continue")).toBe(true);
+    await expectStopped(r);
     await pickGrade(r, "5");
     await press(r, "signup-back");
     await start(r, REG.leo);
@@ -316,49 +375,45 @@ describe("[A5] answers survive Back", () => {
     expect(isSelected(r, div(2))).toBe(true);
   });
 
-  it("the system Back goes from 4 to 3 to 2 to 1 without asking", async () => {
+  it("the system Back goes from a page to the list without asking", async () => {
     const r = await open();
     await toCheck(r);
     await r.nav.requestBack();
-    expectStep(r, 3);
-    await r.nav.requestBack();
-    expectStep(r, 2);
+    expectView(r, "list");
+    await row(r, "contacts");
     await r.nav.requestBack("POP");
-    expectStep(r, 1);
+    expectView(r, "list");
     expect(r.queryByTestId("discard-dialog")).toBeNull();
     expect(r.nav.left).toBe(false);
   });
 });
 
-describe("[A5] leaving asks once a grade is picked", () => {
-  const onStep1WithGrade = async () => {
+describe("[A8] leaving asks only when there are answers to lose", () => {
+  const onListWithAnswers = async () => {
     const r = await open();
-    await start(r);
-    await pickGrade(r, "3");
-    await press(r, "signup-back");
+    await toList(r);
     return r;
   };
 
-  it("from step 1: Keep editing stays, Discard leaves", async () => {
-    const r = await onStep1WithGrade();
+  it("Back from the list: Keep going stays, Leave leaves", async () => {
+    const r = await onListWithAnswers();
     await r.nav.requestBack();
     expect(r.queryByTestId("discard-dialog")).not.toBeNull();
     await press(r, "discard-cancel");
+    expect(r.queryByTestId("discard-dialog")).toBeNull();
     expect(r.nav.left).toBe(false);
     await r.nav.requestBack();
     await press(r, "discard-confirm");
     expect(r.nav.left).toBe(true);
   });
 
-  it("Close on step 2 asks", async () => {
-    const r = await open();
-    await start(r);
-    await pickGrade(r, "3");
-    await press(r, "signup-close");
+  it("Exit asks", async () => {
+    const r = await onListWithAnswers();
+    await exit(r);
     expect(r.queryByTestId("discard-dialog")).not.toBeNull();
   });
 
-  it("with nothing picked nothing asks, from step 1 even after visiting step 2", async () => {
+  it("with nothing chosen nothing asks, even after visiting Program", async () => {
     const r = await open();
     await start(r);
     await press(r, "signup-back");
@@ -371,7 +426,7 @@ describe("[A5] leaving asks once a grade is picked", () => {
 describe("[A8] states while filling in", () => {
   const closed = { state: "closed", orgName: ORG_NAME, seasonName: "Fall 2027" };
 
-  it("the link closing on step 2 keeps the step; the send then shows the refusal", async () => {
+  it("the link closing on Program keeps the page; the send then shows the refusal", async () => {
     const api = linkApi();
     const r = await open(api);
     await start(r);
@@ -380,16 +435,29 @@ describe("[A8] states while filling in", () => {
     api.reg.closedNow = true;
     await r.nav.refocus();
     await r.settle();
-    expectStep(r, 2);
+    expectView(r, "program");
     expect(isSelected(r, div(1))).toBe(true);
     await press(r, "register-continue");
-    await press(r, "details-continue");
+    await doneDetails(r);
+    await press(r, "signup-next");
     await press(r, "register-submit");
     expect(r.queryByTestId("register-error")).not.toBeNull();
     expect(r.router.calls).toEqual([]);
   });
 
-  it("the link closing on step 3 keeps the step and its words", async () => {
+  it("the link closing on Program before a child is chosen shows that it closed", async () => {
+    const api = linkApi();
+    const r = await open(api);
+    await row(r, "program");
+    api.reg.link = closed;
+    api.reg.closedNow = true;
+    await r.nav.refocus();
+    await r.settle();
+    expect(r.queryByTestId("signup-program")).toBeNull();
+    expect(r.queryByTestId("signup-closed")).not.toBeNull();
+  });
+
+  it("the link closing on the last page keeps it and its words", async () => {
     const api = linkApi();
     const r = await open(api);
     await toCheck(r);
@@ -398,7 +466,7 @@ describe("[A8] states while filling in", () => {
     api.reg.closedNow = true;
     await r.nav.refocus();
     await r.settle();
-    expectStep(r, 4);
+    expectView(r, "pay");
     expect(textOf(r.byTestId("signup-step-4"))).toBe(before);
     await press(r, "register-submit");
     expect(r.queryByTestId("register-error")).not.toBeNull();
@@ -415,7 +483,7 @@ describe("[A8] states while filling in", () => {
     expect(api.reg.rows).toHaveLength(1);
   });
 
-  it("an already registered child's refusal stays on step 3", async () => {
+  it("an already registered child's refusal stays on the last page", async () => {
     const api = linkApi();
     const r = await open(api);
     await toCheck(r);
@@ -427,12 +495,14 @@ describe("[A8] states while filling in", () => {
 });
 
 describe("[037 review] after the reviews", () => {
-  it("the second tap of a double tap on Continue does not sign the child up", async () => {
-    const restore = setDoubleTapGuard(60_000);
+  it("the second tap of a double tap on the list's button does not sign the child up", async () => {
     const api = linkApi();
     const { sent } = watchRegistrations(api);
     const r = await open(api);
-    await toCheck(r);
+    await toList(r);
+    await doneDetails(r);
+    const restore = setDoubleTapGuard(60_000);
+    await press(r, "signup-next");
     await press(r, "register-submit");
     expect(sent).toHaveLength(0);
     restore();
@@ -441,23 +511,35 @@ describe("[037 review] after the reviews", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("after 'already registered', step 1 no longer offers Register for that child", async () => {
+  it("the second tap of a double tap on the list's button does not mark a page done unseen", async () => {
+    const r = await open();
+    await toList(r);
+    const restore = setDoubleTapGuard(60_000);
+    await press(r, "signup-next");
+    await press(r, "contacts-continue");
+    expectView(r, "contacts");
+    restore();
+    setDoubleTapGuard(0);
+    await press(r, "contacts-continue");
+    expectView(r, "list");
+    expect(rowState(r, "contacts")).toBe("done");
+  });
+
+  it("after 'already registered', Program no longer offers that child", async () => {
     const api = linkApi();
     const net = watchRegistrations(api);
     const r = await open(api);
     await toCheck(r);
     net.fail("answer_lost");
     await press(r, "register-submit");
-    await press(r, "register-summary");
-    await press(r, "register-grade-4");
-    await press(r, "register-continue");
-    await press(r, "details-continue");
+    await redoProgram(r, "register-grade-4");
     api.reg.link = openLinkPage({
       children: [leoChild({ registration: { divisionName: "3rd–4th" } }), sofiaChild()],
     });
     await press(r, "register-submit");
     await r.settle();
-    for (let i = 0; i < 3; i++) await press(r, "signup-back");
+    await press(r, "signup-back");
+    await row(r, "program");
     expect(r.queryByTestId(`signup-register-${REG.leo}`)).toBeNull();
     expect(r.queryByTestId(`signup-registered-${REG.leo}`)).not.toBeNull();
   });
@@ -527,17 +609,24 @@ describe("[A5] another season's link opened over a sign-up", () => {
   });
 });
 
-itIsAccessibleLargest("[037 A9]", "step 2 with a grade picked", async (v) => {
-  const r = await open(linkApi(), v);
-  await start(r);
-  await pickGrade(r, "3");
-  expectStep(r, 2);
+itIsAccessibleLargest("[120a A10]", "the list, part way", async (v) => {
+  const r = await open(linkApi({ fee: { amountCents: 15000, cardPayments: true } }), v);
+  await toList(r);
+  expectView(r, "list");
   return r;
 });
 
-itIsAccessibleLargest("[037 A9]", "step 4 (the check)", async (v) => {
+itIsAccessibleLargest("[037 A9]", "Program with a grade picked", async (v) => {
+  const r = await open(linkApi(), v);
+  await start(r);
+  await pickGrade(r, "3");
+  expectView(r, "program");
+  return r;
+});
+
+itIsAccessibleLargest("[037 A9]", "the last page (the check)", async (v) => {
   const r = await open(linkApi({ fee: { amountCents: 15000, cardPayments: true } }), v);
   await toCheck(r);
-  expectStep(r, 4);
+  expectView(r, "pay");
   return r;
 });

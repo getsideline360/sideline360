@@ -12,7 +12,6 @@ import { View } from "react-native";
 import { focusNode, useFocusWhenReady, useInitialFocus } from "@/a11y/focus";
 import { JOIN } from "@/features/waitlist/wording";
 import {
-  Button,
   ChildMark,
   FilterButton,
   Heading,
@@ -41,7 +40,7 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /**
- * Step 2 (037, H-1): the child's grade for the school year the season's "as of" date falls in (three near the child's age, or any of the
+ * The Program page (037, H-1): the child's grade for the school year the season's "as of" date falls in (three near the child's age, or any of the
  * 15 from a sheet), then every division, the matching ones first and marked, one preselected when exactly one fits.
  */
 export function SignUpDivision({
@@ -63,7 +62,6 @@ export function SignUpDivision({
   const [choosing, setChoosing] = useState(false);
 
   const name = child.firstName;
-  const org = page.orgName;
   const { grade } = answers;
   const question = FORM.gradeQuestion(name, schoolYearLabel(page.season.ageAsOf));
   const near = likelyGrades(child.ageOnAsOf);
@@ -75,13 +73,10 @@ export function SignUpDivision({
   return (
     <View style={styles.step} testID="signup-step-2">
       <View style={styles.section}>
-        <Text variant="label" tone="muted">
-          {STEPS.where(page.season.name, org)}
-        </Text>
         <View style={styles.title}>
           {slot === undefined ? null : <ChildMark name={name} colorSlot={slot} />}
           <View style={styles.name}>
-            <Heading>{STEPS.division(name)}</Heading>
+            <Heading level="heading">{STEPS.division(name)}</Heading>
           </View>
         </View>
       </View>
@@ -252,30 +247,5 @@ function GradeSheet({
         ))}
       </RadioGroup>
     </Sheet>
-  );
-}
-
-/** Step 2's button: nothing to continue with until a grade and a division (or "let <org> choose") are selected. */
-export function ContinueButton({
-  page,
-  child,
-  answers,
-  onContinue,
-}: {
-  page: OpenPage;
-  child: LinkChild;
-  answers: Answers;
-  /** The answers with the preselection made the parent's own, so a later read of the season can't change it. */
-  onContinue: (settled: Answers) => void;
-}) {
-  const { selected } = divisionChoice(page, child, answers);
-  return (
-    <Button
-      large
-      label={STEPS.next}
-      testID="register-continue"
-      disabled={answers.grade === null || selected === null}
-      onPress={() => onContinue({ grade: answers.grade, picked: selected })}
-    />
   );
 }

@@ -264,6 +264,12 @@ The Manage tab's root (`/(tabs)/admin` index) is one screen for coaches and admi
 
 The 020 flows (`manage-020-*`) are journeys; `admin-008b-us2-dual-role` and `admin-seasons-us3-02-archive-restore-delete` were rewritten for the root, and `admin-nav-01`, `admin-seasons-nav-01`, `admin-us1-02/03`, `admin-us3-02` and `a11y-02-admin-tour` run `open-org-page.yaml` where they reach the org page without the setup sub-flow.
 
+## 120a Registration checklist test ids
+
+- List: `signup-list`, `signup-season-heading` (focus), `signup-progress`, `signup-row-program|contacts|details|papers|pay` (with `-done|-todo|-missing|-locked` on its mark), `signup-next`, `signup-bar-fee`, `signup-close` (Exit; `back-to-home-origin` when opened from Home).
+- Pages: `signup-back`, `signup-count`, `page-missing`; `signup-program` (Done: `register-continue`), `signup-contacts` (`contacts-continue`), `signup-step-3` (Athlete details, `details-continue`), `signup-step-sign` (`sign-continue`), `signup-step-4` (`register-submit`), `signup-join`.
+- Leave sheet: `discard-dialog`, `discard-cancel` (Keep going), `discard-confirm` (Leave).
+
 ## 013 Registration fees test ids
 
 Source of truth: `specs/013-registration-fees/contracts/navigation.md` §6 (shared by component tests and flows; the Mobile lanes own them).

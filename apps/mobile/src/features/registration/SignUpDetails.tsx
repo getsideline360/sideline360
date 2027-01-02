@@ -1,5 +1,5 @@
 import type { ChildDetails, LinkChild } from "@sm/contracts";
-import type { ChildItem } from "@sm/domain";
+import type { ChildItem, SignupItem } from "@sm/domain";
 import { recentlyConfirmed } from "@sm/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ComponentRef, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { useFocusWhenReady } from "@/a11y/focus";
 import { queryKeys } from "@/api/keys";
 import { Button, Card, CheckboxRow, ChildMark, Heading, makeStyles, Text } from "@/ui";
+import { type DetailsPage, pageItems } from "./checklistModel";
 import {
   askedChildItems,
   canWithhold,
@@ -22,7 +23,7 @@ import { ItemFields, SeenBy } from "./ItemFields";
 import { registrationApi } from "./registrationApi";
 import { SeasonAnswerFields } from "./SeasonAnswerFields";
 import type { OpenPage } from "./signUpAnswers";
-import { STEPS } from "./wording";
+import { CHECKLIST } from "./wording";
 
 const useStyles = makeStyles((t) => ({
   step: { gap: t.space.lg },
@@ -32,10 +33,11 @@ const useStyles = makeStyles((t) => ({
 }));
 
 /**
- * Step 3 (047, A2): what is already stored about the child, then what is missing, then this season's own answers. Only the
- * address, the first emergency contact and a health answer are needed.
+ * The Contacts page and the Athlete details page (047 A2, 120a): what is already stored about the child, then what is missing, then
+ * (details only) this season's own answers. Only the address, the first emergency contact and a health answer are needed.
  */
 export function SignUpDetails({
+  part,
   page,
   child,
   slot,
@@ -47,6 +49,7 @@ export function SignUpDetails({
   changed,
   onChange,
 }: {
+  part: DetailsPage;
   page: OpenPage;
   child: LinkChild;
   slot: number | undefined;
@@ -64,7 +67,7 @@ export function SignUpDetails({
   const headingRef = useRef<ComponentRef<typeof Text>>(null);
   useFocusWhenReady(headingRef, true);
   const name = child.firstName;
-  const items = page.questions.items;
+  const items = pageItems(page.questions.items, part);
   const asked = askedChildItems(items);
   const have = (i: ChildItem) => details.items[i] !== null && !hiddenItem(details, i);
   const fresh = (i: ChildItem) =>
@@ -154,15 +157,12 @@ export function SignUpDetails({
 
   const others = child.guardians.filter((g) => !g.isMe);
   return (
-    <View style={styles.step} testID="signup-step-3">
+    <View style={styles.step} testID={part === "contacts" ? "signup-contacts" : "signup-step-3"}>
       <View style={styles.section}>
-        <Text variant="label" tone="muted">
-          {STEPS.where(page.season.name, page.orgName)}
-        </Text>
         <View style={styles.title}>
           {slot === undefined ? null : <ChildMark name={name} colorSlot={slot} />}
           <View style={styles.name}>
-            <Heading ref={headingRef}>{DETAILS.title(name)}</Heading>
+            <Heading ref={headingRef}>{CHECKLIST.rows[part]}</Heading>
           </View>
         </View>
         <Text tone="muted">{DETAILS.lead}</Text>
@@ -173,6 +173,7 @@ export function SignUpDetails({
         </Text>
       ) : null}
       <CopyFromSibling
+        items={items}
         page={page}
         child={child}
         details={details}
@@ -197,12 +198,14 @@ export function SignUpDetails({
           ) : null}
         </Card>
       ) : null}
-      <SeasonAnswerFields
-        items={items}
-        draft={seasonOf(details, draft)}
-        errors={seasonErrors}
-        onChange={(change) => onChange({ ...draft, season: { ...draft.season, ...change } })}
-      />
+      {part === "details" ? (
+        <SeasonAnswerFields
+          items={items}
+          draft={seasonOf(details, draft)}
+          errors={seasonErrors}
+          onChange={(change) => onChange({ ...draft, season: { ...draft.season, ...change } })}
+        />
+      ) : null}
     </View>
   );
 }
@@ -212,12 +215,15 @@ export function SignUpDetails({
  * must not land on another. Read only when asked.
  */
 function CopyFromSibling({
+  items,
   page,
   child,
   details,
   draft,
   onChange,
 }: {
+  /** Only this page's items are filled in. */
+  items: readonly SignupItem[];
   page: OpenPage;
   child: LinkChild;
   details: ChildDetails;
@@ -240,7 +246,7 @@ function CopyFromSibling({
       });
       const edits = { ...latest.current.edits };
       let copied = 0;
-      for (const item of askedChildItems(page.questions.items)) {
+      for (const item of askedChildItems(items)) {
         if (item === "health") continue;
         const stored = theirs.items[item];
         if (!stored || details.items[item] || edits[item]) continue;
@@ -255,7 +261,7 @@ function CopyFromSibling({
     }
   };
 
-  if (siblings.length === 0) return null;
+  if (siblings.length === 0 || askedChildItems(items).every((i) => i === "health")) return null;
   return (
     <>
       {siblings.map((s) => (

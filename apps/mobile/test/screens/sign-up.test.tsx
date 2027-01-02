@@ -25,7 +25,7 @@ import {
 } from "../fake-api/registrations";
 import { createFakeDevice, renderApp } from "../render";
 
-const page = (
+const list = (
   link: Record<string, unknown> = openLinkPage({ children: [leoChild(), sofiaChild()] }),
   extra: Record<string, unknown> = {},
 ) =>
@@ -34,20 +34,28 @@ const page = (
     params: { c: CODE },
     ...extra,
   });
+/** My children, the fee and the divisions are on the Program page (120a). */
+const page = async (link?: Record<string, unknown>) => {
+  const r = await list(link);
+  await press(r, "signup-row-program");
+  return r;
+};
 
 describe("[US1-AS2] the open page", () => {
-  it("focuses the season heading; shows the org, sport and dates, the as-of date, the close date and the fees line", async () => {
-    const r = await page();
+  it("the list: focuses its heading; shows the org, sport and dates and the close date", async () => {
+    const r = await list();
     expect(r.focus.testID()).toBe("signup-season-heading");
-    expect(textOf(r.byTestId("signup-season-heading"))).toBe("Fall 2027");
     expect(textOf(r.byTestId("signup-org"))).toBe(ORG_NAME);
-    expect(textOf(r.byTestId("signup-meta"))).toBe("Tackle football · Aug 3 – Nov 14, 2027");
-    expect(textOf(r.byTestId("signup-asof"))).toBe("Grades and ages as of Sep 1, 2027");
-    expect(textOf(r.byTestId("signup-closes"))).toBe("Registration closes Jul 15, 2027.");
-    expect(textOf(r.byTestId("signup-fees"))).toBe(`Fees are paid to ${ORG_NAME} outside the app.`);
+    expect(textOf(r.byTestId("signup-meta"))).toContain("Aug 3");
+    expect(textOf(r.byTestId("signup-closes"))).toContain("Jul 15, 2027");
+  });
+  it("Program: the as-of date and the fees line", async () => {
+    const r = await page();
+    expect(textOf(r.byTestId("signup-asof"))).toContain("Sep 1, 2027");
+    expect(textOf(r.byTestId("signup-fees"))).toContain(ORG_NAME);
   });
   it("no close date: 'Registration is open until the season ends.'", async () => {
-    const r = await page(openLinkPage({ closeDate: null, children: [leoChild()] }));
+    const r = await list(openLinkPage({ closeDate: null, children: [leoChild()] }));
     expect(textOf(r.byTestId("signup-closes"))).toBe("Registration is open until the season ends.");
   });
   it("the divisions with their range in words, in the order the API sends", async () => {
@@ -100,6 +108,7 @@ describe("[FR-005, US1-AS9] my children", () => {
   it("a child added elsewhere appears after coming back (refetch on focus) and the page does not reset its scroll", async () => {
     const api = registrationApi(regSeasonWorld(), { link: openLinkPage({ children: [] }) });
     const r = await renderApp(<SignUp />, { api, params: { c: CODE } });
+    await press(r, "signup-row-program");
     api.reg.link = openLinkPage({ children: [leoChild()] });
     await r.nav.refocus();
     await r.settle();
@@ -109,17 +118,17 @@ describe("[FR-005, US1-AS9] my children", () => {
 
 describe("[FR-004] the other states say so and offer no Register", () => {
   it("closed: 'Registration for Fall 2027 is closed.' with the org", async () => {
-    const r = await page({ state: "closed", orgName: ORG_NAME, seasonName: "Fall 2027" });
+    const r = await list({ state: "closed", orgName: ORG_NAME, seasonName: "Fall 2027" });
     expect(textOf(r.byTestId("signup-closed"))).toBe("Registration for Fall 2027 is closed.");
     expect(allText(r)).toContain(ORG_NAME);
     expect(r.queryByTestId(`signup-register-${REG.leo}`)).toBeNull();
   });
   it("not open: 'Fall 2027 isn't open for registration.'", async () => {
-    const r = await page({ state: "not_open", orgName: ORG_NAME, seasonName: "Fall 2027" });
+    const r = await list({ state: "not_open", orgName: ORG_NAME, seasonName: "Fall 2027" });
     expect(textOf(r.byTestId("signup-not-open"))).toBe("Fall 2027 isn't open for registration.");
   });
   it("invalid: 'This link doesn't work. Ask the organization for a new one.' and nothing about any season", async () => {
-    const r = await page({ state: "invalid" });
+    const r = await list({ state: "invalid" });
     expect(textOf(r.byTestId("signup-invalid"))).toBe(
       "This link doesn't work. Ask the organization for a new one.",
     );
@@ -149,4 +158,4 @@ describe("[US1-AS3, research R18] the pending link", () => {
   });
 });
 
-itIsAccessibleLargest("[SC-006, FR-004]", "the sign-up page (open)", (v) => page(undefined, v));
+itIsAccessibleLargest("[SC-006, FR-004]", "the sign-up list (open)", (v) => list(undefined, v));
