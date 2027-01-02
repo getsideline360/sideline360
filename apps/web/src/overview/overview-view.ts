@@ -31,6 +31,7 @@ export type OverviewEvent = {
   title: string;
   detail: string;
   cancelled: boolean;
+  pill: string;
 };
 
 export type OverviewActivity = {
@@ -102,10 +103,14 @@ export function eventTitle(row: SeasonSchedule["items"][number]): string {
 }
 
 export function eventDetail(row: SeasonSchedule["items"][number]): string {
-  const bits = [row.startTime, row.location, row.division.name].filter(
-    (part) => part.trim().length > 0,
-  );
+  const bits = [row.location, row.division.name].filter((part) => part.trim().length > 0);
   return bits.join(" · ");
+}
+
+export function eventPill(row: SeasonSchedule["items"][number]): string {
+  if (row.cancelled !== null) return "Cancelled";
+  if (row.kind === "game") return row.homeAway === "away" ? "Away" : "Home";
+  return "Practice";
 }
 
 export function registrationLabel(state: OverviewRegistration["state"]): string {
@@ -160,6 +165,7 @@ export function mapOverviewView(input: {
       title: eventTitle(row),
       detail: eventDetail(row),
       cancelled: row.cancelled !== null,
+      pill: eventPill(row),
     })),
     activity: input.activity.slice(0, 8).map((item) => ({
       id: item.id,

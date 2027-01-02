@@ -92,13 +92,11 @@ test("an Org Admin sees Overview counts from the API", async ({ page }) => {
   await expect(page.getByText("Registered Athletes")).toBeVisible();
   await expect(page.getByText("Needs a division")).toBeVisible();
   await expect(page.getByText("Payments")).toBeVisible();
+  await expect(page.getByText("No team", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Active Registrations Hub" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upcoming Org Schedule" })).toBeVisible();
-  const signUps = page.getByRole("link", { name: /sign-ups|manage|open hub/i });
-  if ((await signUps.count()) > 0) {
-    await signUps.first().click();
-    await expect(page).toHaveURL(/\/registrations/);
-  }
+  await page.getByRole("link", { name: "Manage" }).click();
+  await expect(page).toHaveURL(/\/registrations/);
 });
 
 test("a Coach opening Overview sees no access and no child data", async ({ page }) => {

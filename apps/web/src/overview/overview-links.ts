@@ -1,10 +1,14 @@
 import type { PortalTabSlug } from "@/lib/portal-tabs";
 
 /**
- * Tabs whose feature screens have landed. Overview hides in-page links to a tab
- * that is still a stub (brief 217 Depends on 212, 213, 214, 216).
+ * Tabs Overview may link to. Sign-ups and Schedules are pilot links (A2).
+ * Other tabs stay hidden until their screens land.
  */
-export const BUILT_PORTAL_TABS: readonly PortalTabSlug[] = ["overview"];
+export const BUILT_PORTAL_TABS: readonly PortalTabSlug[] = [
+  "overview",
+  "registrations",
+  "schedules",
+];
 
 export function portalTabHref(orgId: string, tab: PortalTabSlug): string | null {
   if (!BUILT_PORTAL_TABS.includes(tab)) return null;

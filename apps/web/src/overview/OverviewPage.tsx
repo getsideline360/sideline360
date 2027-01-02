@@ -114,8 +114,10 @@ export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: str
             detail="Overview numbers appear after this club has a season."
           />
         </div>
-        {activity.data ? <ActivityCard items={activity.data.items} /> : null}
-        {org.data?.staff ? <StaffCard staff={org.data.staff} /> : null}
+        <div className="overviewgrid">
+          {activity.data ? <ActivityCard items={activity.data.items} /> : null}
+          {org.data?.staff ? <StaffCard staff={org.data.staff} /> : null}
+        </div>
       </div>
     );
   }
@@ -168,7 +170,6 @@ export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: str
 
   const registrationsHref = portalTabHref(orgId, "registrations");
   const schedulesHref = portalTabHref(orgId, "schedules");
-  const financeHref = portalTabHref(orgId, "finance");
   const coachesHref = portalTabHref(orgId, "coaches");
 
   return (
@@ -188,9 +189,15 @@ export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: str
         />
         <KpiCard
           label="Payments"
-          value={`${view.kpis.paid} paid`}
+          value={String(view.kpis.paid)}
           detail={`${view.kpis.unpaid} unpaid · ${view.kpis.refunded} refunded`}
-          href={financeHref}
+          href={portalTabHref(orgId, "finance")}
+        />
+        <KpiCard
+          label="No team"
+          value={String(view.kpis.noTeam)}
+          detail="Sign-ups with no team"
+          href={registrationsHref}
         />
       </div>
 
@@ -229,9 +236,12 @@ export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: str
                     </span>
                     <span className="overviewrowtext">
                       <strong>{event.title}</strong>
-                      <span>{event.detail}</span>
+                      <span>
+                        {event.startTime}
+                        {event.detail ? ` · ${event.detail}` : ""}
+                      </span>
                     </span>
-                    {event.cancelled ? <span className="pill">Cancelled</span> : null}
+                    <span className="pill">{event.pill}</span>
                   </li>
                 );
               })}
@@ -243,7 +253,7 @@ export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: str
           <header className="overviewhead">
             <div>
               <h2>Active Registrations Hub</h2>
-              <p>Season sign-ups for this club</p>
+              <p>Season sign-ups, each set up from this club</p>
             </div>
             {registrationsHref ? (
               <Link className="overviewlink" href={registrationsHref}>
@@ -253,19 +263,26 @@ export function OverviewPage({ orgId, seasonId }: { orgId: string; seasonId: str
           </header>
           {view.registration ? (
             <div className="overviewrow overviewhub">
-              <span className="overviewnum" aria-hidden="true">
-                1
+              <span className="overviewicon" aria-hidden="true">
+                <Icon name="registrations" size={16} />
               </span>
               <span className="overviewrowtext">
                 <strong>Season registration</strong>
                 <span>
-                  {view.registration.registeredCount} registered
+                  Athlete sign-ups
                   {view.registration.closeDate
                     ? ` · closes ${closeDateLabel(view.registration.closeDate)}`
                     : ""}
                 </span>
               </span>
-              <span className="pill">{registrationLabel(view.registration.state)}</span>
+              <span
+                className={view.registration.state === "open" ? "pill overviewpill-open" : "pill"}
+              >
+                {registrationLabel(view.registration.state)}
+              </span>
+              <strong className="overviewhubcount tabular">
+                {view.registration.registeredCount}
+              </strong>
               {registrationsHref ? (
                 <Link className="btn btn-ghost overviewmanage" href={registrationsHref}>
                   Manage
@@ -393,6 +410,7 @@ function OverviewSkeleton() {
   return (
     <div className="overview" role="status" aria-live="polite" aria-label="Loading overview">
       <div className="overviewkpis">
+        <div className="card overviewkpi overviewskel" />
         <div className="card overviewkpi overviewskel" />
         <div className="card overviewkpi overviewskel" />
         <div className="card overviewkpi overviewskel" />

@@ -27,7 +27,7 @@ import {
 const activity = (overrides: Partial<OrgActivityItem> = {}): OrgActivityItem => ({
   id: "1",
   at: "2027-01-02T12:00:00.000Z",
-  actor: { kind: "adult", name: "Dana Whitfield", isMe: true },
+  actor: { kind: "adult", name: "Alex Rivera", isMe: true },
   action: "registration.created",
   subject: null,
   changes: [],
@@ -157,10 +157,10 @@ describe("overview view mapping", () => {
     ).toContain("Westlake");
   });
 
-  it("hides links to tabs that are still stubs", () => {
+  it("links Overview to sign-ups and schedules, and hides tabs that are still stubs", () => {
     expect(portalTabHref("org", "overview")).toBe("/orgs/org/overview");
-    expect(portalTabHref("org", "registrations")).toBeNull();
-    expect(portalTabHref("org", "schedules")).toBeNull();
+    expect(portalTabHref("org", "registrations")).toBe("/orgs/org/registrations");
+    expect(portalTabHref("org", "schedules")).toBe("/orgs/org/schedules");
     expect(portalTabHref("org", "finance")).toBeNull();
   });
 });
