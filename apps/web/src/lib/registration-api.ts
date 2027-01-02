@@ -12,11 +12,10 @@ import {
   type SetFeeRequest,
   type SetSeasonQuestionsRequest,
   type SetSeasonWaiverRequest,
-  WaiverFileResponse,
 } from "@sm/contracts";
 import type { WaiverKind } from "@sm/domain";
 import { createBrowserApiClient } from "./api";
-import { apiBinary, apiUploadPdf } from "./api-bytes";
+import { apiBinary } from "./api-bytes";
 
 const enc = encodeURIComponent;
 const org = (orgId: string) => `/v1/admin/orgs/${enc(orgId)}`;
@@ -113,8 +112,6 @@ export const registrationApi = {
         `${season(orgId, seasonId)}/waivers/${enc(kind)}?expectedVersion=${expectedVersion}`,
       ),
     ),
-  uploadWaiver: async (orgId: string, fileName: string, bytes: ArrayBuffer) =>
-    WaiverFileResponse.parse(await apiUploadPdf(orgId, fileName, bytes)),
   openWaiver: async (orgId: string, fileId: string) =>
     apiBinary(`${org(orgId)}/waiver-files/${enc(fileId)}`),
 };

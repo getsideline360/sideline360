@@ -8,7 +8,6 @@ import type {
   SeasonWaivers,
 } from "@sm/contracts";
 import {
-  CHILD_SIGNS_AT_FIRST,
   DIVISION_BASES,
   type DivisionBasis,
   EQUIPMENT_MAX_CENTS,
@@ -588,7 +587,8 @@ function StepTwo({
         <span className="regstepnum">1</span> Waivers
       </h2>
       <p className="regmeta">
-        Upload one PDF per kind, then assign it. Families type a name at sign-up.
+        Families type a name at sign-up. Uploading a PDF from the browser is not available. If a PDF
+        is already assigned, you can change who signs and the equipment amount.
       </p>
       <ul className="regwaivers">
         {WAIVER_KINDS.map((kind) => {
@@ -617,10 +617,13 @@ function StepTwo({
                     View
                   </button>
                 ) : null}
-                {canEdit ? (
+                {canEdit && current ? (
                   <button type="button" className="btn btn-ghost" onClick={() => onAssign(kind)}>
-                    {current ? "Replace" : "Upload"}
+                    Edit
                   </button>
+                ) : null}
+                {canEdit && !current ? (
+                  <span className="regsub">PDF upload unavailable</span>
                 ) : null}
                 {canEdit && current ? (
                   <button
@@ -816,25 +819,14 @@ function WaiverDrawer({
   onSaved: () => Promise<void>;
   onFail: (error: unknown) => void;
 }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [childSigns, setChildSigns] = useState(
-    current?.childSigns ?? (kind ? CHILD_SIGNS_AT_FIRST.has(kind) : false),
-  );
+  const [childSigns, setChildSigns] = useState(current?.childSigns ?? false);
   const [amount, setAmount] = useState(feeInputFromCents(current?.amountCents ?? null));
   const [fieldError, setFieldError] = useState<string | null>(null);
 
   const save = useMutation({
     mutationFn: async () => {
       if (!kind) throw new Error("kind");
-      let fileId = current?.fileId ?? null;
-      if (file) {
-        const uploaded = await registrationApi.uploadWaiver(
-          orgId,
-          file.name,
-          await file.arrayBuffer(),
-        );
-        fileId = uploaded.fileId;
-      }
+      const fileId = current?.fileId ?? null;
       if (!fileId) throw new Error("file");
       let amountCents: number | null = null;
       if (kind === "equipment") {
@@ -865,7 +857,9 @@ function WaiverDrawer({
     onSuccess: () => onSaved(),
     onError: (error) => {
       if (error instanceof Error && error.message === "file") {
-        setFieldError("Choose a PDF to upload.");
+        setFieldError(
+          "This kind has no PDF assigned. Uploading a PDF from the browser is not available.",
+        );
         return;
       }
       if (error instanceof Error && error.message === "amount") {
@@ -881,35 +875,43 @@ function WaiverDrawer({
       open={open}
       kicker="Waivers"
       title={kind ? PAPER[kind] : "Waiver"}
-      sub="Upload a PDF, then assign it to this kind."
+      sub={
+        current
+          ? `Assigned PDF: ${current.name}. Uploading a replacement from the browser is not available.`
+          : "Uploading a PDF from the browser is not available."
+      }
       onClose={onClose}
       footer={
-        <button
-          type="button"
-          className="btn btn-blue"
-          disabled={save.isPending}
-          onClick={() => {
-            setFieldError(null);
-            save.mutate();
-          }}
-        >
-          Save waiver
-        </button>
+        current ? (
+          <button
+            type="button"
+            className="btn btn-blue"
+            disabled={save.isPending}
+            onClick={() => {
+              setFieldError(null);
+              save.mutate();
+            }}
+          >
+            Save waiver
+          </button>
+        ) : null
       }
     >
-      <label className="regfield">
-        PDF
-        <input
-          className="input"
-          type="file"
-          accept="application/pdf"
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-        />
-      </label>
+      {current ? (
+        <p className="regmeta">
+          The assigned PDF stays the same. You can change the settings below.
+        </p>
+      ) : (
+        <p className="regerror" role="status">
+          PDF upload unavailable. This kind cannot be assigned until a PDF can be uploaded from the
+          browser.
+        </p>
+      )}
       <label className="regcheck">
         <input
           type="checkbox"
           checked={childSigns}
+          disabled={!current}
           onChange={(event) => setChildSigns(event.target.checked)}
         />
         Child signs this waiver
@@ -920,6 +922,7 @@ function WaiverDrawer({
           <input
             className="input"
             value={amount}
+            disabled={!current}
             onChange={(event) => setAmount(event.target.value)}
           />
         </label>
