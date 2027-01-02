@@ -161,10 +161,16 @@ None.
 
 ## Work log
 
-- [x] Brief for card #111. Card #111 approved by the product owner 2027-01-01; brief approval by the CTO on this PR.
+- [x] Brief for card #111. Card #111 approved by the product owner 2027-01-01; brief approved and merged by the product owner (web owner) 2027-01-01 (PR #112).
 - [ ] Implementation
-- [ ] `scripts/verify --quick`
+  - [x] PR 1: portal shell and access gate (PR #114)
+  - [ ] PR 2: registration setup screens
+  - [ ] PR 3: contact email and open/close (after 185)
+  - [ ] PR 4: cap handling and denial tests (after 139)
+- [x] `scripts/verify --quick` (PR 1)
 
 ### Changed after approval
+
+- 2027-01-01, approved by the product owner for PR 1: the profile menu shows only Switch Organization and Sign out until those pages exist; the bell has no "View all notifications" link until a notifications page exists; refused users get a full-page "no access" card instead of the Action Queue drawer state; the drawer width is 448px to match the Volunteers drawer; A3's "404" is the API response, and the UI redirects a club A admin opening a club B link to "no access" without fetching club B.
 
 ### Deferred

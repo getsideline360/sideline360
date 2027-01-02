@@ -9,7 +9,7 @@ export function AdminPageHead({
 }: {
   kicker: string;
   title: string;
-  sub: string;
+  sub?: string;
   actions?: ReactNode;
 }) {
   return (
@@ -17,7 +17,7 @@ export function AdminPageHead({
       <div>
         <div className="k">{kicker}</div>
         <h1>{title}</h1>
-        <div className="acc">{sub}</div>
+        {sub ? <div className="acc">{sub}</div> : null}
       </div>
       {actions ? <div className="cta">{actions}</div> : null}
     </div>
