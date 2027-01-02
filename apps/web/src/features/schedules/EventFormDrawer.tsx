@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Drawer } from "@/ui/Drawer";
 import { useToast } from "@/ui/Toast";
 import { addEvents, changeEvent, fetchEventForm, previewPractices } from "./api";
+import { useScheduleDrawerChrome } from "./drawerChrome";
 import {
   failureMessage,
   fieldError,
@@ -50,6 +51,7 @@ export function EventFormDrawer({
 }) {
   const toast = useToast();
   const queryClient = useQueryClient();
+  useScheduleDrawerChrome(open);
   const teams = useMemo(
     () => (schedule ? teamsForDivision(schedule, null).filter((team) => !team.archived) : []),
     [schedule],
@@ -113,7 +115,10 @@ export function EventFormDrawer({
   }, [open, mode, detail, schedule?.today, seasonStart, firstTeamId, teams, preferredTeamId]);
 
   const divisionTeams = useMemo(
-    () => (schedule ? teamsForDivision(schedule, divisionId || null) : []),
+    () =>
+      schedule
+        ? teamsForDivision(schedule, divisionId || null).filter((team) => !team.archived)
+        : [],
     [schedule, divisionId],
   );
 
@@ -210,295 +215,313 @@ export function EventFormDrawer({
   const canAddPractice = form.data?.can.addPractice ?? true;
 
   return (
-    <Drawer
-      open={open}
-      kicker={mode === "add" ? "Schedules · New event" : "Schedule · Event details"}
-      title={title}
-      sub={mode === "add" ? "Create a game or practice" : detail ? detail.team.name : undefined}
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn-blue"
-            disabled={save.isPending || !teamId}
-            onClick={() => save.mutate()}
-          >
-            Save
-          </button>
-        </>
-      }
-    >
-      <form
-        className="schedform"
-        onSubmit={(event) => {
-          event.preventDefault();
-          save.mutate();
-        }}
-      >
-        {mode === "add" ? (
+    <>
+      {/* TODO after 211 PR 2: className="regdrawer" */}
+      <Drawer
+        open={open}
+        kicker={mode === "add" ? "Schedules · New event" : "Schedule · Event details"}
+        title={title}
+        sub={mode === "add" ? "Create a game or practice" : detail ? detail.team.name : undefined}
+        onClose={onClose}
+        footer={
           <>
-            <div>
-              <div className="lbl">Event Type</div>
-              <div className="schedkinds">
-                <button
-                  type="button"
-                  className={kind === "game" ? "on" : ""}
-                  disabled={!canAddGame}
-                  onClick={() => {
-                    setKind("game");
-                    setRepeat(false);
-                  }}
-                >
-                  Game
-                </button>
-                <button
-                  type="button"
-                  className={kind === "practice" ? "on" : ""}
-                  disabled={!canAddPractice}
-                  onClick={() => setKind("practice")}
-                >
-                  Practice
-                </button>
-              </div>
-            </div>
-            <div>
-              <div className="lbl">Apply To</div>
-              <div className="schedapply">
-                <span className="on">A Team</span>
-              </div>
-            </div>
-            <div className="row2">
-              <label>
-                Team
-                <select
-                  className="input"
-                  value={teamId}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setTeamId(next);
-                    const team = teams.find((item) => item.id === next);
-                    if (team) setDivisionId(team.divisionId);
-                  }}
-                >
-                  {divisionTeams.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Division
-                <select
-                  className="input"
-                  value={divisionId}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setDivisionId(next);
-                    const first = schedule ? teamsForDivision(schedule, next)[0] : undefined;
-                    setTeamId(first?.id ?? "");
-                  }}
-                >
-                  {(schedule?.divisions ?? []).map((division) => (
-                    <option key={division.id} value={division.id}>
-                      {division.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <button type="button" className="btn btn-ghost" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-blue"
+              disabled={save.isPending || !teamId}
+              onClick={() => save.mutate()}
+            >
+              Save
+            </button>
           </>
-        ) : null}
-
-        <div className="row2">
-          <label>
-            Date
-            <input
-              className="input"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
-            {fieldError(fields, "date") ? (
-              <span className="err">{fieldError(fields, "date")}</span>
-            ) : null}
-          </label>
-          <label>
-            Start Time
-            <input
-              className="input"
-              type="time"
-              value={startTime}
-              onChange={(event) => setStartTime(event.target.value)}
-            />
-          </label>
-        </div>
-
-        <div className="row2">
-          <label>
-            Coach Assigned Arrival Time
-            <input
-              className="input"
-              type="time"
-              value={arriveTime}
-              onChange={(event) => setArriveTime(event.target.value)}
-            />
-          </label>
-          {mode !== "reschedule" ? (
-            <label>
-              Location / Field
-              <input
-                className="input"
-                list="sched-locations"
-                value={location}
-                maxLength={120}
-                onChange={(event) => setLocation(event.target.value)}
-              />
-              <datalist id="sched-locations">
-                {(form.data?.locations ?? []).map((item) => (
-                  <option key={item} value={item} />
-                ))}
-              </datalist>
-              {fieldError(fields, "location") ? (
-                <span className="err">{fieldError(fields, "location")}</span>
-              ) : null}
-            </label>
-          ) : (
-            <label>
-              End Time
-              <input
-                className="input"
-                type="time"
-                value={endTime}
-                onChange={(event) => setEndTime(event.target.value)}
-              />
-              {fieldError(fields, "endTime") ? (
-                <span className="err">{fieldError(fields, "endTime")}</span>
-              ) : null}
-            </label>
-          )}
-        </div>
-
-        {mode !== "reschedule" ? (
-          <>
-            <label>
-              End Time
-              <input
-                className="input"
-                type="time"
-                value={endTime}
-                onChange={(event) => setEndTime(event.target.value)}
-              />
-              {fieldError(fields, "endTime") ? (
-                <span className="err">{fieldError(fields, "endTime")}</span>
-              ) : null}
-            </label>
-            {kind === "game" ? (
+        }
+      >
+        <form
+          className="schedform"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate();
+          }}
+        >
+          {mode === "add" ? (
+            <>
+              <div>
+                <div className="lbl">Event Type</div>
+                <div className="schedkinds">
+                  <button
+                    type="button"
+                    className={kind === "game" ? "on" : ""}
+                    disabled={!canAddGame}
+                    onClick={() => {
+                      setKind("game");
+                      setRepeat(false);
+                    }}
+                  >
+                    <i className="dot game" />
+                    Game
+                  </button>
+                  <button
+                    type="button"
+                    className={kind === "practice" ? "on" : ""}
+                    disabled={!canAddPractice}
+                    onClick={() => setKind("practice")}
+                  >
+                    <i className="dot practice" />
+                    Practice
+                  </button>
+                </div>
+              </div>
+              <div>
+                <div className="lbl">Apply To</div>
+                <div className="schedapply">
+                  <button type="button" className="on" aria-pressed="true">
+                    <span className="schedapplytitle">
+                      <i className="radio" /> A Team
+                    </span>
+                    <span className="schedapplysub">One team’s schedule</span>
+                  </button>
+                </div>
+              </div>
               <div className="row2">
                 <label>
-                  Home / Away
+                  Team
                   <select
                     className="input"
-                    value={homeAway}
-                    onChange={(event) => setHomeAway(event.target.value as HomeAway)}
+                    value={teamId}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setTeamId(next);
+                      const team = teams.find((item) => item.id === next);
+                      if (team) setDivisionId(team.divisionId);
+                    }}
                   >
-                    <option value="home">Home</option>
-                    <option value="away">Away</option>
+                    {divisionTeams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label>
-                  Opponent
-                  <input
+                  Division
+                  <select
                     className="input"
-                    value={opponent}
-                    maxLength={60}
-                    onChange={(event) => setOpponent(event.target.value)}
-                  />
-                  {fieldError(fields, "opponent") ? (
-                    <span className="err">{fieldError(fields, "opponent")}</span>
-                  ) : null}
+                    value={divisionId}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setDivisionId(next);
+                      const first = schedule
+                        ? teamsForDivision(schedule, next).find((team) => !team.archived)
+                        : undefined;
+                      setTeamId(first?.id ?? "");
+                    }}
+                  >
+                    {(schedule?.divisions ?? []).map((division) => (
+                      <option key={division.id} value={division.id}>
+                        {division.name}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
-            ) : null}
+            </>
+          ) : null}
+
+          <div className="row2">
             <label>
-              Notes
-              <textarea
+              Date
+              <input
                 className="input"
-                rows={3}
-                value={notes}
-                maxLength={500}
-                onChange={(event) => setNotes(event.target.value)}
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+              {fieldError(fields, "date") ? (
+                <span className="err">{fieldError(fields, "date")}</span>
+              ) : null}
+            </label>
+            <label>
+              Start Time
+              <input
+                className="input"
+                type="time"
+                value={startTime}
+                onChange={(event) => setStartTime(event.target.value)}
               />
             </label>
-          </>
-        ) : null}
-
-        {mode === "add" && kind === "practice" ? (
-          <div>
-            <label>
-              <span>
-                <input
-                  type="checkbox"
-                  checked={repeat}
-                  onChange={(event) => setRepeat(event.target.checked)}
-                />{" "}
-                Repeat Weekly
-              </span>
-            </label>
-            {repeat ? (
-              <>
-                <label>
-                  Until
-                  <input
-                    className="input"
-                    type="date"
-                    value={untilDate}
-                    onChange={(event) => setUntilDate(event.target.value)}
-                  />
-                </label>
-                <div className="scheddays">
-                  {DAYS.map((day) => (
-                    <button
-                      key={day.id}
-                      type="button"
-                      className={weekdays.includes(day.id) ? "on" : ""}
-                      onClick={() =>
-                        setWeekdays((current) =>
-                          current.includes(day.id)
-                            ? current.filter((item) => item !== day.id)
-                            : [...current, day.id],
-                        )
-                      }
-                    >
-                      {day.label}
-                    </button>
-                  ))}
-                </div>
-                {preview.data ? (
-                  <p>
-                    {previewSentence(
-                      preview.data.issue,
-                      preview.data.count,
-                      preview.data.firstDate,
-                      preview.data.lastDate,
-                    )}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
           </div>
-        ) : null}
 
-        {formError ? (
-          <p className="err" role="alert">
-            {formError}
-          </p>
-        ) : null}
-      </form>
-    </Drawer>
+          <div className="row2">
+            <label>
+              Coach Assigned Arrival Time
+              <input
+                className="input"
+                type="time"
+                value={arriveTime}
+                onChange={(event) => setArriveTime(event.target.value)}
+              />
+            </label>
+            {mode !== "reschedule" ? (
+              <label>
+                Location / Field
+                <input
+                  className="input"
+                  list="sched-locations"
+                  value={location}
+                  maxLength={120}
+                  onChange={(event) => setLocation(event.target.value)}
+                />
+                <datalist id="sched-locations">
+                  {(form.data?.locations ?? []).map((item) => (
+                    <option key={item} value={item} />
+                  ))}
+                </datalist>
+                {fieldError(fields, "location") ? (
+                  <span className="err">{fieldError(fields, "location")}</span>
+                ) : null}
+              </label>
+            ) : (
+              <label>
+                End Time
+                <input
+                  className="input"
+                  type="time"
+                  value={endTime}
+                  onChange={(event) => setEndTime(event.target.value)}
+                />
+                {fieldError(fields, "endTime") ? (
+                  <span className="err">{fieldError(fields, "endTime")}</span>
+                ) : null}
+              </label>
+            )}
+          </div>
+
+          {mode !== "reschedule" ? (
+            <>
+              <label>
+                End Time
+                <input
+                  className="input"
+                  type="time"
+                  value={endTime}
+                  onChange={(event) => setEndTime(event.target.value)}
+                />
+                {fieldError(fields, "endTime") ? (
+                  <span className="err">{fieldError(fields, "endTime")}</span>
+                ) : null}
+              </label>
+              {kind === "game" ? (
+                <div className="row2">
+                  <label>
+                    Home / Away
+                    <select
+                      className="input"
+                      value={homeAway}
+                      onChange={(event) => setHomeAway(event.target.value as HomeAway)}
+                    >
+                      <option value="home">Home</option>
+                      <option value="away">Away</option>
+                    </select>
+                  </label>
+                  <label>
+                    Opponent
+                    <input
+                      className="input"
+                      value={opponent}
+                      maxLength={60}
+                      onChange={(event) => setOpponent(event.target.value)}
+                    />
+                    {fieldError(fields, "opponent") ? (
+                      <span className="err">{fieldError(fields, "opponent")}</span>
+                    ) : null}
+                  </label>
+                </div>
+              ) : null}
+              <label>
+                Notes
+                <textarea
+                  className="input"
+                  rows={3}
+                  value={notes}
+                  maxLength={500}
+                  onChange={(event) => setNotes(event.target.value)}
+                />
+              </label>
+            </>
+          ) : null}
+
+          {mode === "add" && kind === "practice" ? (
+            <div>
+              <div className="schedrepeat">
+                <div>
+                  <div className="schedrepeattitle">Repeat Weekly</div>
+                  <p>For weekly practices · repeats on the same day each week</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={repeat}
+                  aria-label="Repeat Weekly"
+                  className={repeat ? "schedswitch on" : "schedswitch"}
+                  onClick={() => setRepeat((current) => !current)}
+                >
+                  <span className="schedknob" />
+                </button>
+              </div>
+              {repeat ? (
+                <>
+                  <label>
+                    Until
+                    <input
+                      className="input"
+                      type="date"
+                      value={untilDate}
+                      onChange={(event) => setUntilDate(event.target.value)}
+                    />
+                  </label>
+                  <div className="scheddays">
+                    {DAYS.map((day) => (
+                      <button
+                        key={day.id}
+                        type="button"
+                        className={weekdays.includes(day.id) ? "on" : ""}
+                        onClick={() =>
+                          setWeekdays((current) =>
+                            current.includes(day.id)
+                              ? current.filter((item) => item !== day.id)
+                              : [...current, day.id],
+                          )
+                        }
+                      >
+                        {day.label}
+                      </button>
+                    ))}
+                  </div>
+                  {preview.data ? (
+                    <p>
+                      {previewSentence(
+                        preview.data.issue,
+                        preview.data.count,
+                        preview.data.firstDate,
+                        preview.data.lastDate,
+                      )}
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {formError ? (
+            <p className="err" role="alert">
+              {formError}
+            </p>
+          ) : null}
+        </form>
+      </Drawer>
+    </>
   );
 }

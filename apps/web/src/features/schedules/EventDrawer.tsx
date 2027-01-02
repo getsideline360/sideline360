@@ -9,8 +9,10 @@ import { Drawer } from "@/ui/Drawer";
 import { Modal } from "@/ui/Modal";
 import { useToast } from "@/ui/Toast";
 import { cancelEvent, deleteEvent, fetchEventAnswers, fetchEventDetail } from "./api";
+import { useScheduleDrawerChrome } from "./drawerChrome";
 import {
   cancelReasonLabel,
+  changedWasLabel,
   durationLine,
   eventDrawerTitle,
   eventKicker,
@@ -42,6 +44,7 @@ export function EventDrawer({
 }) {
   const toast = useToast();
   const queryClient = useQueryClient();
+  useScheduleDrawerChrome(open);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reason, setReason] = useState<CancelReason>("weather");
@@ -102,6 +105,7 @@ export function EventDrawer({
 
   return (
     <>
+      {/* TODO after 211 PR 2: className="regdrawer" */}
       <Drawer
         open={open}
         kicker={
@@ -137,39 +141,45 @@ export function EventDrawer({
         ) : null}
         {data ? (
           <>
-            <div className="schedactions">
-              {data.can.edit ? (
-                <button type="button" className="btn btn-ghost" onClick={() => onEdit(data)}>
-                  Edit
-                </button>
-              ) : null}
-              {data.can.edit ? (
-                <button type="button" className="btn btn-ghost" onClick={() => onReschedule(data)}>
-                  Reschedule
-                </button>
-              ) : null}
+            <div className="schedeventactions">
+              <div className="schedactions">
+                {data.can.edit ? (
+                  <button type="button" className="btn btn-ghost" onClick={() => onEdit(data)}>
+                    Edit
+                  </button>
+                ) : null}
+                {data.can.edit ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => onReschedule(data)}
+                  >
+                    Reschedule
+                  </button>
+                ) : null}
+                {data.can.delete ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      setActionError(null);
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    Delete
+                  </button>
+                ) : null}
+              </div>
               {data.can.cancel ? (
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  className="btn schedcancel"
                   onClick={() => {
                     setActionError(null);
                     setCancelOpen(true);
                   }}
                 >
                   Cancel Event
-                </button>
-              ) : null}
-              {data.can.delete ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => {
-                    setActionError(null);
-                    setDeleteOpen(true);
-                  }}
-                >
-                  Delete
                 </button>
               ) : null}
             </div>
@@ -302,7 +312,9 @@ function EventDetails({
               : ""}
           </span>
         ) : null}
-        {event.changed ? <span className="schedchip changed">Changed</span> : null}
+        {event.changed ? (
+          <span className="schedchip changed">{changedWasLabel(event.changed.was)}</span>
+        ) : null}
       </div>
       <section className="schedcard">
         <h3>Schedule & timing</h3>

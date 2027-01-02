@@ -60,7 +60,7 @@ describe("schedule view mapping", () => {
     expect(
       rowDetail(row({ id: "b", kind: "game", date: "2027-09-05", startTime: "10:00" })),
     ).toMatch(/Kickoff/);
-    expect(arriveChip("17:30")).toMatch(/Arrive/);
+    expect(arriveChip("17:30")).toMatch(/Arrival Time Set/);
     expect(arriveChip(null)).toBeNull();
   });
 
@@ -76,8 +76,15 @@ describe("schedule view mapping", () => {
       ),
     ).toMatch(/Cancelled/);
     expect(
-      changedChip(row({ id: "d", kind: "practice", date: "2027-09-03", changed: { was: {} } })),
-    ).toBe("Changed");
+      changedChip(
+        row({
+          id: "d",
+          kind: "practice",
+          date: "2027-09-03",
+          changed: { was: { startTime: "18:00" } },
+        }),
+      ),
+    ).toMatch(/start time/);
   });
 
   it("groups rows by date and marks dates before the season start", () => {

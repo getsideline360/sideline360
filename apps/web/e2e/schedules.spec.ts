@@ -1,29 +1,54 @@
+/**
+ * Schedules portal e2e.
+ *
+ * Cleanup uses recorded event IDs only. Before any delete, the full localhost
+ * guard checks API_BASE, MAILPIT, dbUrl, apiUrl and mailpitUrl. Deletes go
+ * through the harness guarded connection, in FK order, with triggers on.
+ * There are no pattern deletes.
+ *
+ * If a created event cannot be deleted, its ID is written to
+ * /tmp/sched216-e2e-pin.json. The next run retries that ID. If the row is
+ * still there, the happy path reuses it instead of adding another event.
+ */
 import { expect, type Page, test } from "@playwright/test";
+import {
+  API_BASE,
+  assertLocal,
+  clearPin,
+  deleteRecordedEvents,
+  E2E_PIN,
+  type E2ePin,
+  localStack,
+  MAILPIT,
+  openHarness,
+  readPin,
+  writePin,
+} from "./schedules-fixture";
 
 const ADMIN_EMAIL = process.env.PORTAL_E2E_ADMIN_EMAIL ?? "dana.whitfield@example.com";
 const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "ray.dawson@example.com";
 const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "carla.mendez@example.com";
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
-const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
-
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url.replace(/^postgres(ql)?:/, "http:")).hostname;
-  } catch {
-    return null;
-  }
-}
-
-function isLoopback(url: string): boolean {
-  const host = hostOf(url);
-  return host === "127.0.0.1" || host === "localhost";
-}
 
 async function requireStack() {
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-  const dbUrl =
-    process.env.PORTAL_E2E_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
-  if (![API_BASE, MAILPIT, supabase, dbUrl].every(isLoopback)) {
+  let stack: ReturnType<typeof localStack>;
+  try {
+    stack = localStack();
+    assertLocal(stack);
+  } catch {
+    test.skip(true, "schedules e2e runs only on localhost");
+    return;
+  }
+  if (
+    ![API_BASE, MAILPIT, supabase, stack.dbUrl, stack.apiUrl, stack.mailpitUrl].every((url) => {
+      try {
+        const host = new URL(url.replace(/^postgres(ql)?:/, "http:")).hostname;
+        return host === "127.0.0.1" || host === "localhost";
+      } catch {
+        return false;
+      }
+    })
+  ) {
     test.skip(true, "schedules e2e runs only on localhost");
   }
   try {
@@ -107,97 +132,120 @@ async function accessToken(page: Page): Promise<string> {
   return token;
 }
 
+async function remainingEvents(eventIds: string[]): Promise<string[]> {
+  if (eventIds.length === 0) return [];
+  const stack = localStack();
+  assertLocal(stack);
+  const harness = openHarness(stack);
+  try {
+    const rows = await harness.sql<{ id: string }>(
+      "select id from app.team_event where id = any($1::uuid[])",
+      [eventIds],
+    );
+    return rows.map((row) => row.id);
+  } finally {
+    await harness.close();
+  }
+}
+
+async function cleanupRecordedEvents(eventIds: string[]): Promise<string[]> {
+  const stack = localStack();
+  assertLocal(stack);
+  const harness = openHarness(stack);
+  try {
+    await deleteRecordedEvents(harness, eventIds);
+  } catch {
+    // Leave the IDs pinned if a recorded row cannot be deleted.
+  } finally {
+    await harness.close();
+  }
+  return remainingEvents(eventIds);
+}
+
 test.beforeEach(async () => {
   await requireStack();
 });
 
 test("an Org Admin can filter, add, edit, and cancel a practice", async ({ page }) => {
   test.setTimeout(120_000);
-  await signIn(page, ADMIN_EMAIL);
-  await page.getByRole("link", { name: "Schedules & Venues" }).click();
-  await expect(page.getByRole("heading", { name: /schedules/i })).toBeVisible();
-  await expect(
-    page
-      .locator(".schedrow")
-      .first()
-      .or(page.getByRole("heading", { name: /nothing on the schedule|no events match/i })),
-  ).toBeVisible();
-
-  while (
-    (await page.locator(".schedrow").filter({ hasText: "Oakridge Practice Field" }).count()) > 0
-  ) {
-    await page.locator(".schedrow").filter({ hasText: "Oakridge Practice Field" }).first().click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: /^delete$/i })
-      .click();
-    await page
-      .getByRole("dialog", { name: /delete this event/i })
-      .getByRole("button", { name: /^delete$/i })
-      .click();
-    await expect(page.getByText(/event deleted/i)).toBeVisible();
-    await page.getByRole("button", { name: "Dismiss" }).click();
+  const recorded: string[] = [];
+  const pin = readPin<E2ePin>(E2E_PIN);
+  const leftover = pin?.eventIds ?? [];
+  let location = `Oakridge Practice Field ${Date.now().toString(36)}`;
+  if (leftover.length > 0) {
+    const stillThere = await cleanupRecordedEvents(leftover);
+    if (stillThere.length > 0) {
+      writePin(E2E_PIN, { eventIds: stillThere, location: pin?.location });
+      recorded.push(...stillThere);
+      if (pin?.location) location = pin.location;
+    } else {
+      clearPin(E2E_PIN);
+    }
   }
 
-  const team = page.getByLabel("Team");
-  await expect(team.locator("option").nth(1)).toBeAttached();
-  const value = await team.locator("option").nth(1).getAttribute("value");
-  if (value) await team.selectOption(value);
-  await expect(team).toHaveValue(value ?? "");
+  try {
+    await signIn(page, ADMIN_EMAIL);
+    await page.getByRole("link", { name: "Schedules & Venues" }).click();
+    await expect(page.getByRole("heading", { name: /schedules/i })).toBeVisible();
+    await expect(
+      page
+        .locator(".schedrow")
+        .first()
+        .or(page.getByRole("heading", { name: /nothing on the schedule|no events match/i })),
+    ).toBeVisible();
 
-  await page.getByRole("button", { name: /add event/i }).click();
-  const addDrawer = page.getByRole("dialog", { name: /add event/i });
-  await expect(addDrawer).toBeVisible();
-  await addDrawer.getByRole("button", { name: "Practice", exact: true }).click();
-  const location = addDrawer.getByLabel(/location/i);
-  await location.fill("Oakridge Practice Field");
-  await addDrawer.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/event saved/i)).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss" }).click();
+    const team = page.getByLabel("Team");
+    await expect(team.locator("option").nth(1)).toBeAttached();
+    const value = await team.locator("option").nth(1).getAttribute("value");
+    if (value) await team.selectOption(value);
+    await expect(team).toHaveValue(value ?? "");
 
-  await page.locator(".schedrow").filter({ hasText: "Oakridge Practice Field" }).first().click();
-  const eventDrawer = page.getByRole("dialog").filter({ hasText: /practice/i });
-  await expect(eventDrawer).toBeVisible();
-  await eventDrawer.getByRole("button", { name: /^edit$/i }).click();
-  const editDrawer = page.getByRole("dialog", { name: /edit event/i });
-  await editDrawer.getByLabel(/start time/i).fill("18:15");
-  await editDrawer.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/schedule saved/i)).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+    if (recorded.length === 0) {
+      await page.getByRole("button", { name: /add event/i }).click();
+      const addDrawer = page.getByRole("dialog", { name: /add event/i });
+      await expect(addDrawer).toBeVisible();
+      await addDrawer.getByRole("button", { name: "Practice", exact: true }).click();
+      const locationField = addDrawer.getByLabel(/location/i);
+      await locationField.fill(location);
+      const created = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().includes("/events") &&
+          !response.url().includes("/preview"),
+      );
+      await addDrawer.getByRole("button", { name: "Save" }).click();
+      const body = (await (await created).json()) as { eventIds?: string[] };
+      recorded.push(...(body.eventIds ?? []));
+      writePin(E2E_PIN, { eventIds: recorded, location });
+      await expect(page.getByText(/event saved/i)).toBeVisible();
+      await page.getByRole("button", { name: "Dismiss" }).click();
+    }
 
-  await page.locator(".schedrow").filter({ hasText: "Oakridge Practice Field" }).first().click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: /cancel event/i })
-    .click();
-  await page
-    .getByRole("dialog", { name: /cancel this event/i })
-    .getByRole("button", { name: /^cancel event$/i })
-    .click();
-  await expect(page.getByText(/event cancelled/i)).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(
-    page.locator(".schedrow").filter({ hasText: "Oakridge Practice Field" }).first(),
-  ).toBeVisible();
+    await page.locator(".schedrow").filter({ hasText: location }).first().click();
+    const eventDrawer = page.getByRole("dialog").filter({ hasText: /practice/i });
+    await expect(eventDrawer).toBeVisible();
+    await eventDrawer.getByRole("button", { name: /^edit$/i }).click();
+    const editDrawer = page.getByRole("dialog", { name: /edit event/i });
+    await editDrawer.getByLabel(/start time/i).fill("18:15");
+    await editDrawer.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText(/schedule saved/i)).toBeVisible();
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.getByRole("dialog").filter({ hasText: /practice/i })).toBeVisible();
 
-  await page.locator(".schedrow").filter({ hasText: "Oakridge Practice Field" }).first().click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: /^delete$/i })
-    .click();
-  await page
-    .getByRole("dialog", { name: /delete this event/i })
-    .getByRole("button", { name: /^delete$/i })
-    .click();
-  await expect(page.getByText(/event deleted/i)).toBeVisible();
-  await page.getByRole("button", { name: "Dismiss" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /cancel event/i })
+      .click();
+    await page
+      .getByRole("dialog", { name: /cancel this event/i })
+      .getByRole("button", { name: /^cancel event$/i })
+      .click();
+    await expect(page.getByText(/event cancelled/i)).toBeVisible();
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator(".schedrow").filter({ hasText: location }).first()).toBeVisible();
 
-  while (
-    (await page.locator(".schedrow").filter({ hasText: "Oakridge Practice Field" }).count()) > 0
-  ) {
-    await page.locator(".schedrow").filter({ hasText: "Oakridge Practice Field" }).first().click();
+    await page.locator(".schedrow").filter({ hasText: location }).first().click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: /^delete$/i })
@@ -208,6 +256,12 @@ test("an Org Admin can filter, add, edit, and cancel a practice", async ({ page 
       .click();
     await expect(page.getByText(/event deleted/i)).toBeVisible();
     await page.getByRole("button", { name: "Dismiss" }).click();
+  } finally {
+    if (recorded.length > 0) {
+      const stillThere = await cleanupRecordedEvents(recorded);
+      if (stillThere.length > 0) writePin(E2E_PIN, { eventIds: stillThere, location });
+      else clearPin(E2E_PIN);
+    }
   }
 });
 

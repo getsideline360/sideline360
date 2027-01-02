@@ -108,88 +108,105 @@ export function SchedulesPage({ portal }: { portal: PortalChrome }) {
 
       <div className="schedtoolbar">
         <div className="schedtabs" role="tablist" aria-label="Event type">
-          <Tab current={kind} id="all" label={`All Events ${counts.all}`} onPick={setKind} />
-          <Tab current={kind} id="game" label={`Games ${counts.games}`} onPick={setKind} />
+          <Tab
+            current={kind}
+            id="all"
+            icon="calendar"
+            label="All Events"
+            count={counts.all}
+            onPick={setKind}
+          />
+          <Tab
+            current={kind}
+            id="game"
+            icon="trophy"
+            label="Games"
+            count={counts.games}
+            onPick={setKind}
+          />
           <Tab
             current={kind}
             id="practice"
-            label={`Practices ${counts.practices}`}
+            icon="whistle"
+            label="Practices"
+            count={counts.practices}
             onPick={setKind}
           />
         </div>
-        <div className="schedfilters">
-          <label className="schedfilter">
-            <span>Division:</span>
-            <select
-              aria-label="Division"
-              value={divisionId}
-              onChange={(event) => {
-                setDivisionId(event.target.value);
-                setTeamId("");
-                setCursor(undefined);
-                setPages([]);
-              }}
-            >
-              <option value="">All</option>
-              {(schedule?.divisions ?? []).map((division) => (
-                <option key={division.id} value={division.id}>
-                  {division.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="schedfilter">
-            <span>Team:</span>
-            <select
-              aria-label="Team"
-              value={teamId}
-              onChange={(event) => {
-                setTeamId(event.target.value);
-                setCursor(undefined);
-                setPages([]);
-              }}
-            >
-              <option value="">All</option>
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="schedfilter">
-            <span>Dates:</span>
-            <select
-              aria-label="Dates"
-              value={dates}
-              onChange={(event) => {
-                setDates(event.target.value as DatesFilter);
-                setCursor(undefined);
-                setPages([]);
-              }}
-            >
-              <option value="season">Full Season</option>
-              <option value="past">Show past</option>
-            </select>
-          </label>
+        <div className="schedfilterrow">
+          <div className="schedfilters">
+            <label className="schedfilter">
+              <span>Division:</span>
+              <select
+                aria-label="Division"
+                value={divisionId}
+                onChange={(event) => {
+                  setDivisionId(event.target.value);
+                  setTeamId("");
+                  setCursor(undefined);
+                  setPages([]);
+                }}
+              >
+                <option value="">All Divisions</option>
+                {(schedule?.divisions ?? []).map((division) => (
+                  <option key={division.id} value={division.id}>
+                    {division.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="schedfilter">
+              <span>Team:</span>
+              <select
+                aria-label="Team"
+                value={teamId}
+                onChange={(event) => {
+                  setTeamId(event.target.value);
+                  setCursor(undefined);
+                  setPages([]);
+                }}
+              >
+                <option value="">All Teams</option>
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="schedfilter">
+              <span>Dates:</span>
+              <select
+                aria-label="Dates"
+                value={dates}
+                onChange={(event) => {
+                  setDates(event.target.value as DatesFilter);
+                  setCursor(undefined);
+                  setPages([]);
+                }}
+              >
+                <option value="season">Full Season</option>
+                <option value="past">Show past</option>
+              </select>
+            </label>
+          </div>
+          <fieldset className="schedlegend">
+            <legend className="sr-only">Legend</legend>
+            <span className="home">
+              <i /> Home Game
+            </span>
+            <span className="away">
+              <i /> Away Game
+            </span>
+            <span className="practice">
+              <i /> Practice
+            </span>
+            <span className="league">
+              <i /> League Date
+            </span>
+          </fieldset>
         </div>
       </div>
-
-      <fieldset className="schedlegend">
-        <legend className="sr-only">Legend</legend>
-        <span className="home">
-          <i /> Home Game
-        </span>
-        <span className="away">
-          <i /> Away Game
-        </span>
-        <span className="practice">
-          <i /> Practice
-        </span>
-        <span className="league">
-          <i /> League Date
-        </span>
-      </fieldset>
 
       {schedule ? <p className="schedcounts">{countsLine(schedule)}</p> : null}
 
@@ -341,9 +358,10 @@ export function SchedulesPage({ portal }: { portal: PortalChrome }) {
         preferredTeamId={teamId || null}
         detail={formDetail}
         onClose={() => {
+          const keepEvent = form === "edit" || form === "reschedule";
           setForm(null);
           setFormDetail(null);
-          setSelected(null);
+          if (!keepEvent) setSelected(null);
           setCursor(undefined);
           setPages([]);
         }}
@@ -380,12 +398,16 @@ function Header({
 function Tab({
   current,
   id,
+  icon,
   label,
+  count,
   onPick,
 }: {
   current: KindFilter;
   id: KindFilter;
+  icon: string;
   label: string;
+  count: number;
   onPick: (value: KindFilter) => void;
 }) {
   return (
@@ -396,7 +418,9 @@ function Tab({
       className={current === id ? "on" : ""}
       onClick={() => onPick(id)}
     >
+      <Icon name={icon} size={14} />
       {label}
+      <span className="schedcount">{count} loaded</span>
     </button>
   );
 }

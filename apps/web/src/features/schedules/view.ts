@@ -57,7 +57,7 @@ export function rowDetail(row: SeasonScheduleRow): string {
 }
 
 export function arriveChip(arriveTime: string | null): string | null {
-  return arriveTime ? `Arrive ${timeLabel(arriveTime)}` : null;
+  return arriveTime ? `✓ Arrival Time Set · ${timeLabel(arriveTime)}` : null;
 }
 
 export function cancelledChip(row: SeasonScheduleRow): string | null {
@@ -65,8 +65,21 @@ export function cancelledChip(row: SeasonScheduleRow): string | null {
   return `Cancelled · ${reasonLabel(row.cancelled.reason, row.cancelled.reasonText)}`;
 }
 
+const CHANGED_LABELS: Record<string, string> = {
+  date: "date",
+  startTime: "start time",
+  endTime: "end time",
+  arriveTime: "arrival",
+  location: "location",
+};
+
+export function changedWasLabel(was: object): string {
+  const fields = Object.keys(was).map((field) => CHANGED_LABELS[field] ?? field);
+  return fields.length > 0 ? `Changed · ${fields.join(", ")}` : "Changed";
+}
+
 export function changedChip(row: SeasonScheduleRow): string | null {
-  return row.changed ? "Changed" : null;
+  return row.changed ? changedWasLabel(row.changed.was) : null;
 }
 
 export function filterByKind(
