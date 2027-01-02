@@ -19,7 +19,6 @@ type MarkMethod = "cash" | "cheque";
 export function PaymentDrawer({
   open,
   orgId,
-  orgAdmin,
   payment,
   loading,
   errorKind,
@@ -34,7 +33,6 @@ export function PaymentDrawer({
 }: {
   open: boolean;
   orgId: string;
-  orgAdmin: boolean;
   payment: RegistrationPayment | undefined;
   loading: boolean;
   errorKind: "denied" | "missing" | "error" | null;
@@ -51,8 +49,8 @@ export function PaymentDrawer({
   const status = payment ? paymentStatusLabel(payment.status) : "";
   const ended = payment ? registrationNote(payment.registrationStatus) : null;
   const facts = payment ? latestPaymentFacts(payment) : null;
-  const showMark = Boolean(orgAdmin && payment?.can.markPaid);
-  const showUndo = Boolean(orgAdmin && payment?.can.undoMark);
+  const showMark = Boolean(payment?.can.markPaid);
+  const showUndo = Boolean(payment?.can.undoMark);
   const [confirm, setConfirm] = useState<"mark" | "undo" | null>(null);
   const [method, setMethod] = useState<MarkMethod | null>(null);
   const [note, setNote] = useState("");

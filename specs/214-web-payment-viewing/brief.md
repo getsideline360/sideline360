@@ -121,3 +121,9 @@ Card refunds (counsel), Stripe connection on web, payouts, payout settings, repo
 - [x] Brief written 2027-01-01.
 - [ ] Implementation
   - [x] PR 1: payments list, detail and manual marks
+
+### Changed after approval
+
+### Deferred
+
+- Items marked later above; tracked in the web portal planning table.

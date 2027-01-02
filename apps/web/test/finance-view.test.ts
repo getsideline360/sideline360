@@ -4,6 +4,8 @@ import { ApiError, NetworkError } from "@sm/api-client";
 import type { PaymentRow, SeasonPayments } from "@sm/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  ALREADY_MARKED_COPY,
+  actionErrorCopy,
   displayCents,
   failureCopy,
   filterRows,
@@ -117,6 +119,13 @@ describe("finance error mapping", () => {
     expect(failureCopy("denied").title).not.toMatch(/not found/i);
     expect(failureCopy("missing").title).toMatch(/not found/i);
     expect(failureCopy("network").title).toMatch(/finances/i);
+  });
+
+  it("shows plain copy when a mark is already paid", () => {
+    expect(actionErrorCopy(new ApiError(409, "fee_already_paid"), "mark")).toBe(
+      ALREADY_MARKED_COPY,
+    );
+    expect(actionErrorCopy(new ApiError(409, "fee_already_paid"), "mark")).not.toMatch(/API 409/);
   });
 });
 

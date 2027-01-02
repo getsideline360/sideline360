@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Icon } from "@/ui/icons";
 import { FinanceState, FinanceTableSkeleton } from "./FinanceStates";
 import {
@@ -15,6 +15,8 @@ import {
   actionErrorCopy,
   failureCopy,
   filterRows,
+  isAlreadyMarkedError,
+  isAlreadyUndoneError,
   mapFinanceFailure,
   pageCount,
   pageSlice,
@@ -36,12 +38,10 @@ export function FinancePage({
   orgId,
   seasonId,
   seasonName,
-  orgAdmin,
 }: {
   orgId: string;
   seasonId: string | null;
   seasonName: string | null;
-  orgAdmin: boolean;
 }) {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
@@ -49,6 +49,7 @@ export function FinancePage({
   const [openId, setOpenId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const scope = `${orgId}:${seasonId ?? ""}`;
   const [seenScope, setSeenScope] = useState(scope);
   if (scope !== seenScope) {
@@ -88,29 +89,39 @@ export function FinancePage({
   }
 
   async function onMark(method: "cash" | "cheque", note: string | null) {
-    if (!seasonId || !openId || busy) return;
+    if (!seasonId || !openId || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setActionError(null);
     try {
       await markPayment(orgId, seasonId, openId, { method, note });
       await refreshAfterWrite();
     } catch (error) {
-      setActionError(actionErrorCopy(error));
+      if (isAlreadyMarkedError(error)) {
+        await refreshAfterWrite();
+      }
+      setActionError(actionErrorCopy(error, "mark"));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
 
   async function onUndo() {
-    if (!seasonId || !openId || busy) return;
+    if (!seasonId || !openId || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setActionError(null);
     try {
       await undoMarkPayment(orgId, seasonId, openId);
       await refreshAfterWrite();
     } catch (error) {
-      setActionError(actionErrorCopy(error));
+      if (isAlreadyUndoneError(error)) {
+        await refreshAfterWrite();
+      }
+      setActionError(actionErrorCopy(error, "undo"));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -272,6 +283,7 @@ export function FinancePage({
                 {visible.map((row) => (
                   <tr
                     key={row.registrationId}
+                    data-registration-id={row.registrationId}
                     tabIndex={0}
                     onClick={() => {
                       setActionError(null);
@@ -339,7 +351,6 @@ export function FinancePage({
       <PaymentDrawer
         open={openId !== null}
         orgId={orgId}
-        orgAdmin={orgAdmin}
         payment={detail.data}
         loading={Boolean(openId) && detail.isPending}
         errorKind={

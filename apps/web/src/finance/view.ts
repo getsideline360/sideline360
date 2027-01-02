@@ -236,8 +236,21 @@ export function mapFinanceFailure(
   return "error";
 }
 
-export function actionErrorCopy(error: unknown): string {
-  if (isApiError(error)) return `API ${error.status} ${error.code}`;
+export const ALREADY_MARKED_COPY = "This payment was already marked. Showing the latest.";
+export const ALREADY_UNDONE_COPY = "This mark was already undone. Showing the latest.";
+
+export function isAlreadyMarkedError(error: unknown): boolean {
+  return isApiError(error, "fee_already_paid") || isApiError(error, "fee_already_marked");
+}
+
+export function isAlreadyUndoneError(error: unknown): boolean {
+  return isApiError(error, "gone") || (isApiError(error) && error.status === 410);
+}
+
+export function actionErrorCopy(error: unknown, action: "mark" | "undo" = "mark"): string {
+  if (action === "mark" && isAlreadyMarkedError(error)) return ALREADY_MARKED_COPY;
+  if (action === "undo" && isAlreadyUndoneError(error)) return ALREADY_UNDONE_COPY;
+  if (isApiError(error)) return "The request failed. Try again.";
   if (error instanceof NetworkError) return "Check your connection and try again.";
   return "The request failed. Try again.";
 }
