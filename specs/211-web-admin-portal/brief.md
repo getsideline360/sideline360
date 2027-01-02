@@ -165,7 +165,7 @@ None.
 - [ ] Implementation
   - [x] PR 1: portal shell and access gate (PR #114)
   - [x] Shared shell polish: profile, registration-page badge, and service status card
-  - [ ] PR 2: registration setup screens
+  - [x] PR 2: registration setup screens
   - [ ] PR 3: contact email and open/close (after 185)
   - [ ] PR 4: cap handling and denial tests (after 139)
 - [x] `scripts/verify --quick` (PR 1)
