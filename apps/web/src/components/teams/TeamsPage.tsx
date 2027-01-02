@@ -446,21 +446,6 @@ export function TeamsPage({
         >
           Unassigned · {noTeamTotal}
         </button>
-        <label>
-          <span className="sr-only">Division</span>
-          <select
-            value={divisionId}
-            onChange={(event) => setDivisionId(event.target.value as DivisionFilter)}
-          >
-            <option value="all">All Divisions</option>
-            {chips.map((chip) => (
-              <option key={chip.id} value={chip.id}>
-                {chip.name}
-              </option>
-            ))}
-            <option value="unassigned">Unassigned</option>
-          </select>
-        </label>
       </div>
 
       {noTeamTotal > 0 ? (

@@ -6,7 +6,6 @@ const COACH_EMAIL = process.env.PORTAL_E2E_COACH_EMAIL ?? "ray.dawson@example.co
 const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "carla.mendez@example.com";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
-const TEAM_PREFIX = "oak213-";
 
 function hostOf(url: string): string | null {
   try {
@@ -139,7 +138,7 @@ async function deleteRecordedTeam(
     { headers },
   ).then((r) => r.json())) as {
     divisions?: {
-      teams: { id: string; name: string; version: number; archived: unknown }[];
+      teams: { id: string; version: number; archived: unknown }[];
     }[];
   };
   const team = season.divisions
@@ -183,37 +182,6 @@ async function deleteRecordedTeam(
     `${API_BASE}/v1/admin/orgs/${recorded.orgId}/seasons/${recorded.seasonId}/teams/${team.id}/delete`,
     { method: "POST", headers, body: JSON.stringify({ expectedVersion: version }) },
   );
-}
-
-async function sweepPrefixTeams(page: Page) {
-  const token = await accessToken(page);
-  const orgs = (await fetch(`${API_BASE}/v1/admin/orgs`, {
-    headers: { Authorization: `Bearer ${token}` },
-  }).then((r) => r.json())) as {
-    orgs: { id: string; permissions: string[] }[];
-  };
-  const club = orgs.orgs.find((org) => org.permissions.includes("staff.manage"));
-  if (!club) return;
-  const detail = (await fetch(`${API_BASE}/v1/admin/orgs/${club.id}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  }).then((r) => r.json())) as {
-    seasons?: { items?: { id: string }[] } | { id: string }[];
-  };
-  const seasons = Array.isArray(detail.seasons) ? detail.seasons : (detail.seasons?.items ?? []);
-  for (const season of seasons) {
-    const view = (await fetch(`${API_BASE}/v1/admin/orgs/${club.id}/seasons/${season.id}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    }).then((r) => r.json())) as {
-      divisions?: { teams: { id: string; name: string }[] }[];
-    };
-    const recorded = (view.divisions ?? [])
-      .flatMap((division) => division.teams)
-      .filter((team) => team.name.startsWith(TEAM_PREFIX))
-      .map((team) => team.id);
-    for (const teamId of recorded) {
-      await deleteRecordedTeam(token, { orgId: club.id, seasonId: season.id, teamId });
-    }
-  }
 }
 
 async function accessToken(page: Page): Promise<string> {
@@ -263,7 +231,6 @@ test("an Org Admin can open Teams and Rosters", async ({ page }) => {
 
 test("an Org Admin creates a team, places a sign-up, and moves the player", async ({ page }) => {
   await signIn(page, ADMIN_EMAIL);
-  await sweepPrefixTeams(page);
   await page.getByRole("link", { name: "Teams & Rosters" }).click();
   await expect(page.getByRole("heading", { name: "Teams & Rosters" })).toBeVisible();
 
@@ -278,7 +245,7 @@ test("an Org Admin creates a team, places a sign-up, and moves the player", asyn
     ((await page.locator(".psd-meta").textContent()) ?? "").split("·").at(-1)?.trim() ?? "";
   await page.locator(".psd-foot").getByRole("button", { name: "Close", exact: true }).click();
 
-  const teamName = `${TEAM_PREFIX}${Date.now()}`;
+  const teamName = `Run ${Date.now()}`;
   await page.getByRole("tab", { name: /Teams/ }).click();
   await page.getByRole("button", { name: /Create Team/ }).click();
   await page.getByLabel("Team name").fill(teamName);
@@ -290,17 +257,12 @@ test("an Org Admin creates a team, places a sign-up, and moves the player", asyn
       response.request().method() === "POST" && response.url().includes("/teams") && response.ok(),
   );
   await page.getByRole("button", { name: "Save" }).click();
-  const createdBody = (await (await created).json()) as {
-    organizationId?: string;
-    id?: string;
-    divisions?: { teams: { id: string; name: string }[] }[];
-  };
-  const teamId = createdBody.divisions
-    ?.flatMap((division) => division.teams)
-    .find((team) => team.name === teamName)?.id;
+  const createdResponse = await created;
+  const posted = createdResponse.request().postDataJSON() as { id?: string };
+  const createdBody = (await createdResponse.json()) as { id?: string };
   const orgMatch = page.url().match(/\/orgs\/([0-9a-f-]{36})\//);
-  if (teamId && createdBody.id && orgMatch?.[1]) {
-    createdTeam = { orgId: orgMatch[1], seasonId: createdBody.id, teamId };
+  if (posted.id && createdBody.id && orgMatch?.[1]) {
+    createdTeam = { orgId: orgMatch[1], seasonId: createdBody.id, teamId: posted.id };
   }
   await expect(page.getByText(teamName)).toBeVisible();
 

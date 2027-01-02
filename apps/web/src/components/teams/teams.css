@@ -75,8 +75,7 @@
   align-items: center;
 }
 
-.teams-chips button,
-.teams-chips select {
+.teams-chips button {
   min-height: 36px;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-pill);
@@ -85,6 +84,41 @@
   padding: 0 12px;
   font: inherit;
   cursor: pointer;
+}
+
+.teams-confirm {
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 0;
+}
+
+.teams-confirm p {
+  margin: 0;
+}
+
+.teams-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* TODO after 211 PR 2: className="regdrawer" */
+body:has(.teams-page) .psd .psd-title-row h2 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 30px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+body:has(.teams-page) .psd-eye {
+  text-transform: uppercase;
+  color: var(--palette-sideline-blue);
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 .teams-chips button.on {

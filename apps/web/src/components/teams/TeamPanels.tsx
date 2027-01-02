@@ -42,12 +42,10 @@ export function ConfirmDialog({
   onConfirm: () => void;
 }) {
   return (
-    <Modal
-      open={open}
-      title={title}
-      onClose={onClose}
-      footer={
-        <div className="teams-actions">
+    <Modal open={open} title={title} onClose={onClose}>
+      <div className="teams-confirm">
+        <p>{detail}</p>
+        <div className="teams-confirm-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Cancel
           </button>
@@ -55,9 +53,7 @@ export function ConfirmDialog({
             {confirmLabel}
           </button>
         </div>
-      }
-    >
-      <p>{detail}</p>
+      </div>
     </Modal>
   );
 }
