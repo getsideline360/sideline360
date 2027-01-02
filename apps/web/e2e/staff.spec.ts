@@ -8,6 +8,54 @@ const LEAGUE_EMAIL = process.env.PORTAL_E2E_LEAGUE_EMAIL ?? "carla.mendez@exampl
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8787";
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 
+// Pinned Oakridge Youth screenshot fixture. Look up by these IDs; create only when missing.
+// Reset only through the API on these IDs. Do not delete by name or email prefix.
+const PINNED_FIXTURE = {
+  orgId: "15f42e98-efdd-4b6a-a7b8-78340310bbc0",
+  leagueId: "5ee4d56e-50e9-4c61-83e6-d3e88b9cc086",
+  seasonId: "02719187-ebd0-4579-a7fa-35d813dffefb",
+  teamNavy: "2c80aa6e-47ac-4b09-9b71-c02b94eb8b1d",
+  teamWhite: "7d963858-2193-41fd-8c84-be5141a34b50",
+  teamFlag: "dc576b96-5ba6-44a7-96ff-d0bc9a955537",
+  adminId: "2295686b-7f92-475f-8f60-28de01f773ef",
+  jordanId: "78a38eb9-4a14-45b6-a34b-f95cef01c77a",
+  caseyId: "19b8a40b-9a10-4a3a-97fb-44a261d7642e",
+  morganId: "ae6347b3-98f2-4653-90ac-20a2f08c6551",
+  rileyId: "8de912b8-34ce-440e-b59b-8b3cb5145887",
+  samId: "54915d17-c547-4c4c-81b6-96c2b4463fe2",
+  openInviteId: "21521521-0000-4000-8000-00000000a215",
+} as const;
+
+type RecordedCleanup = {
+  token: string | null;
+  orgId: string | null;
+  seasonId: string | null;
+  inviteId: string | null;
+  adultId: string | null;
+  teamId: string | null;
+  assignmentId: string | null;
+};
+
+const recorded: RecordedCleanup = {
+  token: null,
+  orgId: null,
+  seasonId: null,
+  inviteId: null,
+  adultId: null,
+  teamId: null,
+  assignmentId: null,
+};
+
+function resetRecorded() {
+  recorded.token = null;
+  recorded.orgId = null;
+  recorded.seasonId = null;
+  recorded.inviteId = null;
+  recorded.adultId = null;
+  recorded.teamId = null;
+  recorded.assignmentId = null;
+}
+
 function hostOf(url: string): string | null {
   try {
     return new URL(url.replace(/^postgres(ql)?:/, "http:")).hostname;
@@ -142,7 +190,40 @@ async function adminClub(page: Page, request: { get: typeof fetch }) {
 
 test.beforeEach(async () => {
   test.setTimeout(120_000);
+  resetRecorded();
+  expect(PINNED_FIXTURE.orgId).toHaveLength(36);
   await requireStack();
+});
+
+test.afterEach(async ({ request }) => {
+  if (!recorded.token) return;
+  const headers = { Authorization: `Bearer ${recorded.token}` };
+  if (recorded.inviteId) {
+    await request.post(`${API_BASE}/v1/admin/invites/${recorded.inviteId}/revoke`, { headers });
+  }
+  if (
+    recorded.orgId &&
+    recorded.seasonId &&
+    recorded.teamId &&
+    recorded.assignmentId &&
+    recorded.adultId
+  ) {
+    const person = (await request
+      .get(`${API_BASE}/v1/admin/orgs/${recorded.orgId}/people/${recorded.adultId}`, { headers })
+      .then((r) => r.json())) as {
+      seasons?: { assignments: { assignmentId: string; version: number }[] }[];
+    };
+    const current = person.seasons
+      ?.flatMap((season) => season.assignments)
+      .find((assignment) => assignment.assignmentId === recorded.assignmentId);
+    if (current) {
+      await request.post(
+        `${API_BASE}/v1/admin/orgs/${recorded.orgId}/seasons/${recorded.seasonId}/teams/${recorded.teamId}/staff/${recorded.assignmentId}/remove`,
+        { headers, data: { expectedVersion: current.version } },
+      );
+    }
+  }
+  resetRecorded();
 });
 
 test("an Org Admin manages staff invites and team assignment", async ({ page, request }) => {
@@ -154,6 +235,8 @@ test("an Org Admin manages staff invites and team assignment", async ({ page, re
   await expect(page.getByRole("button", { name: /invite coach/i })).toBeVisible();
   await expect(page.getByText(/staff and open invites/)).toBeVisible();
 
+  recorded.token = token;
+  recorded.orgId = club.id;
   const inviteEmail = `oak215-staff-${Date.now()}@example.com`;
   await page.getByRole("button", { name: /invite coach/i }).click();
   await page.getByLabel("Name").fill("Jordan Hale");
@@ -183,6 +266,8 @@ test("an Org Admin manages staff invites and team assignment", async ({ page, re
   };
   const created = staff.invites.find((invite) => invite.inviteeName === "Jordan Hale");
   expect(created).toBeTruthy();
+  recorded.inviteId = created?.inviteId ?? null;
+  recorded.seasonId = staff.seasonId;
 
   const season = (await request
     .get(`${API_BASE}/v1/admin/orgs/${club.id}/seasons/${staff.seasonId}`, {
@@ -220,15 +305,30 @@ test("an Org Admin manages staff invites and team assignment", async ({ page, re
   if (await addPosition.count()) {
     await addPosition.selectOption("assistant");
   }
+  recorded.adultId = person?.adultId ?? null;
+  recorded.teamId = targetTeam?.id ?? null;
   await drawer.getByRole("button", { name: /^add team$/i }).click();
-  const added = drawer.locator(".staffassigncard", { hasText: targetTeam?.name ?? "missing-team" });
+  const afterAdd = (await request
+    .get(`${API_BASE}/v1/admin/orgs/${club.id}/people/${person?.adultId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    .then((r) => r.json())) as {
+    seasons: { assignments: { assignmentId: string; teamId: string }[] }[];
+  };
+  recorded.assignmentId =
+    afterAdd.seasons
+      .flatMap((season) => season.assignments)
+      .find((assignment) => assignment.teamId === targetTeam?.id)?.assignmentId ?? null;
+  const added = drawer.locator(".staffassignrow", { hasText: targetTeam?.name ?? "missing-team" });
   await expect(added).toBeVisible();
+  await added.getByRole("button", { name: /actions for/i }).click();
   await added.getByRole("button", { name: /remove from team/i }).click();
   await page
     .getByRole("dialog", { name: "Remove from team" })
     .getByRole("button", { name: "Confirm", exact: true })
     .click();
   await expect(added).toHaveCount(0);
+  recorded.assignmentId = null;
 
   await drawer.getByRole("button", { name: "Close", exact: true }).last().click();
   if (created) {
@@ -240,6 +340,7 @@ test("an Org Admin manages staff invites and team assignment", async ({ page, re
     await request.post(`${API_BASE}/v1/admin/invites/${created.inviteId}/revoke`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    recorded.inviteId = null;
   }
   await expect(page.getByText("Jordan Hale")).toHaveCount(0);
 });

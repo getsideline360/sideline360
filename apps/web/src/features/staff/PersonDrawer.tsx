@@ -14,6 +14,7 @@ import {
 import {
   allAssignmentIds,
   assignmentIdsForMembership,
+  displayRoleLabel,
   initials,
   mapStaffFailure,
   nonAdminMembershipIds,
@@ -60,6 +61,8 @@ export function PersonDrawer({
   const [addRoleKey, setAddRoleKey] = useState("");
   const [addPosition, setAddPosition] = useState<"head" | "assistant" | "">("");
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const assignable = useMemo(() => teamAssignableRoles(roles), [roles]);
   const seasonAssignments =
@@ -68,6 +71,8 @@ export function PersonDrawer({
   useEffect(() => {
     if (!open || !adultId) {
       setPerson(null);
+      setMenuId(null);
+      setDetailId(null);
       return;
     }
     let cancelled = false;
@@ -131,212 +136,243 @@ export function PersonDrawer({
   return (
     <>
       <Drawer open={open} kicker="Coach details" title={title} sub={sub} onClose={onClose}>
-        {loading ? <p>Loading staff member…</p> : null}
-        {error ? (
-          <p className="staffbanner" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {person ? (
-          <div className="staffassign">
-            <section>
-              <div className="staffassignhead">
-                <h3>Assigned Team & Role</h3>
-              </div>
-              {seasonAssignments.length === 0 ? (
-                <p className="staffmeta">No team this season</p>
-              ) : (
-                seasonAssignments.map((assignment) => {
-                  const role = roleByKey(roles, assignment.roleKey);
-                  return (
-                    <div key={assignment.assignmentId} className="staffassigncard">
-                      <div className="row">
-                        <div className="staffperson">
-                          <span className="staffteambadge" aria-hidden="true">
-                            {initials(assignment.teamName)}
-                          </span>
-                          <div>
-                            <div className="staffname">{assignment.teamName}</div>
-                            <div className="staffmeta">
-                              {positionLabel(role, assignment.position) || role?.label}
-                            </div>
-                          </div>
-                        </div>
-                        <Link href={`/orgs/${orgId}/teams`}>Open Team →</Link>
-                      </div>
-                      {role?.positions ? (
-                        <label className="stafffield">
-                          Position
-                          <select
-                            className="input"
-                            disabled={busy || !seasonId}
-                            value={assignment.position ?? "head"}
-                            onChange={(event) => {
-                              const next =
-                                event.target.value === "assistant" ? "assistant" : "head";
-                              if (!seasonId || next === assignment.position) return;
-                              const head = seasonAssignments.find(
-                                (row) =>
-                                  row.teamId === assignment.teamId &&
-                                  row.roleKey === assignment.roleKey &&
-                                  row.position === "head",
-                              );
-                              void run(async () => {
-                                await setStaffAssignmentPosition(
-                                  orgId,
-                                  seasonId,
-                                  assignment.teamId,
-                                  assignment.assignmentId,
-                                  {
-                                    expectedVersion: assignment.version,
-                                    position: next,
-                                    expectedHeadAssignmentId: head?.assignmentId ?? null,
-                                  },
-                                );
-                              });
-                            }}
-                          >
-                            <option value="head">{role.positions.head}</option>
-                            <option value="assistant">{role.positions.assistant}</option>
-                          </select>
-                        </label>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        disabled={busy}
-                        onClick={() =>
-                          setConfirm({
-                            kind: "remove-team",
-                            teamId: assignment.teamId,
-                            assignmentId: assignment.assignmentId,
-                            version: assignment.version,
-                            teamName: assignment.teamName,
-                          })
-                        }
-                      >
-                        Remove from team
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </section>
-
-            <section>
-              <h3>Add Team</h3>
-              <label className="stafffield" htmlFor="staff-add-team">
-                Team
-                <select
-                  id="staff-add-team"
-                  className="input"
-                  value={addTeamId}
-                  onChange={(event) => setAddTeamId(event.target.value)}
-                >
-                  {teams.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="stafffield" htmlFor="staff-add-role">
-                Role
-                <select
-                  id="staff-add-role"
-                  className="input"
-                  value={addRole?.key ?? ""}
-                  onChange={(event) => {
-                    const next = assignable.find((role) => role.key === event.target.value);
-                    setAddRoleKey(event.target.value);
-                    setAddPosition(next?.positions ? "head" : "");
-                  }}
-                >
-                  {assignable.map((role) => (
-                    <option key={role.key} value={role.key}>
-                      {role.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {addRole?.positions ? (
-                <label className="stafffield" htmlFor="staff-add-position">
-                  Position
-                  <select
-                    id="staff-add-position"
-                    className="input"
-                    value={addPosition}
-                    onChange={(event) =>
-                      setAddPosition(event.target.value === "assistant" ? "assistant" : "head")
-                    }
-                  >
-                    <option value="head">{addRole.positions.head}</option>
-                    <option value="assistant">{addRole.positions.assistant}</option>
-                  </select>
-                </label>
-              ) : null}
-              <button
-                type="button"
-                className="btn btn-blue"
-                disabled={busy || !seasonId || !addTeamId || !addRole}
-                onClick={() => {
-                  if (!seasonId || !addRole || !adultId) return;
-                  void run(async () => {
-                    await assignStaffMember(orgId, seasonId, addTeamId, {
-                      id: crypto.randomUUID(),
-                      adultId,
-                      roleKey: addRole.key,
-                      position: addRole.positions
-                        ? addPosition === "assistant"
-                          ? "assistant"
-                          : "head"
-                        : null,
-                    });
-                  });
-                }}
-              >
-                Add Team
-              </button>
-            </section>
-
-            {person.can.removeRole
-              ? person.memberships
-                  .filter((membership) => !roleByKey(roles, membership.roleKey)?.isAdmin)
-                  .map((membership) => {
-                    const role = roleByKey(roles, membership.roleKey);
+        <div className="staffdrawer">
+          {/* TODO: after PR 2 merges, pass className="regdrawer" to Drawer and drop the local title rule. */}
+          {loading ? <p>Loading staff member…</p> : null}
+          {error ? (
+            <p className="staffbanner" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {person ? (
+            <div className="staffassign">
+              <section>
+                <div className="staffassignhead">
+                  <h3>Assigned Team & Role</h3>
+                </div>
+                {seasonAssignments.length === 0 ? (
+                  <p className="staffmeta">No team this season</p>
+                ) : (
+                  seasonAssignments.map((assignment) => {
+                    const role = roleByKey(roles, assignment.roleKey);
+                    const roleText =
+                      positionLabel(role, assignment.position) || displayRoleLabel(role);
+                    const open = detailId === assignment.assignmentId;
                     return (
-                      <button
-                        key={membership.membershipId}
-                        type="button"
-                        className="btn btn-ghost"
-                        disabled={busy}
-                        onClick={() =>
-                          setConfirm({
-                            kind: "remove-role",
-                            membershipId: membership.membershipId,
-                            roleKey: membership.roleKey,
-                            label: role?.label ?? "role",
-                          })
-                        }
-                      >
-                        Remove as {role?.label ?? "role"}
-                      </button>
+                      <div key={assignment.assignmentId} className="staffassignrow">
+                        <div className="row">
+                          <div className="staffperson">
+                            <span className="staffteambadge" aria-hidden="true">
+                              {initials(assignment.teamName)}
+                            </span>
+                            <span className="staffname">{assignment.teamName}</span>
+                            {roleText ? <span className="pill">{roleText}</span> : null}
+                          </div>
+                          <Link href={`/orgs/${orgId}/teams`}>Open Team →</Link>
+                          <button
+                            type="button"
+                            className="staffmenu"
+                            aria-label={`Actions for ${assignment.teamName}`}
+                            aria-expanded={menuId === assignment.assignmentId}
+                            onClick={() =>
+                              setMenuId((current) =>
+                                current === assignment.assignmentId
+                                  ? null
+                                  : assignment.assignmentId,
+                              )
+                            }
+                          >
+                            ⋯
+                          </button>
+                        </div>
+                        {menuId === assignment.assignmentId ? (
+                          <div className="staffmenulist">
+                            {role?.positions ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDetailId(assignment.assignmentId);
+                                  setMenuId(null);
+                                }}
+                              >
+                                Change position
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMenuId(null);
+                                setConfirm({
+                                  kind: "remove-team",
+                                  teamId: assignment.teamId,
+                                  assignmentId: assignment.assignmentId,
+                                  version: assignment.version,
+                                  teamName: assignment.teamName,
+                                });
+                              }}
+                            >
+                              Remove from team
+                            </button>
+                          </div>
+                        ) : null}
+                        {open && role?.positions ? (
+                          <label className="stafffield">
+                            Position
+                            <select
+                              className="input"
+                              disabled={busy || !seasonId}
+                              value={assignment.position ?? "head"}
+                              onChange={(event) => {
+                                const next =
+                                  event.target.value === "assistant" ? "assistant" : "head";
+                                if (!seasonId || next === assignment.position) return;
+                                const head = seasonAssignments.find(
+                                  (row) =>
+                                    row.teamId === assignment.teamId &&
+                                    row.roleKey === assignment.roleKey &&
+                                    row.position === "head",
+                                );
+                                void run(async () => {
+                                  await setStaffAssignmentPosition(
+                                    orgId,
+                                    seasonId,
+                                    assignment.teamId,
+                                    assignment.assignmentId,
+                                    {
+                                      expectedVersion: assignment.version,
+                                      position: next,
+                                      expectedHeadAssignmentId: head?.assignmentId ?? null,
+                                    },
+                                  );
+                                });
+                              }}
+                            >
+                              <option value="head">{role.positions.head}</option>
+                              <option value="assistant">{role.positions.assistant}</option>
+                            </select>
+                          </label>
+                        ) : null}
+                      </div>
                     );
                   })
-              : null}
+                )}
+              </section>
 
-            {person.can.removeFromStaff ? (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={busy}
-                onClick={() => setConfirm({ kind: "remove-staff" })}
-              >
-                Remove from staff
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+              <section>
+                <h3>Add Team</h3>
+                <label className="stafffield" htmlFor="staff-add-team">
+                  Team
+                  <select
+                    id="staff-add-team"
+                    className="input"
+                    value={addTeamId}
+                    onChange={(event) => setAddTeamId(event.target.value)}
+                  >
+                    {teams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="stafffield" htmlFor="staff-add-role">
+                  Role
+                  <select
+                    id="staff-add-role"
+                    className="input"
+                    value={addRole?.key ?? ""}
+                    onChange={(event) => {
+                      const next = assignable.find((role) => role.key === event.target.value);
+                      setAddRoleKey(event.target.value);
+                      setAddPosition(next?.positions ? "head" : "");
+                    }}
+                  >
+                    {assignable.map((role) => (
+                      <option key={role.key} value={role.key}>
+                        {displayRoleLabel(role)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {addRole?.positions ? (
+                  <label className="stafffield" htmlFor="staff-add-position">
+                    Position
+                    <select
+                      id="staff-add-position"
+                      className="input"
+                      value={addPosition}
+                      onChange={(event) =>
+                        setAddPosition(event.target.value === "assistant" ? "assistant" : "head")
+                      }
+                    >
+                      <option value="head">{addRole.positions.head}</option>
+                      <option value="assistant">{addRole.positions.assistant}</option>
+                    </select>
+                  </label>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-blue"
+                  disabled={busy || !seasonId || !addTeamId || !addRole}
+                  onClick={() => {
+                    if (!seasonId || !addRole || !adultId) return;
+                    void run(async () => {
+                      await assignStaffMember(orgId, seasonId, addTeamId, {
+                        id: crypto.randomUUID(),
+                        adultId,
+                        roleKey: addRole.key,
+                        position: addRole.positions
+                          ? addPosition === "assistant"
+                            ? "assistant"
+                            : "head"
+                          : null,
+                      });
+                    });
+                  }}
+                >
+                  Add Team
+                </button>
+              </section>
+
+              {person.can.removeRole
+                ? person.memberships
+                    .filter((membership) => !roleByKey(roles, membership.roleKey)?.isAdmin)
+                    .map((membership) => {
+                      const role = roleByKey(roles, membership.roleKey);
+                      return (
+                        <button
+                          key={membership.membershipId}
+                          type="button"
+                          className="btn btn-ghost"
+                          disabled={busy}
+                          onClick={() =>
+                            setConfirm({
+                              kind: "remove-role",
+                              membershipId: membership.membershipId,
+                              roleKey: membership.roleKey,
+                              label: displayRoleLabel(role) || "role",
+                            })
+                          }
+                        >
+                          Remove as {displayRoleLabel(role) || "role"}
+                        </button>
+                      );
+                    })
+                : null}
+
+              {person.can.removeFromStaff ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy}
+                  onClick={() => setConfirm({ kind: "remove-staff" })}
+                >
+                  Remove from staff
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </Drawer>
 
       <Modal

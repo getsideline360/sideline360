@@ -7,6 +7,7 @@ import {
   filterPeople,
   inviteInSeason,
   mapStaffFailure,
+  officeRoleCount,
   personMatchesChip,
   personRoleLine,
   roleChips,
@@ -59,7 +60,35 @@ const admin: RoleDefinition = {
   permissions: ["staff.manage"],
 };
 
-const roles = [admin, coach, mom];
+const manager: RoleDefinition = {
+  key: "team_manager",
+  label: "Team Manager",
+  pluralLabel: "Team Managers",
+  description: "Manages a team",
+  scope: "team",
+  invitable: false,
+  isAdmin: false,
+  positions: null,
+  sortOrder: 25,
+  retired: false,
+  permissions: ["own_teams.read"],
+};
+
+const registrar: RoleDefinition = {
+  key: "registrar",
+  label: "Registrar",
+  pluralLabel: "Registrars",
+  description: "Office role",
+  scope: "org",
+  invitable: true,
+  isAdmin: false,
+  positions: null,
+  sortOrder: 15,
+  retired: false,
+  permissions: ["registrations.manage"],
+};
+
+const roles = [admin, coach, mom, manager, registrar];
 
 const head: StaffPerson = {
   adultId: u(1),
@@ -134,20 +163,33 @@ describe("staff view mapping", () => {
     const chips = roleChips(roles);
     expect(chips[0]?.id).toBe("all");
     expect(chips.some((chip) => chip.position === "head" && chip.roleKey === "coach")).toBe(true);
-    expect(chips.some((chip) => chip.roleKey === "team_mom" && chip.position === null)).toBe(true);
+    expect(chips.some((chip) => chip.id === "team_manager" && chip.label === "Team Manager")).toBe(
+      true,
+    );
+    expect(chips.some((chip) => chip.roleKey === "team_mom")).toBe(false);
+    expect(chips.some((chip) => chip.roleKey === "registrar")).toBe(false);
+    expect(
+      roleChips(roles, { registrar: 1, treasurer: 0 }).some((chip) => chip.roleKey === "registrar"),
+    ).toBe(true);
     expect(chips.some((chip) => chip.roleKey === "org_admin")).toBe(false);
-    expect(teamAssignableRoles(roles).map((role) => role.key)).toEqual(["coach", "team_mom"]);
+    expect(teamAssignableRoles(roles).map((role) => role.key)).toEqual([
+      "coach",
+      "team_manager",
+      "team_mom",
+    ]);
   });
 
   it("filters people by role chip, team and search", () => {
     const chips = roleChips(roles);
     const headChip = chips.find((chip) => chip.position === "head");
-    const momChip = chips.find((chip) => chip.roleKey === "team_mom");
+    const managerChip = chips.find((chip) => chip.id === "team_manager");
     expect(headChip).toBeTruthy();
-    expect(momChip).toBeTruthy();
-    if (!headChip || !momChip) return;
+    expect(managerChip).toBeTruthy();
+    if (!headChip || !managerChip) return;
     expect(personMatchesChip(head, headChip, roles)).toBe(true);
     expect(personMatchesChip(assistant, headChip, roles)).toBe(false);
+    expect(personMatchesChip(teamMom, managerChip, roles)).toBe(true);
+    expect(officeRoleCount([head, assistant, teamMom], [invite], "registrar")).toBe(0);
     const teams = teamsFromStaff({
       seasons: [],
       seasonId: u(61),
@@ -158,7 +200,7 @@ describe("staff view mapping", () => {
     } satisfies StaffPage);
     expect(
       filterPeople([head, assistant, teamMom], {
-        chip: momChip,
+        chip: managerChip,
         teamId: u(31),
         query: "casey",
         roles,
@@ -166,6 +208,7 @@ describe("staff view mapping", () => {
       }).map((person) => person.adultId),
     ).toEqual([teamMom.adultId]);
     expect(personRoleLine(head, roles)).toContain("Head coach");
+    expect(personRoleLine(teamMom, roles)).toBe("Team Manager");
   });
 
   it("keeps invites for the chosen season and role chip", () => {

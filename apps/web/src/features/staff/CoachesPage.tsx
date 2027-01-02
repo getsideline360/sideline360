@@ -2,6 +2,7 @@
 
 import type { RoleDefinition, StaffInviteRow, StaffPerson } from "@sm/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { PortalChrome } from "@/components/AppFrame";
 import {
@@ -17,6 +18,7 @@ import {
   initials,
   limitsLine,
   mapStaffFailure,
+  officeRoleCount,
   personName,
   personRoleLine,
   personTeamLine,
@@ -28,12 +30,28 @@ import {
   teamsFromSeason,
   teamsFromStaff,
 } from "@/lib/staff-view";
+import { Drawer } from "@/ui/Drawer";
 import { Icon } from "@/ui/icons";
 import { Modal } from "@/ui/Modal";
 import { AdminPageHead } from "@/ui/PageHead";
 import { InviteDrawer } from "./InviteDrawer";
 import { PersonDrawer } from "./PersonDrawer";
 import "./staff.css";
+
+function WarningTriangle() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 4.5 21 19.5H3L12 4.5Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M12 10v4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="12" cy="17" r="0.9" fill="currentColor" />
+    </svg>
+  );
+}
 
 export function CoachesPage({ portal }: { portal: PortalChrome }) {
   const queryClient = useQueryClient();
@@ -42,6 +60,7 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
   const [query, setQuery] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [adultId, setAdultId] = useState<string | null>(null);
+  const [reshareAsk, setReshareAsk] = useState<StaffInviteRow | null>(null);
   const [reshare, setReshare] = useState<{ url: string; message: string } | null>(null);
   const [revokeId, setRevokeId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -61,7 +80,18 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
   });
 
   const roles: RoleDefinition[] = rolesQuery.data?.roles ?? [];
-  const chips = useMemo(() => roleChips(roles), [roles]);
+  const chips = useMemo(
+    () =>
+      roleChips(roles, {
+        registrar: staffQuery.data
+          ? officeRoleCount(staffQuery.data.people, staffQuery.data.invites, "registrar")
+          : 0,
+        treasurer: staffQuery.data
+          ? officeRoleCount(staffQuery.data.people, staffQuery.data.invites, "treasurer")
+          : 0,
+      }),
+    [roles, staffQuery.data],
+  );
   const chip: RoleChip = chips.find((item) => item.id === chipId) ??
     chips[0] ?? {
       id: "all",
@@ -95,6 +125,7 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
 
   const loading = rolesQuery.isPending || staffQuery.isPending;
   const failed = rolesQuery.error ?? staffQuery.error;
+  const denied = Boolean(failed && mapStaffFailure(failed) === "denied");
   const empty =
     !loading &&
     !failed &&
@@ -102,6 +133,14 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
     (staffQuery.data?.invites.filter((invite) =>
       portal.seasonId ? !invite.team || invite.team.seasonId === portal.seasonId : true,
     ).length ?? 0) === 0;
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setActionError("Could not copy. Select the text and copy it yourself.");
+    }
+  }
 
   return (
     <>
@@ -122,40 +161,17 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
       />
 
       <div className="staffpage">
-        {staffQuery.data && !loading && !failed && !empty ? (
-          <div className="staffstats">
-            <div className="staffstat">
-              <div className="staffstatlabel">Coaches & staff</div>
-              <div className="staffstatvalue">{staffQuery.data.people.length}</div>
-              <p>On the staff list for this club</p>
-            </div>
-            <div className="staffstat">
-              <div className="staffstatlabel">Open invites</div>
-              <div className="staffstatvalue">
-                {
-                  staffQuery.data.invites.filter((invite) =>
-                    portal.seasonId
-                      ? !invite.team || invite.team.seasonId === portal.seasonId
-                      : true,
-                  ).length
-                }
-              </div>
-              <p>Waiting for the person to accept</p>
-            </div>
-            <div className="staffstat">
-              <div className="staffstatlabel">Assigned</div>
-              <div className="staffstatvalue">
-                {staffQuery.data.people.filter((person) => person.assignments.length > 0).length}
-              </div>
-              <p>On a team this season</p>
-            </div>
-            <div className="staffstat">
-              <div className="staffstatlabel">No team</div>
-              <div className="staffstatvalue">
-                {staffQuery.data.people.filter((person) => person.assignments.length === 0).length}
-              </div>
-              <p>Staff with no team this season</p>
-            </div>
+        {!loading && !failed && !empty ? (
+          <div className="stafftabs" role="tablist" aria-label="Coaches sections">
+            <button type="button" className="on" role="tab" aria-selected="true">
+              Coaches
+              {staffQuery.data
+                ? ` · ${staffQuery.data.people.length + staffQuery.data.invites.length}`
+                : ""}
+            </button>
+            <button type="button" role="tab" aria-selected="false" disabled>
+              Applications
+            </button>
           </div>
         ) : null}
         {staffQuery.data && !loading && !failed && !empty ? (
@@ -197,6 +213,20 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
             </div>
             <div className="stafffilters">
               <label>
+                Role{" "}
+                <select
+                  value={chip.id}
+                  onChange={(event) => setChipId(event.target.value)}
+                  aria-label="Role"
+                >
+                  {chips.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
                 Team{" "}
                 <select
                   value={teamId ?? ""}
@@ -208,6 +238,12 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
                       {team.name}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label>
+                Compliance{" "}
+                <select value="all" disabled aria-label="Compliance">
+                  <option value="all">All Statuses</option>
                 </select>
               </label>
               <input
@@ -240,17 +276,25 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
             </div>
           ) : null}
 
-          {failed ? (
+          {denied ? (
+            <div className="staffdenied" role="alert">
+              <span className="portalstateicon" aria-hidden="true">
+                <Icon name="lock" size={20} />
+              </span>
+              <h2>You don’t have access to Coaches & Compliance</h2>
+              <p>
+                <Link href={`/orgs/${portal.orgId}/overview`}>Back to Overview</Link>
+              </p>
+            </div>
+          ) : null}
+
+          {failed && !denied ? (
             <div className="stafferror" role="alert">
               <span className="portalstateicon" aria-hidden="true">
-                <Icon name="info" size={20} />
+                <WarningTriangle />
               </span>
               <h2>Couldn’t load Coaches & Compliance</h2>
-              <p>
-                {mapStaffFailure(failed) === "denied"
-                  ? staffFailureMessage("denied")
-                  : "Check your connection and try again. No staff list is shown until it loads."}
-              </p>
+              <p>Check your connection and try again. No staff list is shown until it loads.</p>
               <button
                 type="button"
                 className="btn btn-ghost"
@@ -286,16 +330,7 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
               teams={teams}
               selectedId={adultId}
               onOpenPerson={setAdultId}
-              onReshare={async (invite) => {
-                setActionError(null);
-                try {
-                  const next = await reshareStaffInvite(invite.inviteId);
-                  setReshare({ url: next.inviteUrl, message: next.shareMessage });
-                  refresh();
-                } catch (caught) {
-                  setActionError(staffFailureMessage(mapStaffFailure(caught)));
-                }
-              }}
+              onReshare={setReshareAsk}
               onRevoke={setRevokeId}
             />
           ) : null}
@@ -324,10 +359,11 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
         onChanged={refresh}
       />
 
-      <Modal
+      <Drawer
         open={reshare !== null}
+        kicker="Coaches · Invite"
         title="Invite link"
-        kicker="Resend invite"
+        sub="Share this sign-in link with the person you invited."
         onClose={() => setReshare(null)}
         footer={
           <button type="button" className="btn btn-blue" onClick={() => setReshare(null)}>
@@ -335,18 +371,69 @@ export function CoachesPage({ portal }: { portal: PortalChrome }) {
           </button>
         }
       >
-        {reshare ? (
-          <div className="stafflinkbox">
-            <label className="stafffield">
-              Invite link
-              <input className="input" readOnly value={reshare.url} />
-            </label>
-            <label className="stafffield">
-              Share message
-              <textarea className="input" readOnly rows={5} value={reshare.message} />
-            </label>
+        <div className="staffdrawer staffinvitedrawer">
+          {reshare ? (
+            <div className="stafflinkbox">
+              <label className="stafffield">
+                Invite link
+                <input className="input" readOnly value={reshare.url} />
+              </label>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => void copy(reshare.url)}
+              >
+                Copy link
+              </button>
+              <label className="stafffield">
+                Share message
+                <textarea className="input" readOnly rows={5} value={reshare.message} />
+              </label>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => void copy(reshare.message)}
+              >
+                Copy message
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </Drawer>
+
+      <Modal
+        open={reshareAsk !== null}
+        title="Resend invite"
+        onClose={() => setReshareAsk(null)}
+        footer={
+          <div className="actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setReshareAsk(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-blue"
+              onClick={() => {
+                if (!reshareAsk) return;
+                const inviteId = reshareAsk.inviteId;
+                setReshareAsk(null);
+                setActionError(null);
+                void reshareStaffInvite(inviteId)
+                  .then((next) => {
+                    setReshare({ url: next.inviteUrl, message: next.shareMessage });
+                    refresh();
+                  })
+                  .catch((caught: unknown) => {
+                    setActionError(staffFailureMessage(mapStaffFailure(caught)));
+                  });
+              }}
+            >
+              Resend Invite
+            </button>
           </div>
-        ) : null}
+        }
+      >
+        <p>Resend this invite? The old link will stop working.</p>
       </Modal>
 
       <Modal
@@ -401,7 +488,7 @@ function StaffList({
   teams: ReturnType<typeof teamsFromSeason>;
   selectedId: string | null;
   onOpenPerson: (adultId: string) => void;
-  onReshare: (invite: StaffInviteRow) => Promise<void>;
+  onReshare: (invite: StaffInviteRow) => void;
   onRevoke: (inviteId: string) => void;
 }) {
   const noMatch = people.length === 0 && invites.length === 0;
@@ -477,13 +564,7 @@ function StaffList({
               </span>
             </span>
             <span className="staffinviteactions">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => {
-                  void onReshare(invite);
-                }}
-              >
+              <button type="button" className="btn btn-ghost" onClick={() => onReshare(invite)}>
                 Resend Invite
               </button>
               <button

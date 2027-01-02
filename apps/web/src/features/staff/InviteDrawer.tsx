@@ -4,6 +4,7 @@ import type { RoleDefinition, StaffInviteRow, StaffPerson } from "@sm/contracts"
 import { useEffect, useMemo, useState } from "react";
 import { createStaffInvite, reshareStaffInvite } from "@/lib/staff-api";
 import {
+  displayRoleLabel,
   invitableRoles,
   mapStaffFailure,
   staffFailureMessage,
@@ -155,127 +156,130 @@ export function InviteDrawer({
         )
       }
     >
-      {error ? (
-        <p className="staffbanner" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {result ? (
-        <div className="stafflinkbox">
-          <label className="stafffield">
-            Invite link
-            <input className="input" readOnly value={result.inviteUrl} />
-          </label>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => void copy(result.inviteUrl)}
-          >
-            Copy link
-          </button>
-          <label className="stafffield">
-            Share message
-            <textarea className="input" readOnly rows={5} value={result.shareMessage} />
-          </label>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => void copy(result.shareMessage)}
-          >
-            Copy message
-          </button>
-        </div>
-      ) : (
-        <>
-          {!canInvite ? (
-            <p className="staffbanner">This club has reached its staff invite limit.</p>
-          ) : null}
-          <h3 className="staffsection">Invite details</h3>
-          <div className="stafffield">
-            <label htmlFor="staff-invite-name">Name</label>
-            <input
-              id="staff-invite-name"
-              className="input"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              autoComplete="name"
-            />
-          </div>
-          <div className="stafffield">
-            <label htmlFor="staff-invite-email">Email</label>
-            <input
-              id="staff-invite-email"
-              className="input"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-            />
-          </div>
-          <div className="stafffield">
-            <label htmlFor="staff-invite-role">Role</label>
-            <select
-              id="staff-invite-role"
-              className="input"
-              value={role?.key ?? ""}
-              onChange={(event) => {
-                const next = choices.find((item) => item.key === event.target.value);
-                setRoleKey(event.target.value);
-                setPosition(next?.positions ? "head" : "");
-              }}
+      <div className="staffdrawer staffinvitedrawer">
+        {/* TODO: after PR 2 merges, pass className="regdrawer" to Drawer and drop the local title rule. */}
+        {error ? (
+          <p className="staffbanner" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {result ? (
+          <div className="stafflinkbox">
+            <label className="stafffield">
+              Invite link
+              <input className="input" readOnly value={result.inviteUrl} />
+            </label>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => void copy(result.inviteUrl)}
             >
-              {choices.map((item) => (
-                <option key={item.key} value={item.key}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
+              Copy link
+            </button>
+            <label className="stafffield">
+              Share message
+              <textarea className="input" readOnly rows={5} value={result.shareMessage} />
+            </label>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => void copy(result.shareMessage)}
+            >
+              Copy message
+            </button>
           </div>
-          {role?.scope === "team" ? (
+        ) : (
+          <>
+            {!canInvite ? (
+              <p className="staffbanner">This club has reached its staff invite limit.</p>
+            ) : null}
+            <h3 className="staffsection">Invite details</h3>
             <div className="stafffield">
-              <label htmlFor="staff-invite-team">Team</label>
-              <select
-                id="staff-invite-team"
+              <label htmlFor="staff-invite-name">Name</label>
+              <input
+                id="staff-invite-name"
                 className="input"
-                value={teamId}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="name"
+              />
+            </div>
+            <div className="stafffield">
+              <label htmlFor="staff-invite-email">Email</label>
+              <input
+                id="staff-invite-email"
+                className="input"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+              />
+            </div>
+            <div className="stafffield">
+              <label htmlFor="staff-invite-role">Role</label>
+              <select
+                id="staff-invite-role"
+                className="input"
+                value={role?.key ?? ""}
                 onChange={(event) => {
-                  const nextTeam = event.target.value;
-                  setTeamId(nextTeam);
-                  if (
-                    role?.positions &&
-                    position === "head" &&
-                    teamHasHead(people, invites, nextTeam, role.key)
-                  ) {
-                    setPosition("assistant");
-                  }
+                  const next = choices.find((item) => item.key === event.target.value);
+                  setRoleKey(event.target.value);
+                  setPosition(next?.positions ? "head" : "");
                 }}
               >
-                {teams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
+                {choices.map((item) => (
+                  <option key={item.key} value={item.key}>
+                    {displayRoleLabel(item)}
                   </option>
                 ))}
               </select>
             </div>
-          ) : null}
-          {role?.positions ? (
-            <div className="stafffield">
-              <label htmlFor="staff-invite-position">Position</label>
-              <select
-                id="staff-invite-position"
-                className="input"
-                value={position}
-                onChange={(event) =>
-                  setPosition(event.target.value === "assistant" ? "assistant" : "head")
-                }
-              >
-                <option value="head">{role.positions.head}</option>
-                <option value="assistant">{role.positions.assistant}</option>
-              </select>
-            </div>
-          ) : null}
-        </>
-      )}
+            {role?.scope === "team" ? (
+              <div className="stafffield">
+                <label htmlFor="staff-invite-team">Team</label>
+                <select
+                  id="staff-invite-team"
+                  className="input"
+                  value={teamId}
+                  onChange={(event) => {
+                    const nextTeam = event.target.value;
+                    setTeamId(nextTeam);
+                    if (
+                      role?.positions &&
+                      position === "head" &&
+                      teamHasHead(people, invites, nextTeam, role.key)
+                    ) {
+                      setPosition("assistant");
+                    }
+                  }}
+                >
+                  {teams.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+            {role?.positions ? (
+              <div className="stafffield">
+                <label htmlFor="staff-invite-position">Position</label>
+                <select
+                  id="staff-invite-position"
+                  className="input"
+                  value={position}
+                  onChange={(event) =>
+                    setPosition(event.target.value === "assistant" ? "assistant" : "head")
+                  }
+                >
+                  <option value="head">{role.positions.head}</option>
+                  <option value="assistant">{role.positions.assistant}</option>
+                </select>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </Drawer>
   );
 }

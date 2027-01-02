@@ -44,27 +44,75 @@ export function roleByKey(
   return roles.find((role) => role.key === roleKey);
 }
 
-export function roleChips(roles: readonly RoleDefinition[]): RoleChip[] {
+const TEAM_MANAGER_KEYS = new Set(["team_manager", "team_mom"]);
+
+export function displayRoleLabel(role: RoleDefinition | undefined, roleKey?: string): string {
+  const key = role?.key ?? roleKey ?? "";
+  if (TEAM_MANAGER_KEYS.has(key)) return "Team Manager";
+  return role?.label ?? "";
+}
+
+export function roleChips(
+  roles: readonly RoleDefinition[],
+  counts: { registrar: number; treasurer: number } = { registrar: 0, treasurer: 0 },
+): RoleChip[] {
   const chips: RoleChip[] = [{ id: "all", label: "All Roles", roleKey: null, position: null }];
-  for (const role of staffRoles(roles)) {
-    if (role.positions) {
-      chips.push({
-        id: `${role.key}:head`,
-        label: role.positions.head,
-        roleKey: role.key,
-        position: "head",
-      });
-      chips.push({
-        id: `${role.key}:assistant`,
-        label: role.positions.assistant,
-        roleKey: role.key,
-        position: "assistant",
-      });
-    } else {
-      chips.push({ id: role.key, label: role.label, roleKey: role.key, position: null });
-    }
+  const coach = staffRoles(roles).find((role) => role.positions);
+  if (coach?.positions) {
+    chips.push({
+      id: `${coach.key}:head`,
+      label: "Head Coach",
+      roleKey: coach.key,
+      position: "head",
+    });
+    chips.push({
+      id: `${coach.key}:assistant`,
+      label: "Assistant Coach",
+      roleKey: coach.key,
+      position: "assistant",
+    });
+  }
+  if (staffRoles(roles).some((role) => TEAM_MANAGER_KEYS.has(role.key))) {
+    chips.push({
+      id: "team_manager",
+      label: "Team Manager",
+      roleKey: "team_manager",
+      position: null,
+    });
+  }
+  if (counts.registrar > 0) {
+    const registrar = roleByKey(roles, "registrar");
+    chips.push({
+      id: "registrar",
+      label: registrar?.label ?? "Registrar",
+      roleKey: "registrar",
+      position: null,
+    });
+  }
+  if (counts.treasurer > 0) {
+    const treasurer = roleByKey(roles, "treasurer");
+    chips.push({
+      id: "treasurer",
+      label: treasurer?.label ?? "Treasurer",
+      roleKey: "treasurer",
+      position: null,
+    });
   }
   return chips;
+}
+
+export function officeRoleCount(
+  people: readonly StaffPerson[],
+  invites: readonly StaffInviteRow[],
+  roleKey: string,
+): number {
+  return (
+    people.filter(
+      (person) =>
+        person.memberships.some((membership) => membership.roleKey === roleKey) ||
+        person.assignments.some((assignment) => assignment.roleKey === roleKey),
+    ).length + invites.filter((invite) => invite.roleKey === roleKey).length
+  );
 }
 
 export function positionLabel(
@@ -72,7 +120,7 @@ export function positionLabel(
   position: "head" | "assistant" | null,
 ): string {
   if (position && role?.positions) return role.positions[position];
-  return role?.label ?? "";
+  return displayRoleLabel(role);
 }
 
 export function personName(person: { firstName: string; lastName: string }): string {
@@ -100,7 +148,7 @@ export function personRoleLine(
   }
   if (labels.length > 0) return labels.join(" · ");
   return person.memberships
-    .map((membership) => roleByKey(roles, membership.roleKey)?.label ?? "")
+    .map((membership) => displayRoleLabel(roleByKey(roles, membership.roleKey), membership.roleKey))
     .filter((label) => label.length > 0)
     .join(" · ");
 }
@@ -177,11 +225,10 @@ export function personMatchesChip(
       (assignment) => assignment.roleKey === chip.roleKey && assignment.position === chip.position,
     );
   }
-  const role = roleByKey(roles, chip.roleKey);
-  if (role?.positions) {
+  if (chip.roleKey === "team_manager") {
     return (
-      person.memberships.some((membership) => membership.roleKey === chip.roleKey) ||
-      person.assignments.some((assignment) => assignment.roleKey === chip.roleKey)
+      person.memberships.some((membership) => TEAM_MANAGER_KEYS.has(membership.roleKey)) ||
+      person.assignments.some((assignment) => TEAM_MANAGER_KEYS.has(assignment.roleKey))
     );
   }
   return (
@@ -192,6 +239,7 @@ export function personMatchesChip(
 
 export function inviteMatchesChip(invite: StaffInviteRow, chip: RoleChip): boolean {
   if (chip.id === "all" || !chip.roleKey) return true;
+  if (chip.roleKey === "team_manager") return TEAM_MANAGER_KEYS.has(invite.roleKey);
   if (invite.roleKey !== chip.roleKey) return false;
   if (chip.position) return invite.position === chip.position;
   return true;
@@ -265,7 +313,7 @@ export function mapStaffFailure(error: unknown): StaffFailure {
 export function staffFailureMessage(kind: StaffFailure): string {
   switch (kind) {
     case "denied":
-      return "You don’t have access to this staff list.";
+      return "You don’t have access to Coaches & Compliance.";
     case "conflict":
       return "Someone else changed this staff record. Reload and try again.";
     case "gone":
