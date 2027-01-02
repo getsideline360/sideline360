@@ -1,0 +1,475 @@
+.schedpage {
+  display: grid;
+  gap: 16px;
+}
+
+.schedpage .rhead .cta .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.schedtoolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.schedtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.schedtabs button,
+.schedfilter select {
+  min-height: 34px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  padding: 0 12px;
+  font: inherit;
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.schedtabs button.on {
+  background: var(--color-brand-surface);
+  color: var(--color-on-brand-surface);
+  border-color: var(--color-brand-surface);
+}
+
+.schedfilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.schedfilter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: var(--type-caption-font-size);
+  color: var(--color-text-secondary);
+}
+
+.schedfilter select {
+  min-width: 120px;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+}
+
+.schedlegend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-font-size);
+}
+
+.schedlegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.schedlegend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.schedlegend .home i {
+  background: var(--color-success);
+}
+
+.schedlegend .away i {
+  background: var(--color-text-muted);
+}
+
+.schedlegend .practice i {
+  background: var(--color-primary);
+}
+
+.schedlegend .league i {
+  background: var(--color-warning);
+}
+
+.schedcounts {
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-sm-font-size);
+}
+
+.schedlist {
+  display: grid;
+  gap: 18px;
+}
+
+.schedgroup {
+  display: grid;
+  gap: 8px;
+}
+
+.schedgrouphead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.schedpre {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-warning-subtle);
+  color: var(--color-text-primary);
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 700;
+}
+
+.schedrow {
+  display: grid;
+  grid-template-columns: 4px 48px 1fr auto;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  min-height: 75px;
+  padding: 14px 16px 14px 12px;
+  background: var(--color-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.schedrow:hover,
+.schedrow.on {
+  background: var(--color-primary-subtle);
+}
+
+.schedbar {
+  width: 4px;
+  align-self: stretch;
+  border-radius: 999px;
+}
+
+.schedbar.home {
+  background: var(--color-success);
+}
+
+.schedbar.away {
+  background: var(--color-text-muted);
+}
+
+.schedbar.practice {
+  background: var(--color-primary);
+}
+
+.schedrow .dt {
+  border: 0;
+  background: var(--color-brand-surface);
+}
+
+.schedrow .dt .m,
+.schedrow .dt .d {
+  background: transparent;
+  color: var(--color-on-brand-surface);
+}
+
+.schedrow .dt.home {
+  background: var(--color-success);
+}
+
+.schedrow .dt.away {
+  background: var(--color-text-muted);
+}
+
+.schedrow .dt.practice {
+  background: var(--color-primary);
+}
+
+.schedcopy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.schedrow h2 {
+  margin: 0;
+  font-size: var(--type-body-font-size);
+  line-height: 1.3;
+}
+
+.schedrow .meta {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
+
+.schedchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.schedchip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+}
+
+.schedchip.arrive {
+  background: var(--color-warning-subtle);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-warning);
+}
+
+.schedchip.cancel {
+  background: var(--color-danger-subtle, var(--color-warning-subtle));
+  color: var(--color-text-primary);
+}
+
+.schedchip.changed {
+  background: var(--color-warning-subtle);
+  color: var(--color-text-primary);
+}
+
+.kindpill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+}
+
+.kindpill.home {
+  background: var(--color-success-subtle);
+  color: var(--color-text-primary);
+}
+
+.kindpill.away {
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+}
+
+.kindpill.practice {
+  background: var(--color-primary-subtle);
+  color: var(--color-text-primary);
+}
+
+.schedmore {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-sm-font-size);
+}
+
+.scheddetail {
+  display: grid;
+  gap: 12px;
+}
+
+.schedcard {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 11px;
+  background: var(--color-surface);
+}
+
+.schedcard h3 {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.schedpairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+
+.schedpair {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.schedpairs .schedpair {
+  margin-bottom: 0;
+}
+
+.schedpair .lbl {
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.schedactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.schedform {
+  display: grid;
+  gap: 12px;
+}
+
+.schedform label,
+.schedform .lbl {
+  display: grid;
+  gap: 6px;
+  font-size: var(--type-caption-font-size);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.schedform .row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.schedform .err {
+  color: var(--color-danger, var(--color-text-primary));
+  font-size: var(--type-caption-font-size);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.schedkinds,
+.schedapply {
+  display: flex;
+  gap: 8px;
+}
+
+.schedkinds button,
+.schedapply span {
+  flex: 1;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.schedapply span {
+  cursor: default;
+}
+
+.schedkinds button.on,
+.schedapply span.on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+}
+
+.scheddays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scheddays button {
+  min-width: 44px;
+  min-height: 36px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.scheddays button.on {
+  background: var(--color-brand-surface);
+  color: var(--color-on-brand-surface);
+  border-color: var(--color-brand-surface);
+}
+
+.schedhistory {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedanswers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.schedanswers div {
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  text-align: center;
+}
+
+.schedanswers strong {
+  display: block;
+  font-size: 20px;
+}
+
+@media (max-width: 768px) {
+  .schedrow {
+    grid-template-columns: 4px 48px 1fr auto;
+  }
+
+  .schedfilters {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .schedform .row2,
+  .schedanswers,
+  .schedpairs {
+    grid-template-columns: 1fr;
+  }
+
+  .schedlegend {
+    justify-content: flex-start;
+  }
+}

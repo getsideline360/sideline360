@@ -141,7 +141,7 @@ Shared venues and venue addresses (138 rule 26), calendar month view, CSV import
 
 - [x] Brief written 2027-01-01.
 - [ ] Implementation
-  - [ ] PR 1: schedule list, event drawer and event form
+  - [x] PR 1: schedule list, event drawer and event form
 
 ### Changed after approval
 
