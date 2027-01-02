@@ -1307,6 +1307,7 @@ a {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .regsignup .regfigstack strong {
@@ -1778,5 +1779,174 @@ a {
 
   .reggrid {
     grid-template-columns: 1fr;
+  }
+}
+
+.signupslist,
+.signupdrawer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.signupathlete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.signupathlete strong,
+.signupathlete .regmeta {
+  display: block;
+}
+
+.signupmark {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-subtle);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.signupstatus {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+}
+
+.signupstatus.complete {
+  background: var(--color-success-subtle);
+  color: var(--color-success);
+}
+
+.signupstatus.needs-division {
+  background: var(--color-warning-subtle);
+  color: var(--color-warning);
+}
+
+.signupstatus.waiver-missing,
+.signupstatus.payment-issue {
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+.signuppager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.signuppageracts {
+  display: flex;
+  gap: 8px;
+}
+
+.signuptile {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.signuptilecard {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.signuptilecard strong,
+.signuptilelbl {
+  display: block;
+}
+
+.signuptilelbl {
+  color: var(--color-text-muted);
+  font-size: var(--type-caption-font-size);
+}
+
+.signupdrawer h3,
+.signupprivate h3 {
+  margin: 8px 0;
+  font-size: var(--type-caption-font-size);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.signupdl {
+  margin: 0;
+}
+
+.signupdlrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.signupdl dt {
+  color: var(--color-text-muted);
+}
+
+.signupdl dd {
+  margin: 0;
+  text-align: right;
+}
+
+.signuppapers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.signuppapers li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.signupmodalacts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+
+.signupclonebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.signupdanger {
+  color: var(--color-danger, var(--color-text-primary));
+}
+
+@media (max-width: 768px) {
+  .signuptable td {
+    display: block;
   }
 }

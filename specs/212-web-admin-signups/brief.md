@@ -203,7 +203,7 @@ None.
 
 - [x] Brief written 2027-01-01.
 - [ ] Implementation
-  - [ ] PR 1: sign-ups list and detail
+  - [x] PR 1: sign-ups list and detail
   - [ ] PR 2: season hub
 
 ### Changed after approval

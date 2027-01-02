@@ -5,23 +5,28 @@ import { AdminPageHead } from "@/ui/PageHead";
 import { AppFrame, type PortalChrome } from "./AppFrame";
 import { RegistrationHub } from "./registration/RegistrationHub";
 import { RegistrationSetup } from "./registration/RegistrationSetup";
+import { SignupsList } from "./registration/SignupsList";
 
 export function Shell({
   mode,
   portal,
   tab,
   setupSeasonId,
+  signupsSeasonId,
 }: {
   mode: Mode;
   portal: PortalChrome;
   tab: string;
   setupSeasonId?: string;
+  signupsSeasonId?: string;
 }) {
   const current = portalTab(tab);
   const setup = current.slug === "registrations";
   return (
     <AppFrame mode={mode} signedIn portal={{ ...portal, tab: current.slug }}>
-      {setupSeasonId && current.slug === "registrations" ? (
+      {signupsSeasonId && current.slug === "registrations" ? (
+        <SignupsList orgId={portal.orgId} seasonId={signupsSeasonId} />
+      ) : setupSeasonId && current.slug === "registrations" ? (
         <RegistrationSetup orgId={portal.orgId} seasonId={setupSeasonId} />
       ) : setup ? (
         <RegistrationHub

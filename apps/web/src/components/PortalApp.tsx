@@ -46,10 +46,12 @@ export function PortalApp({
   orgId,
   tab,
   setupSeasonId,
+  signupsSeasonId,
 }: {
   orgId?: string;
   tab?: string;
   setupSeasonId?: string;
+  signupsSeasonId?: string;
 }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -287,6 +289,7 @@ export function PortalApp({
       portal={portal}
       tab={portal.tab}
       {...(setupSeasonId ? { setupSeasonId } : {})}
+      {...(signupsSeasonId ? { signupsSeasonId } : {})}
     />
   );
 }

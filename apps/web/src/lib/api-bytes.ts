@@ -83,4 +83,9 @@ export async function apiBinary(path: string): Promise<Blob> {
   return res.blob();
 }
 
+export async function apiBinaryPost(path: string): Promise<Blob> {
+  const res = await authorised(path, { method: "POST", headers: { Accept: "application/pdf" } });
+  return res.blob();
+}
+
 export { isApiError };

@@ -12,6 +12,7 @@ import {
   type SetFeeRequest,
   type SetSeasonQuestionsRequest,
   type SetSeasonWaiverRequest,
+  type VersionRequest,
   WaiverFileResponse,
 } from "@sm/contracts";
 import type { WaiverKind } from "@sm/domain";
@@ -117,4 +118,19 @@ export const registrationApi = {
     WaiverFileResponse.parse(await apiUploadPdf(orgId, fileName, bytes)),
   openWaiver: async (orgId: string, fileId: string) =>
     apiBinary(`${org(orgId)}/waiver-files/${enc(fileId)}`),
+  archiveSeason: async (orgId: string, seasonId: string, body: VersionRequest) =>
+    SeasonDetail.parse(
+      await createBrowserApiClient().request("POST", `${season(orgId, seasonId)}/archive`, {
+        body,
+      }),
+    ),
+  restoreSeason: async (orgId: string, seasonId: string, body: VersionRequest) =>
+    SeasonDetail.parse(
+      await createBrowserApiClient().request("POST", `${season(orgId, seasonId)}/restore`, {
+        body,
+      }),
+    ),
+  deleteSeason: async (orgId: string, seasonId: string, body: VersionRequest) => {
+    await createBrowserApiClient().request("POST", `${season(orgId, seasonId)}/delete`, { body });
+  },
 };

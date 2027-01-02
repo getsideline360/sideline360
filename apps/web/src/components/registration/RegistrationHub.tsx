@@ -10,6 +10,7 @@ import { registrationApi } from "@/lib/registration-api";
 import { mapSetupFailure, newId, seasonCreateBody } from "@/lib/registration-setup";
 import { Drawer } from "@/ui/Drawer";
 import { Icon } from "@/ui/icons";
+import { Modal } from "@/ui/Modal";
 import { AdminPageHead } from "@/ui/PageHead";
 import { ErrorState } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
@@ -38,6 +39,14 @@ export function RegistrationHub({
   const [menuId, setMenuId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [cloneFrom, setCloneFrom] = useState<SeasonCard | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    name: string;
+    version: number;
+    count: number;
+  } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const archived = useQuery({
     queryKey: ["archived-seasons", orgId],
@@ -295,10 +304,9 @@ export function RegistrationHub({
                       {row.card.divisionCount}
                     </td>
                     <td className="regnowrap regcountcell" data-label="Sign-ups">
-                      <button
-                        type="button"
+                      <Link
                         className="regsignup"
-                        onClick={() => setDetailId(row.card.id)}
+                        href={`/orgs/${orgId}/registrations/${row.card.id}/signups`}
                       >
                         <span className="regfiginline">
                           {count === undefined || count === null ? "—" : `${count} sign-ups`}
@@ -308,7 +316,7 @@ export function RegistrationHub({
                           <span>sign-ups</span>
                         </span>
                         <Icon name="chevron" size={14} />
-                      </button>
+                      </Link>
                     </td>
                     <td className="regnowrap regfeecell" data-label="Fee">
                       <FeeCell orgId={orgId} seasonId={row.card.id} />
@@ -347,11 +355,131 @@ export function RegistrationHub({
                             <Link
                               role="menuitem"
                               className="regmenuitem"
+                              href={`/orgs/${orgId}/registrations/${row.card.id}/signups`}
+                            >
+                              <Icon name="chevron" size={16} />
+                              View sign-ups
+                            </Link>
+                            <Link
+                              role="menuitem"
+                              className="regmenuitem"
                               href={`/orgs/${orgId}/registrations/${row.card.id}`}
                             >
                               <Icon name="edit" size={16} />
                               Manage setup
                             </Link>
+                            {row.detail?.registration?.link ? (
+                              <>
+                                <a
+                                  role="menuitem"
+                                  className="regmenuitem"
+                                  href={row.detail.registration.link}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  Preview form
+                                </a>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="regmenuitem"
+                                  onClick={() => {
+                                    const link = row.detail?.registration?.link;
+                                    if (link) void navigator.clipboard.writeText(link);
+                                    toast("Public link copied");
+                                    setMenuId(null);
+                                  }}
+                                >
+                                  Copy public link
+                                </button>
+                              </>
+                            ) : null}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="regmenuitem"
+                              onClick={() => {
+                                setCloneFrom(row.card);
+                                setMenuId(null);
+                              }}
+                            >
+                              Clone
+                            </button>
+                            {tab === "archived" ? (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="regmenuitem"
+                                onClick={() => {
+                                  const version = row.detail?.version;
+                                  if (!version) return;
+                                  void registrationApi
+                                    .restoreSeason(orgId, row.card.id, { expectedVersion: version })
+                                    .then(() => {
+                                      toast("Season restored");
+                                      void queryClient.invalidateQueries({
+                                        queryKey: ["archived-seasons", orgId],
+                                      });
+                                      void queryClient.invalidateQueries({
+                                        queryKey: ["admin-org", orgId],
+                                      });
+                                      void queryClient.invalidateQueries({
+                                        queryKey: ["season", orgId],
+                                      });
+                                    })
+                                    .catch(() => setActionError("Could not restore this season."));
+                                  setMenuId(null);
+                                }}
+                              >
+                                Restore
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="regmenuitem"
+                                onClick={() => {
+                                  const version = row.detail?.version;
+                                  if (!version) return;
+                                  void registrationApi
+                                    .archiveSeason(orgId, row.card.id, { expectedVersion: version })
+                                    .then(() => {
+                                      toast("Season archived");
+                                      void queryClient.invalidateQueries({
+                                        queryKey: ["archived-seasons", orgId],
+                                      });
+                                      void queryClient.invalidateQueries({
+                                        queryKey: ["admin-org", orgId],
+                                      });
+                                      void queryClient.invalidateQueries({
+                                        queryKey: ["season", orgId],
+                                      });
+                                    })
+                                    .catch(() => setActionError("Could not archive this season."));
+                                  setMenuId(null);
+                                }}
+                              >
+                                Archive
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="regmenuitem signupdanger"
+                              onClick={() => {
+                                const version = row.detail?.version;
+                                if (!version) return;
+                                setDeleteTarget({
+                                  id: row.card.id,
+                                  name: row.card.name,
+                                  version,
+                                  count: row.detail?.registration?.registeredCount ?? 0,
+                                });
+                                setMenuId(null);
+                              }}
+                            >
+                              Delete…
+                            </button>
                           </div>
                         ) : null}
                       </div>
@@ -368,12 +496,106 @@ export function RegistrationHub({
         </div>
       )}
 
+      {actionError ? (
+        <p className="regerror" role="alert">
+          {actionError}
+        </p>
+      ) : null}
+
+      {canManage && seasons[0] ? (
+        <div className="card regsection signupclonebar">
+          <div>
+            <strong>Start next season</strong>
+            <p className="regmeta">Clone a past season's registrations as drafts</p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setCloneFrom(seasons[0] ?? null)}
+          >
+            Clone
+          </button>
+        </div>
+      ) : null}
+
       <DetailDrawer
         orgId={orgId}
         seasonId={detailId}
         onClose={() => setDetailId(null)}
         onManage={(id) => router.push(`/orgs/${orgId}/registrations/${id}`)}
       />
+      <CloneDrawer
+        source={cloneFrom}
+        orgId={orgId}
+        onClose={() => setCloneFrom(null)}
+        onCreated={(id) => {
+          setCloneFrom(null);
+          void queryClient.invalidateQueries({ queryKey: ["admin-org", orgId] });
+          toast("Season cloned");
+          router.push(`/orgs/${orgId}/registrations/${id}`);
+        }}
+      />
+      <Modal
+        open={Boolean(deleteTarget)}
+        kicker="Registrations"
+        title={deleteTarget ? `Delete ${deleteTarget.name}?` : "Delete registration?"}
+        onClose={() => setDeleteTarget(null)}
+        footer={
+          <div className="signupmodalacts">
+            <button type="button" className="btn btn-ghost" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                if (!deleteTarget) return;
+                void registrationApi
+                  .archiveSeason(orgId, deleteTarget.id, { expectedVersion: deleteTarget.version })
+                  .then(() => {
+                    toast("Season archived");
+                    setDeleteTarget(null);
+                    void queryClient.invalidateQueries({ queryKey: ["archived-seasons", orgId] });
+                    void queryClient.invalidateQueries({ queryKey: ["admin-org", orgId] });
+                    void queryClient.invalidateQueries({ queryKey: ["season", orgId] });
+                  })
+                  .catch(() => setActionError("Could not archive this season."));
+              }}
+            >
+              Archive instead
+            </button>
+            <button
+              type="button"
+              className="btn btn-blue"
+              onClick={() => {
+                if (!deleteTarget) return;
+                void registrationApi
+                  .deleteSeason(orgId, deleteTarget.id, { expectedVersion: deleteTarget.version })
+                  .then(() => {
+                    toast("Season deleted");
+                    setDeleteTarget(null);
+                    void queryClient.invalidateQueries({ queryKey: ["archived-seasons", orgId] });
+                    void queryClient.invalidateQueries({ queryKey: ["admin-org", orgId] });
+                    void queryClient.invalidateQueries({ queryKey: ["season", orgId] });
+                  })
+                  .catch(() =>
+                    setActionError(
+                      "This registration could not be deleted. Archive it instead to keep the records.",
+                    ),
+                  );
+              }}
+            >
+              Delete registration
+            </button>
+          </div>
+        }
+      >
+        <p>
+          {deleteTarget
+            ? `This registration has ${deleteTarget.count} sign-ups. Deleting removes its setup, and families lose the public link. Archive it instead to keep the records.`
+            : null}
+        </p>
+      </Modal>
       <CreateDrawer
         open={createOpen}
         orgId={orgId}
@@ -390,7 +612,7 @@ export function RegistrationHub({
   );
 }
 
-function HubState({
+export function HubState({
   icon,
   title,
   detail,
@@ -570,6 +792,109 @@ function DetailBody({
         </ul>
       )}
     </div>
+  );
+}
+
+function CloneDrawer({
+  source,
+  orgId,
+  onClose,
+  onCreated,
+}: {
+  source: SeasonCard | null;
+  orgId: string;
+  onClose: () => void;
+  onCreated: (seasonId: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [ageAsOf, setAgeAsOf] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const create = useMutation({
+    mutationFn: () =>
+      registrationApi.createSeason(
+        orgId,
+        seasonCreateBody({
+          id: newId(),
+          name,
+          sport: source?.sport ?? "tackle_football",
+          startDate,
+          endDate,
+          ageAsOf: ageAsOf || startDate,
+          copyFromSeasonId: source?.id ?? null,
+          copyTeams: true,
+        }),
+      ),
+    onSuccess: (season) => onCreated(season.id),
+    onError: (err) => {
+      const mapped = mapSetupFailure(err);
+      if (mapped.kind === "validation") setError("Check the season fields and try again.");
+      else if (mapped.kind === "conflict") setError("Someone else changed this season. Reload.");
+      else setError("Could not clone the season. Try again.");
+    },
+  });
+
+  return (
+    <Drawer
+      open={Boolean(source)}
+      className="regdrawer"
+      kicker="Registrations hub"
+      title={source ? `Clone ${source.name}` : "Clone season"}
+      sub="Creates a new season from this one, including divisions."
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          className="btn btn-blue"
+          disabled={!name.trim() || !startDate || !endDate || create.isPending}
+          onClick={() => {
+            setError(null);
+            create.mutate();
+          }}
+        >
+          Clone season
+        </button>
+      }
+    >
+      <label className="regfield">
+        New season name
+        <input className="input" value={name} onChange={(event) => setName(event.target.value)} />
+      </label>
+      <label className="regfield">
+        Start date
+        <input
+          className="input"
+          type="date"
+          value={startDate}
+          onChange={(event) => setStartDate(event.target.value)}
+        />
+      </label>
+      <label className="regfield">
+        End date
+        <input
+          className="input"
+          type="date"
+          value={endDate}
+          onChange={(event) => setEndDate(event.target.value)}
+        />
+      </label>
+      <label className="regfield">
+        Age as of
+        <input
+          className="input"
+          type="date"
+          value={ageAsOf}
+          onChange={(event) => setAgeAsOf(event.target.value)}
+        />
+      </label>
+      {error ? (
+        <p className="regerror" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </Drawer>
   );
 }
 
