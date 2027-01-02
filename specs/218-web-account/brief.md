@@ -11,6 +11,8 @@
 
 The profile menu gains My Profile, and the bell gains a full Notifications page. Help & Support is a static page. Scope comes from the approved web mockups and the test portal.
 
+**Agreed scope source:** My Profile and the Notifications page follow the test portal screens (`#/profile`, `#/notifications`) and the approved Web Portal Review 01 menus (profile menu and bell). The product owner agreed this on 2027-01-01.
+
 **Mockups:** Web Portal Review 01 (rev 3): profile menu (`after` profile menu with My Profile, Switch Role, Notification Settings, Switch Organization, Help & Support, Sign Out) and bell (`after` bell with Mark all read, All / Unread, View all notifications). Review 07 parent My Profile page (layout reference only). Test portal routes `#/profile`, `#/notifications`, `#/help`.
 
 ## Done when
@@ -19,7 +21,7 @@ The profile menu gains My Profile, and the bell gains a full Notifications page.
 - A2. My Profile shows the signed-in admin's name, email and phone, and saves first name, last name and phone.
 - A3. The bell shows "View all notifications", which opens the Notifications page listing the admin's notices with All / Unread, Mark all read, and load more.
 - A4. Opening a notice marks it read and opens its web page when one exists.
-- A5. Help & Support shows static help content and a support contact only as decided by the product owner.
+- A5. Help & Support shows static help content and the support contact support@getsideline360.com; the sidebar "Need help?" link uses the same address.
 - A6. Only signed-in Org Admins (`staff.manage`) reach these pages inside the portal; other roles see "no access".
 - A7. Loading, empty and error states are shown.
 
@@ -47,6 +49,8 @@ Switch Role (137, 168, 135), Notification Settings, parent family profile, passw
 - **Two clubs:** an admin of club A who opens a club B link sees "no access" and club B data is never fetched or shown.
 
 ## Controls
+
+Control counts: 38 rows; 27 pilot, 11 later (unchanged).
 
 ### Profile menu (Review 01)
 
@@ -104,8 +108,8 @@ Notice text can include a child's first name (138 rule 24). It is shown only to 
 | Title and subtitle | **pilot** | static |
 | Common Questions list | **pilot** | static; content is a product-owner decision |
 | Question answer expand | **pilot** | static |
-| Contact line / support contact | **pilot** only after the product owner chooses it | product-owner decision; no address is invented here |
-| Sidebar "Need help? Contact Sideline360 Support" | **pilot** only after the product owner chooses the destination | product-owner decision |
+| Contact line / support contact | **pilot** | support@getsideline360.com (`mailto:support@getsideline360.com`) |
+| Sidebar "Need help? Contact Sideline360 Support" | **pilot** | `mailto:support@getsideline360.com` |
 | Contact email of the club | **later** | club contact email is 211 PR 3, after 185 |
 
 ## Backend work for the CTO (not in this brief)
@@ -121,17 +125,16 @@ Notice text can include a child's first name (138 rule 24). It is shown only to 
 **3 PRs**, in order:
 1. **My Profile** — profile menu entry and profile page.
 2. **Notifications page** — View all link and page.
-3. **Help & Support** — static page, after the product owner decides content and contact.
+3. **Help & Support** — static page, after the product owner decides the help content.
 
 ## Open questions
 
 - Help content: which questions and answers should the Help & Support page show?
-- Support contact: what contact or destination should Help & Support and the sidebar "Need help?" link use?
 
 ## Tests
 
 - **Unit (web Vitest):** response-to-view mapping, filter and search logic, error mapping (`edit_conflict`, `404`, network), and no raw `/v1/` fetch outside the shared client.
-- **Playwright happy path:** Org Admin opens My Profile from the profile menu and saves a new phone, opens View all notifications and marks one read, and opens Help & Support.
+- **Playwright happy path:** Org Admin opens My Profile from the profile menu and saves a new phone, opens View all notifications and marks one read, and opens Help & Support; Help & Support and the sidebar "Need help?" link both use support@getsideline360.com.
 - **Playwright denial:** a Coach (demo account `ray.dawson@example.com`) opening the route sees the no-access page and no child or roster data.
 - **Playwright cross-club:** the Org Admin of club A (demo account `dana.whitfield@example.com`) opens a club B URL; club B data never loads.
 - Demo data only: Oakridge Youth and the demo seed accounts.
@@ -147,6 +150,8 @@ Notice text can include a child's first name (138 rule 24). It is shown only to 
   - [ ] PR 3: Help & Support
 
 ### Changed after approval
+
+- 2027-01-01, approved by the product owner: Help & Support and the sidebar "Need help?" link use support@getsideline360.com, and My Profile and the Notifications page follow the test portal screens and the approved Review 01 menus.
 
 ### Deferred
 
